@@ -45,12 +45,14 @@ let videoLookup = () => ({ items: [] }); // videos.list
 let videoPut = () => ({ status: 200, data: {} }); // videos.update (cancel)
 let signedInAs = (refresh) => ({ 'refresh-a': YT_A, 'refresh-b': YT_B }[refresh] || YT_C);
 let nextVideo = 0;
+let deadSignIns = new Set(); // refresh tokens Google no longer accepts
 globalThis.fetch = async (url, opts = {}) => {
   const u = String(url);
   calls.push({ url: u, method: opts.method || 'GET', body: opts.body, auth: opts.headers?.Authorization });
   const json = (data, status = 200, headers = {}) => ({ ok: status < 300, status, statusText: 'x', headers: { get: (k) => headers[k.toLowerCase()] }, json: async () => data });
   if (u.startsWith('https://oauth2.googleapis.com/token')) {
     const p = new URLSearchParams(String(opts.body));
+    if (deadSignIns.has(p.get('refresh_token'))) return json({ error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }, 400);
     return json({ access_token: `access|${p.get('refresh_token') || p.get('code')}`, refresh_token: p.get('code') ? `refresh-from-${p.get('code')}` : undefined, scope: SCOPE });
   }
   if (u.includes('/youtube/v3/channels')) {
@@ -129,6 +131,27 @@ test('a channel that is not signed in, or has no YouTube channel id, is refused'
   assert.equal((await publish('d3', { channelId: '../x', when: 'now' })).code, 400);
   assert.equal((await publish('d3', { channelId: 'nope', when: 'now' })).code, 400);
   assert.equal(uploads().length, 0);
+  resetChannels();
+});
+
+// Happened 2026-11-21: the saved sign-in of a channel had expired at Google and Schedule answered only "Internal server error".
+test('a sign-in Google no longer accepts is said in plain words, uploads nothing, and the channel then shows as not signed in', async () => {
+  makeDraft('dead1');
+  deadSignIns = new Set(['refresh-a']);
+  const first = await publish('dead1', { channelId: 'a', when: 'now' });
+  assert.equal(first.code, 401);
+  assert.equal(first.data.code, 'not_connected');
+  assert.match(first.data.error, /expired or was withdrawn.*Connect YouTube/);
+  assert.equal(uploads().length, 0);
+  assert.equal(metaOf('dead1').upload_attempt, undefined);
+  assert.equal(yt.channelChoices([]).find((c) => c.id === 'a').connected, false);
+  assert.equal(yt.channelChoices([]).find((c) => c.id === 'b').connected, true);
+  // Asked again, Google is not even called: the mark answers.
+  const before = calls.length;
+  assert.equal((await publish('dead1', { channelId: 'a', when: 'now' })).code, 401);
+  assert.equal(calls.length, before);
+  deadSignIns = new Set();
+  fs.rmSync(path.join(root, 'data/tokens/a.json'), { force: true }); // the mark also went to the channel's own token file
   resetChannels();
 });
 

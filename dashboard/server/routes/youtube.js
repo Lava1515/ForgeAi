@@ -87,8 +87,24 @@ async function googleToken(params) {
     body: new URLSearchParams({ client_id: clientId(), client_secret: clientSecret(), ...params }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Google sign-in failed: ${data.error_description || data.error || res.status}`);
+  if (!res.ok) {
+    const err = new Error(`Google sign-in failed: ${data.error_description || data.error || res.status}`);
+    // invalid_grant on a saved sign-in: Google no longer accepts it (expired, or access was withdrawn). Only a new Connect fixes it.
+    if (data.error === 'invalid_grant' && params.grant_type === 'refresh_token') err.code = 'signin_expired';
+    throw err;
+  }
   return data;
+}
+
+// A saved sign-in counts only until Google refuses it; a refused one stays on file marked expired_at, and a new Connect replaces it.
+const signedIn = (token) => Boolean(token?.refresh_token && !token.expired_at);
+const expiredWords = (name) => `The YouTube sign-in for "${name}" has expired or was withdrawn at Google. Nothing was sent. Press Connect YouTube for "${name}" and sign in again.`;
+// Google refused a channel's saved sign-in: remember it, so every page shows the channel as not signed in, and answer in plain words.
+function answerSignInExpired(res, channelId) {
+  const token = channelId ? getChannelToken(channelId) : null;
+  if (token?.refresh_token && !token.expired_at) saveChannelToken(channelId, { ...token, expired_at: new Date().toISOString() });
+  const name = getChannelById(channelId)?.name || channelId || 'this channel';
+  return res.status(401).json({ code: 'not_connected', error: expiredWords(name) });
 }
 
 async function googleError(res) {
@@ -184,7 +200,7 @@ export function youtubeStatusHandler(req, res) {
   const token = picked.channel?.id ? getChannelToken(picked.channel.id) : readToken(req);
   res.json({
     configured: Boolean(clientId() && clientSecret()),
-    connected: Boolean(token?.refresh_token),
+    connected: signedIn(token),
     channel: token?.channel || null,
     channel_id: token?.channel_id || null,
     can_schedule: canSchedule(token),
@@ -491,7 +507,7 @@ function dailyLimitOf(channel) { return Number(channel?.max_daily_posts) || DEFA
 export function channelChoices(drafts, now = Date.now(), selfId = null) {
   return (getAllChannels() || []).filter((c) => c?.id).map((c) => {
     const token = getChannelToken(c.id);
-    const connected = Boolean(token?.refresh_token);
+    const connected = signedIn(token);
     const expected = String(c.youtube_channel_id || '').trim();
     const slots = channelSlots(c);
     const limit = dailyLimitOf(c);
@@ -566,6 +582,7 @@ export async function youtubePublishHandler(req, res) {
   if (!YT_CHANNEL_ID.test(youtubeChannelId)) return res.status(400).json({ error: `The channel "${channel.name}" has no YouTube Channel ID yet. Press Connect YouTube for it (the sign-in fills it in), or type it in the channel settings.` });
   const token = getChannelToken(channel.id);
   if (!token?.refresh_token) return res.status(401).json({ code: 'not_connected', error: `Connect YouTube for "${channel.name}" first.` });
+  if (token.expired_at) return res.status(401).json({ code: 'not_connected', error: expiredWords(channel.name) });
   if (token.channel_id && token.channel_id !== youtubeChannelId) {
     return res.status(409).json({ code: 'wrong_account', error: `"${channel.name}" is signed in as the YouTube channel "${token.channel || token.channel_id}" (${token.channel_id}) but is ${youtubeChannelId}. Nothing was uploaded. Press Connect YouTube for this channel and choose the right account.` });
   }
@@ -612,6 +629,7 @@ export async function youtubePublishHandler(req, res) {
     res.json(meta.youtube);
   } catch (err) {
     if (err.code === 'wrong_account' || err.code === 'verify_failed') return res.status(err.status || 409).json({ code: err.code, error: err.message });
+    if (err.code === 'signin_expired') return answerSignInExpired(res, channel.id);
     if (err.code === 'cut_off') { console.error(`YouTube publish ${draftId} cut off:`, err.message); return res.status(502).json({ code: 'upload_cut_off', error: CUT_OFF_WORDS, cut_off: cutOffOf(draftId, meta) }); }
     console.error(`YouTube publish ${draftId} failed:`, err.message);
     // Daily upload cap hit: park it in the Drafts tab to publish once the limit resets.
@@ -679,6 +697,7 @@ export async function youtubeCutOffHandler(req, res) {
     saveMeta(metaPath, meta);
     res.json({ youtube: meta.youtube });
   } catch (err) {
+    if (err.code === 'signin_expired') return answerSignInExpired(res, a.channel_id);
     sendGeneric5xx(req, res, 502, err);
   } finally {
     publishing.delete(draftId);
@@ -840,6 +859,7 @@ export async function youtubeCancelScheduleHandler(req, res) {
         return res.json({ ...meta.youtube, removed: true, message: 'This video no longer exists on YouTube (it was deleted there). Its schedule is cleared and its slot is free.' });
       }
     } catch (err) {
+      if (err.code === 'signin_expired') return answerSignInExpired(res, channelOfVideo(meta) || 'default');
       return sendGeneric5xx(req, res, 502, err);
     }
   }
