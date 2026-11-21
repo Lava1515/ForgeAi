@@ -205,6 +205,11 @@ export async function cancelYoutubeSchedule(draftId) {
   return request(`/api/youtube/schedule/${encodeURIComponent(draftId)}/cancel`, { method: 'POST' });
 }
 
+// An upload that was cut off: action 'found' (video = the link or ID it has on YouTube) or 'retry' (it is not there, upload again).
+export async function settleCutOffUpload(draftId, { action, video }) {
+  return request(`/api/youtube/cutoff/${encodeURIComponent(draftId)}`, { method: 'POST', body: JSON.stringify({ action, video }) });
+}
+
 // The separate uploader (uploader/): hand a finished draft over; it publishes at the channel's slot times.
 export async function sendToUploader(draftId, { title, tags }) {
   return request(`/api/uploader/send/${encodeURIComponent(draftId)}`, { method: 'POST', body: JSON.stringify({ title, tags }) });

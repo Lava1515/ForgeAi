@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { askGemini, GEMINI_LITE_MODEL } from './gemini.js';
 import { sendGeneric5xx } from './redact.js';
 import { getAllChannels, getActiveChannel, getChannelToken, saveChannelToken, getChannelById, safeChildDir, isSafeId, setChannelYoutubeChannelId } from './channelsManager.js';
-import { channelSlots, nextFreeSlot, slotProblem, takenTimes, LEAD_MS } from './publishSlots.js';
+import { channelSlots, nextFreeSlot, slotProblem, takenTimes, localDay } from './publishSlots.js';
 import { readCostSummary } from '../perf/creationCost.js';
 import { autoReleaseTick, readReleaseLog } from './autoRelease.js';
 import { syncUploaderResults } from './uploader.js';
@@ -23,7 +23,9 @@ const canSchedule = (token) => String(token?.scope || '').split(' ').includes(FU
 const MAX_SCHEDULE_DAYS = 60;
 export const PRIVACY = ['private', 'unlisted', 'public'];
 
-const pendingStates = new Map(); // OAuth CSRF guard: state -> channelId
+const STATE_TTL_MS = 15 * 60 * 1000; // a sign-in link is good for 15 minutes
+const pendingStates = new Map(); // OAuth CSRF guard: state -> { channelId, at (ms) }
+export const signInStatesWaiting = () => pendingStates.size; // for the test: expired links are dropped as new ones are made
 export const publishing = new Set(); // drafts mid-upload or mid-send (routes/uploader.js shares it), so one video never leaves twice
 
 const clientId = () => process.env.YOUTUBE_CLIENT_ID;
@@ -42,11 +44,40 @@ export function readToken(req = null, draftChannelId = null) {
       if (channelTok?.refresh_token) return channelTok;
     }
   }
+  return readLegacyToken();
+}
+
+function readLegacyToken() {
   try {
     return JSON.parse(fs.readFileSync(TOKEN_FILE, 'utf8'));
   } catch {
     return null;
   }
+}
+
+// The ForgeAi channel a video that was already uploaded belongs to: the one recorded when it went up.
+export const channelOfVideo = (meta) => meta.youtube?.channel_id || meta.channel_id || null;
+
+// The sign-in for any call about an already uploaded video (cancel, status check, release): the recorded channel's own token, never the
+// dashboard's active channel and never another channel's. The legacy single-token file is used ONLY by old drafts that carry no channel at
+// all (they were uploaded before ForgeAi had channels, so the 'default' channel was the only sign-in there was).
+// -> { token } | { error, code, status }
+export function tokenForVideo(meta) {
+  const id = channelOfVideo(meta);
+  if (!id) {
+    const token = getChannelToken('default') || readLegacyToken();
+    return token?.refresh_token ? { token } : { error: 'This video has no channel recorded and the old single sign-in is gone: connect YouTube, then try again.', code: 'not_connected', status: 401 };
+  }
+  const token = getChannelToken(id);
+  if (!token?.refresh_token) {
+    const name = getChannelById(id)?.name || id;
+    return { error: `This video is on the channel "${name}", and that channel is not connected. Connect YouTube for "${name}" first.`, code: 'not_connected', status: 401 };
+  }
+  const expected = meta.youtube?.youtube_channel_id;
+  if (expected && token.channel_id && token.channel_id !== expected) {
+    return { error: `The sign-in saved for "${getChannelById(id)?.name || id}" is not the YouTube channel this video is on (${expected}). Connect YouTube for that channel with the right account.`, code: 'wrong_account', status: 409 };
+  }
+  return { token };
 }
 
 async function googleToken(params) {
@@ -167,7 +198,9 @@ export function youtubeConnectHandler(req, res) {
   const picked = channelFromRequest(req);
   if (picked.error) return res.status(picked.code).send(picked.error);
   const state = crypto.randomBytes(16).toString('hex');
-  pendingStates.set(state, picked.channel?.id || 'default');
+  const nowMs = Date.now();
+  for (const [key, v] of pendingStates) if (nowMs - v.at > STATE_TTL_MS) pendingStates.delete(key); // expired links are dropped as new ones are made
+  pendingStates.set(state, { channelId: picked.channel?.id || 'default', at: nowMs });
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   url.search = new URLSearchParams({
     client_id: clientId(), redirect_uri: REDIRECT_URI, response_type: 'code', scope: FULL_SCOPE,
@@ -183,9 +216,10 @@ function connectPage(res, status, title, lines) {
 export async function youtubeCallbackHandler(req, res) {
   const { code, state, error } = req.query;
   if (error) return connectPage(res, 200, 'YouTube was not connected', [`Google answered: ${error}.`]);
-  if (!state || !pendingStates.has(state)) return res.status(400).send('This sign-in link expired. Click "Connect YouTube" again.');
-  const targetChannelId = pendingStates.get(state);
-  pendingStates.delete(state);
+  const pending = state ? pendingStates.get(state) : null;
+  if (state) pendingStates.delete(state); // a state is used once, valid or not
+  if (!pending || Date.now() - pending.at > STATE_TTL_MS) return res.status(400).send('This sign-in link expired. Click "Connect YouTube" again.');
+  const targetChannelId = pending.channelId;
   try {
     const token = await googleToken({ code, grant_type: 'authorization_code', redirect_uri: REDIRECT_URI });
     if (!token.refresh_token) throw new Error('Google returned no refresh token. Remove ForgeAI at myaccount.google.com/permissions and connect again.');
@@ -205,6 +239,16 @@ export async function youtubeCallbackHandler(req, res) {
       return connectPage(res, 200, 'Wrong YouTube channel: nothing was saved', [
         `You signed in as the YouTube channel "${channel || '(no name)'}" (${channel_id}).`,
         `The ForgeAi channel "${forge?.name || targetChannelId}" expects the YouTube channel ${expected}.`,
+        'Go back, press Connect YouTube again, and choose the account that owns the right channel.',
+      ]);
+    }
+    // One YouTube channel is one ForgeAi channel: a sign-in whose YouTube channel another ForgeAi channel already has is never saved,
+    // and never copied into this channel's empty YouTube Channel ID.
+    const holder = (getAllChannels() || []).find((c) => c?.id && c.id !== targetChannelId && String(c.youtube_channel_id || '').trim() === channel_id);
+    if (holder) {
+      return connectPage(res, 200, 'This YouTube channel belongs to another ForgeAi channel: nothing was saved', [
+        `You signed in as the YouTube channel "${channel || '(no name)'}" (${channel_id}).`,
+        `The ForgeAi channel "${holder.name || holder.id}" already has that YouTube channel, so "${forge?.name || targetChannelId}" cannot use it too.`,
         'Go back, press Connect YouTube again, and choose the account that owns the right channel.',
       ]);
     }
@@ -279,18 +323,25 @@ export const uploadStatus = (meta, privacy, madeForKids, publishAt = null) => ({
   ...(meta.ai_disclosure && { containsSyntheticMedia: true }),
 });
 
-// The UTC day a draft goes (or went) public: its schedule time, or its upload time for a direct public upload.
-// ponytail: UTC days; a creator far from UTC posting near midnight may see a slot land on the neighbouring day.
-const releaseDay = (meta) => String(meta.youtube?.publish_at || (meta.youtube?.privacy === 'public' && meta.youtube?.published_at) || '').slice(0, 10);
+// The local calendar day a draft goes (or went) public: its schedule time, or its upload time for a direct public upload.
+// Local = the dashboard machine's wall clock, the same day function publishSlots.js uses, so "2 a day" means one thing everywhere.
+// A removed video (gone from YouTube) never counts.
+const releaseDay = (meta) => {
+  if (meta.youtube?.removed_at) return '';
+  const at = Date.parse(meta.youtube?.publish_at || (meta.youtube?.privacy === 'public' && meta.youtube?.published_at) || '');
+  return Number.isFinite(at) ? localDay(at) : '';
+};
 
-// Growth cap (one niche, steady pace): at most `max` releases per channel per day -> null, or that day and the next free slot.
+// Growth cap (one niche, steady pace): at most `max` releases per channel per local day -> null, or that day and the next free day's time.
 export function capCheck(drafts, channelId, at, max) {
   const used = (day) => drafts.filter(({ meta }) => (meta.channel_id || 'default') === channelId && releaseDay(meta) === day).length;
-  const day = at.slice(0, 10);
+  const base = new Date(at);
+  const day = localDay(base.getTime());
   if (used(day) < max) return null;
   for (let d = 1; d <= MAX_SCHEDULE_DAYS; d++) {
-    const next = new Date(new Date(at).getTime() + d * 86400000).toISOString();
-    if (used(next.slice(0, 10)) < max) return { day, next };
+    // The same wall-clock time d days later (not +24 h each: a clock change would land the check on the wrong day).
+    const next = new Date(base.getFullYear(), base.getMonth(), base.getDate() + d, base.getHours(), base.getMinutes(), base.getSeconds(), base.getMilliseconds());
+    if (used(localDay(next.getTime())) < max) return { day, next: next.toISOString() };
   }
   return { day, next: null };
 }
@@ -307,9 +358,30 @@ export async function verifySignInChannel(accessToken, expectedId, forgeName = '
   return { id: item.id, title: item.snippet?.title || null };
 }
 
+// The video resource YouTube answered with -> meta.youtube. `a` carries what was decided when the upload started (the draft's upload_attempt).
+function recordYoutube(meta, uploaded, a) {
+  meta.youtube = {
+    video_id: uploaded.id,
+    url: `https://www.youtube.com/shorts/${uploaded.id}`,
+    privacy: uploaded.status?.privacyStatus || a.privacy,
+    published_at: new Date().toISOString(),
+    made_for_kids: a.made_for_kids,
+    ...(a.publish_at && { publish_at: a.publish_at, publish_mode: 'youtube' }),
+    ...(a.tracked && { channel_id: a.channel_id, youtube_channel_id: a.youtube_channel_id, channel_name: a.channel_name, sha256: a.sha256 }),
+  };
+  if (a.tracked) meta.channel_id = a.channel_id; // the library shows where the video went, and its schedule is cancelled with this channel's sign-in
+  delete meta.future_upload_at;
+  delete meta.upload_attempt;
+}
+
+const CUT_OFF_WORDS = 'The upload was cut off, so this video may or may not be on YouTube. Look in YouTube Studio, then choose "It is on YouTube" (paste its link) or "It is not there, upload again" in the Publish box.';
+const saveMeta = (metaPath, meta) => fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+
 // The upload itself (resumable insert), shared by the Publish button and auto release. Records meta.youtube and saves it.
 // `target` (the Publish button only): { channelId, youtubeChannelId, name, sha256 }: the sign-in is checked against that YouTube channel
 // first, and the draft then records where it went (meta.channel_id and meta.youtube).
+// Before the video bytes go out the draft records meta.upload_attempt (time, channel, file hash, session address). If the bytes then fail to
+// arrive, or the server stops, the mark stays: the draft is "upload cut off", keeps its slot and is never uploaded again until the owner decides.
 async function uploadDraftVideo({ folder, metaPath, meta, token, tags, privacy, madeForKids, language, scheduledAt, target = null }) {
   const { access_token: accessToken } = await googleToken({ refresh_token: token.refresh_token, grant_type: 'refresh_token' });
   if (target) await verifySignInChannel(accessToken, target.youtubeChannelId, target.name);
@@ -325,22 +397,52 @@ async function uploadDraftVideo({ folder, metaPath, meta, token, tags, privacy, 
     body: JSON.stringify({ snippet: buildSnippet(meta, tags, language), status: uploadStatus(meta, privacy, madeForKids, scheduledAt) }),
   });
   if (!init.ok) throw new Error(await googleError(init));
-  const upload = await fetch(init.headers.get('location'), { method: 'PUT', headers: { 'Content-Type': 'video/mp4' }, body: video });
-  if (!upload.ok) throw new Error(await googleError(upload));
-  const uploaded = await upload.json();
-  meta.youtube = {
-    video_id: uploaded.id,
-    url: `https://www.youtube.com/shorts/${uploaded.id}`,
-    privacy: uploaded.status?.privacyStatus || privacy,
-    published_at: new Date().toISOString(),
-    made_for_kids: madeForKids,
-    ...(scheduledAt && { publish_at: scheduledAt, publish_mode: 'youtube' }),
-    ...(target && { channel_id: target.channelId, youtube_channel_id: target.youtubeChannelId, channel_name: target.name, sha256: target.sha256 }),
+  const session = init.headers.get('location');
+  const attempt = {
+    state: 'started', started_at: new Date().toISOString(), tracked: Boolean(target),
+    channel_id: target?.channelId || meta.channel_id || 'default', youtube_channel_id: target?.youtubeChannelId || token.channel_id || null, channel_name: target?.name || null,
+    sha256: target?.sha256 || crypto.createHash('sha256').update(video).digest('hex'), bytes: video.length,
+    privacy, made_for_kids: madeForKids, publish_at: scheduledAt || null, session_url: session,
   };
-  if (target) meta.channel_id = target.channelId; // the library shows where the video went, and its schedule is cancelled with this channel's sign-in
-  delete meta.future_upload_at;
-  fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+  meta.upload_attempt = attempt;
+  saveMeta(metaPath, meta); // written BEFORE the bytes go out: whatever happens next, the draft knows an upload began
+  const cutOff = (err) => { meta.upload_attempt = { ...attempt, state: 'cut_off', cut_off_at: new Date().toISOString(), reason: String(err?.message || err).slice(0, 300) }; saveMeta(metaPath, meta); return Object.assign(err instanceof Error ? err : new Error(String(err)), { code: 'cut_off' }); };
+  let uploaded;
+  try {
+    const upload = await fetch(session, { method: 'PUT', headers: { 'Content-Type': 'video/mp4' }, body: video });
+    if (!upload.ok) {
+      const message = await googleError(upload);
+      if (upload.status < 500 && upload.status !== 408) { delete meta.upload_attempt; saveMeta(metaPath, meta); throw new Error(message); } // YouTube plainly refused it: nothing is there
+      throw cutOff(new Error(message));
+    }
+    uploaded = await upload.json();
+    if (!uploaded?.id) throw new Error('YouTube answered without a video id');
+  } catch (err) {
+    if (err.code === 'cut_off' || !meta.upload_attempt) throw err; // refused outright (mark cleared) or already marked
+    throw cutOff(err); // the connection dropped, or the answer was unreadable: the video may be there
+  }
+  recordYoutube(meta, uploaded, attempt);
+  saveMeta(metaPath, meta);
   return meta.youtube;
+}
+
+// Asks YouTube's resumable session what it holds, when that settles a cut-off upload without asking the owner.
+// 200/201 = the whole video arrived (record it). 308 = YouTube has only part of it, so no video exists (clear the mark). Anything else: unknown.
+async function settleCutOff({ metaPath, meta }) {
+  const a = meta.upload_attempt;
+  if (!a?.session_url || !/^https:\/\//.test(a.session_url)) return 'unknown';
+  try {
+    const r = await fetch(a.session_url, { method: 'PUT', headers: { 'Content-Range': `bytes */${a.bytes}`, 'Content-Length': '0' } });
+    if (r.status === 200 || r.status === 201) {
+      const uploaded = await r.json().catch(() => null);
+      if (!uploaded?.id) return 'unknown';
+      recordYoutube(meta, uploaded, a);
+      saveMeta(metaPath, meta);
+      return 'recorded';
+    }
+    if (r.status === 308) { delete meta.upload_attempt; saveMeta(metaPath, meta); return 'cleared'; }
+  } catch { /* the owner decides */ }
+  return 'unknown';
 }
 
 const sha256File = (file) => new Promise((resolve, reject) => {
@@ -361,13 +463,14 @@ export async function findDuplicateUpload({ drafts, sha256, youtubeChannelId, se
   for (const { draftId, folder, meta } of drafts) {
     if (draftId === selfId) continue; // the draft itself: "already published" is guarded separately (and force replaces its own record)
     const forge = getChannelById(meta.channel_id || 'default');
-    if (meta.youtube?.video_id) {
+    if (meta.youtube?.video_id && !meta.youtube.removed_at) {
       const there = meta.youtube.youtube_channel_id || forge?.youtube_channel_id;
       if (there !== youtubeChannelId) continue;
       let hash = meta.youtube.sha256;
       if (!hash && meta.video_file) { try { hash = await cachedHash(path.join(folder, path.basename(meta.video_file))); } catch { continue; } }
       if (hash === sha256) return draftId;
     }
+    if (meta.upload_attempt?.sha256 === sha256 && meta.upload_attempt.youtube_channel_id === youtubeChannelId) return draftId; // cut off: it may be on YouTube
     if (meta.uploader?.sha256 === sha256 && meta.uploader.youtube_channel_id === youtubeChannelId && !['refused', 'removed', 'cancelled', 'gone'].includes(meta.uploader.state)) return draftId;
   }
   return null;
@@ -376,11 +479,13 @@ export async function findDuplicateUpload({ drafts, sha256, youtubeChannelId, se
 // Drafts mid-upload: their slot is held although their record is not written yet (draftId -> { channelId, at ms }).
 const inFlight = new Map();
 // What a channel's calendar holds: its drafts' records plus the uploads running right now (never the draft asking).
-function takenFor(channelId, selfId = null, drafts = allDrafts()) {
+function takenFor(channelId, selfId = null, drafts = allDrafts(), now = Date.now()) {
   const running = [...inFlight].filter(([id, v]) => v.channelId === channelId && id !== selfId).map(([, v]) => v.at);
-  return [...takenTimes(drafts.filter((d) => d.draftId !== selfId), channelId), ...running];
+  const channel = getChannelById(channelId);
+  const plan = { slots: channelSlots(channel), limit: dailyLimitOf(channel), now }; // places what waits at the old uploader
+  return [...takenTimes(drafts.filter((d) => d.draftId !== selfId), channelId, plan), ...running];
 }
-const dailyLimitOf = (channel) => Number(channel?.max_daily_posts) || DEFAULT_MAX_DAILY_POSTS;
+function dailyLimitOf(channel) { return Number(channel?.max_daily_posts) || DEFAULT_MAX_DAILY_POSTS; }
 
 // What the Publish box shows: every ForgeAi channel with its YouTube name, whether it is signed in, and its next free slot.
 export function channelChoices(drafts, now = Date.now(), selfId = null) {
@@ -390,7 +495,7 @@ export function channelChoices(drafts, now = Date.now(), selfId = null) {
     const expected = String(c.youtube_channel_id || '').trim();
     const slots = channelSlots(c);
     const limit = dailyLimitOf(c);
-    const next = connected ? nextFreeSlot({ slots, limit, taken: takenFor(c.id, selfId, drafts), now }) : null;
+    const next = connected ? nextFreeSlot({ slots, limit, taken: takenFor(c.id, selfId, drafts, now), now }) : null;
     return {
       id: c.id, name: c.name, youtube_channel_id: expected || null, youtube_name: token?.channel || null,
       connected, can_schedule: canSchedule(token),
@@ -406,7 +511,15 @@ export function youtubePublishInfoHandler(req, res) {
   if (!meta) return res.status(404).json({ error: `Draft "${draftId}" not found` });
   const channels = channelChoices(allDrafts(), Date.now(), draftId);
   const own = meta.channel_id || getActiveChannel(req)?.id || 'default';
-  res.json({ draft_channel: channels.some((c) => c.id === own) ? own : (channels[0]?.id || null), channels, configured: Boolean(clientId() && clientSecret()) });
+  res.json({ draft_channel: channels.some((c) => c.id === own) ? own : (channels[0]?.id || null), channels, configured: Boolean(clientId() && clientSecret()), cut_off: cutOffOf(draftId, meta) });
+}
+
+// What the Publish box shows for an upload that began and never finished (no session address, no hash): null when there is none.
+// A mark of state 'started' counts as cut off unless this server is uploading that draft right now.
+function cutOffOf(draftId, meta, uploadingNow = publishing.has(draftId)) {
+  const a = meta.upload_attempt;
+  if (!a || meta.youtube?.video_id || (a.state === 'started' && uploadingNow)) return null;
+  return { started_at: a.started_at, cut_off_at: a.cut_off_at || null, channel_id: a.channel_id, channel_name: a.channel_name || getChannelById(a.channel_id)?.name || null, publish_at: a.publish_at, privacy: a.privacy, reason: a.reason || null };
 }
 
 // Where a publish request goes: the channel named in the request, else the draft's own, else the active one.
@@ -435,7 +548,7 @@ export async function youtubePublishHandler(req, res) {
   const { draftId, folder, metaPath, meta } = readDraft(req.params.draftId);
   if (!meta) return res.status(404).json({ error: `Draft "${draftId}" not found` });
   if (!meta.video_file) return res.status(400).json({ error: 'This draft has no video to publish.' });
-  if (meta.youtube?.video_id && req.body?.force !== true) return res.status(409).json({ error: 'Already published to YouTube. Set force to true to upload this draft again.', youtube: meta.youtube });
+  if (meta.youtube?.video_id && !meta.youtube.removed_at && req.body?.force !== true) return res.status(409).json({ error: 'Already published to YouTube. Set force to true to upload this draft again.', youtube: meta.youtube });
   // A draft handed to the separate uploader goes out there, not here too.
   if (meta.uploader && !['refused', 'removed'].includes(meta.uploader.state)) return res.status(409).json({ error: 'This video was sent to the uploader. Remove it on the uploader page before publishing it from here.' });
   // The same fallback chain buildSnippet uses; an empty typed title falls back to the draft's own.
@@ -464,6 +577,12 @@ export async function youtubePublishHandler(req, res) {
   // From here to the end nothing else can start this draft; every exit goes through the finally.
   publishing.add(draftId);
   try {
+    // An earlier upload of this draft began and never finished: nothing is sent again until the owner decides (or YouTube settles it).
+    if (meta.upload_attempt) {
+      const settled = await settleCutOff({ metaPath, meta });
+      if (settled === 'recorded') return res.status(409).json({ code: 'already_on_youtube', error: 'YouTube already has this video: the earlier upload had finished. It is recorded now, nothing was uploaded again.', youtube: meta.youtube });
+      if (settled !== 'cleared') return res.status(409).json({ code: 'upload_cut_off', error: CUT_OFF_WORDS, cut_off: cutOffOf(draftId, meta, false) });
+    }
     const now = Date.now();
     const drafts = allDrafts();
     const at = scheduled.at ? Date.parse(scheduled.at) : now;
@@ -493,6 +612,7 @@ export async function youtubePublishHandler(req, res) {
     res.json(meta.youtube);
   } catch (err) {
     if (err.code === 'wrong_account' || err.code === 'verify_failed') return res.status(err.status || 409).json({ code: err.code, error: err.message });
+    if (err.code === 'cut_off') { console.error(`YouTube publish ${draftId} cut off:`, err.message); return res.status(502).json({ code: 'upload_cut_off', error: CUT_OFF_WORDS, cut_off: cutOffOf(draftId, meta) }); }
     console.error(`YouTube publish ${draftId} failed:`, err.message);
     // Daily upload cap hit: park it in the Drafts tab to publish once the limit resets.
     if (/uploadLimitExceeded/.test(err.message)) {
@@ -507,6 +627,64 @@ export async function youtubePublishHandler(req, res) {
   }
 }
 
+// "It is on YouTube" takes a video id or any YouTube link to it.
+export function videoIdFrom(text) {
+  const t = String(text || '').trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(t)) return t;
+  try {
+    const u = new URL(t);
+    if (!/^(www\.|m\.)?(youtube\.com|youtu\.be)$/.test(u.hostname)) return null;
+    const id = u.hostname.endsWith('youtu.be') ? u.pathname.split('/')[1] : (u.searchParams.get('v') || u.pathname.match(/^\/(?:shorts|live|embed|v)\/([^/?]+)/)?.[1]);
+    return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? id : null;
+  } catch { return null; }
+}
+
+// POST /api/youtube/cutoff/:draftId  body { action: 'found', video: '<id or link>' } | { action: 'retry' }
+// Settles an upload that was cut off, only on the owner's word. 'found' asks YouTube that this video exists on that channel and records it;
+// 'retry' clears the mark so the video can be uploaded again. YouTube's own answer about the upload session is tried first.
+export async function youtubeCutOffHandler(req, res) {
+  const { draftId, metaPath, meta } = readDraft(req.params.draftId);
+  if (!meta) return res.status(404).json({ error: `Draft "${draftId}" not found` });
+  const a = meta.upload_attempt;
+  if (!a) return res.status(409).json({ error: 'No upload of this video was cut off.' });
+  if (publishing.has(draftId)) return res.status(409).json({ error: 'This video is uploading right now.' });
+  const action = req.body?.action;
+  if (!['found', 'retry'].includes(action)) return res.status(400).json({ error: 'Choose "It is on YouTube" or "It is not there, upload again".' });
+  publishing.add(draftId);
+  try {
+    const settled = await settleCutOff({ metaPath, meta });
+    if (settled === 'recorded') return res.json({ youtube: meta.youtube, note: 'YouTube had the whole video; it is recorded.' });
+    if (settled === 'cleared') return res.json({ youtube: null, cleared: true, note: 'YouTube holds only part of the upload, so the video is not there. You can upload it again.' });
+    if (action === 'retry') {
+      delete meta.upload_attempt;
+      saveMeta(metaPath, meta);
+      return res.json({ youtube: null, cleared: true });
+    }
+    const videoId = videoIdFrom(req.body?.video);
+    if (!videoId) return res.status(400).json({ error: 'Paste the video link or its 11-character ID from YouTube Studio.' });
+    if (allDrafts().some((d) => d.draftId !== draftId && d.meta.youtube?.video_id === videoId && !d.meta.youtube.removed_at)) return res.status(409).json({ error: 'Another draft already has that video recorded.' });
+    const channel = getChannelById(a.channel_id);
+    const token = channel ? getChannelToken(channel.id) : null;
+    if (!token?.refresh_token) return res.status(401).json({ code: 'not_connected', error: `Connect YouTube for "${channel?.name || a.channel_id}" first, so the video can be checked on that channel.` });
+    if (a.youtube_channel_id && token.channel_id && token.channel_id !== a.youtube_channel_id) return res.status(409).json({ code: 'wrong_account', error: `The sign-in saved for "${channel.name}" is not the YouTube channel the upload went to (${a.youtube_channel_id}). Connect it again with the right account.` });
+    const { access_token: accessToken } = await googleToken({ refresh_token: token.refresh_token, grant_type: 'refresh_token' });
+    const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,status&id=${encodeURIComponent(videoId)}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+    if (!r.ok) throw new Error(await googleError(r));
+    const item = (await r.json().catch(() => ({})))?.items?.[0];
+    if (!item) return res.status(409).json({ code: 'not_found', error: 'YouTube has no video with that ID that this sign-in can see. Check the link, or choose "It is not there, upload again".' });
+    if (a.youtube_channel_id && item.snippet?.channelId !== a.youtube_channel_id) return res.status(409).json({ code: 'other_channel', error: `That video is on another YouTube channel (${item.snippet?.channelId || 'unknown'}), not on ${a.youtube_channel_id}. Nothing was recorded.` });
+    const publishAt = item.status?.publishAt && item.status?.privacyStatus === 'private' ? item.status.publishAt : null;
+    recordYoutube(meta, { id: videoId, status: { privacyStatus: item.status?.privacyStatus } }, { ...a, publish_at: publishAt, made_for_kids: item.status?.selfDeclaredMadeForKids ?? a.made_for_kids });
+    meta.youtube.recovered_after_cut_off = true;
+    saveMeta(metaPath, meta);
+    res.json({ youtube: meta.youtube });
+  } catch (err) {
+    sendGeneric5xx(req, res, 502, err);
+  } finally {
+    publishing.delete(draftId);
+  }
+}
+
 function allDrafts() {
   if (!fs.existsSync(DRAFTS_DIR)) return [];
   return fs.readdirSync(DRAFTS_DIR, { withFileTypes: true })
@@ -517,21 +695,36 @@ function allDrafts() {
 
 // Scheduled uploads whose time has come and are still unlisted.
 export const dueReleases = (drafts, now = Date.now()) =>
-  drafts.filter(({ meta }) => meta.youtube?.publish_at && meta.youtube.privacy === 'unlisted' && new Date(meta.youtube.publish_at).getTime() <= now);
+  drafts.filter(({ meta }) => meta.youtube?.publish_at && !meta.youtube.removed_at && meta.youtube.privacy === 'unlisted' && new Date(meta.youtube.publish_at).getTime() <= now);
 
 // Runs every minute from index.js. A failure is recorded on the draft and retried next minute.
 // Native schedules (publish_mode 'youtube'): YouTube publishes by itself; once the time has passed, record what YouTube says.
 export const dueNative = (drafts, now = Date.now()) =>
-  drafts.filter(({ meta }) => meta.youtube?.publish_mode === 'youtube' && meta.youtube.privacy === 'private' && meta.youtube.video_id && new Date(meta.youtube.publish_at).getTime() + 120000 <= now);
+  drafts.filter(({ meta }) => meta.youtube?.publish_mode === 'youtube' && !meta.youtube.removed_at && meta.youtube.privacy === 'private' && meta.youtube.video_id && new Date(meta.youtube.publish_at).getTime() + 120000 <= now);
+
+// A video that YouTube no longer has: its schedule is dropped, it is marked removed, and its slot is free again.
+function markRemoved(meta) {
+  const { publish_at, publish_mode: _m, release_error: _e, ...rest } = meta.youtube;
+  meta.youtube = { ...rest, privacy: 'removed', removed_at: new Date().toISOString(), ...(publish_at && { was_scheduled_for: publish_at }) };
+}
+const isVideoGone = (res, message) => res.status === 404 || /videoNotFound/.test(message);
 
 async function reconcileNative(drafts, accessTokenFor) {
   for (const { metaPath, meta } of drafts) {
-    const token = meta.channel_id ? readToken(null, meta.channel_id) : readToken();
+    // This video's own channel sign-in, never another channel's (see tokenForVideo).
+    const { token } = tokenForVideo(meta);
     const accessToken = token?.refresh_token ? await accessTokenFor(token) : null;
     if (!accessToken) continue;
     const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=status&id=${encodeURIComponent(meta.youtube.video_id)}`, { headers: { Authorization: `Bearer ${accessToken}` } });
     if (!r.ok) continue;
-    const status = (await r.json())?.items?.[0]?.status;
+    const items = (await r.json())?.items;
+    if (Array.isArray(items) && items.length === 0) {
+      // YouTube answers an owner's list of a deleted video with no items: it is gone, so it no longer holds its slot.
+      markRemoved(meta);
+      fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+      continue;
+    }
+    const status = items?.[0]?.status;
     if (status?.privacyStatus === 'public') {
       meta.youtube = { ...meta.youtube, privacy: 'public', released_at: meta.youtube.publish_at };
       fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
@@ -552,14 +745,13 @@ export async function releaseDue(now = Date.now()) {
   }
   const due = dueReleases(allDrafts(), now);
   if (!due.length) return;
-  const legacy = readToken(); // channel-less drafts keep using the single legacy sign-in
   const accessTokens = new Map(); // refresh_token -> access token (or null after a failed sign-in)
   for (const { draftId, metaPath, meta } of due) {
-    // A draft with a recorded channel only ever uses that channel's token; it never falls back to another one.
-    const token = meta.channel_id ? readToken(null, meta.channel_id) : legacy;
+    // A draft with a recorded channel only ever uses that channel's token; it never falls back to another one (channel-less old drafts: see tokenForVideo).
+    const { token } = tokenForVideo(meta);
     if (!token?.refresh_token) {
-      if (!meta.channel_id) continue; // not signed in: nothing to do, and no metadata churn each minute
-      const error = `No YouTube connection for channel "${meta.channel_id}"; reconnect it to release this video.`;
+      if (!channelOfVideo(meta)) continue; // not signed in: nothing to do, and no metadata churn each minute
+      const error = `No YouTube connection for channel "${channelOfVideo(meta)}"; reconnect it to release this video.`;
       if (meta.youtube.release_error !== error) {
         meta.youtube = { ...meta.youtube, release_error: error };
         fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
@@ -623,23 +815,30 @@ export async function autoReleaseRun(now = Date.now()) {
 export const releaseLogHandler = (req, res) => res.json(readReleaseLog(RELEASE_LOG));
 
 // Cancel a scheduled release: the video stays private (native schedule) or unlisted (older local schedule) on YouTube.
+// If YouTube says the video no longer exists, the local schedule is cleared and the draft is marked removed; any other error stops the cancel.
 export async function youtubeCancelScheduleHandler(req, res) {
   const { draftId, metaPath, meta } = readDraft(req.params.draftId);
   if (!meta) return res.status(404).json({ error: `Draft "${draftId}" not found` });
   const native = meta.youtube?.publish_mode === 'youtube' && meta.youtube.privacy === 'private';
-  if (!meta.youtube?.publish_at || (meta.youtube.privacy !== 'unlisted' && !native)) return res.status(409).json({ error: 'This video is not waiting to go public.' });
+  if (!meta.youtube?.publish_at || meta.youtube.removed_at || (meta.youtube.privacy !== 'unlisted' && !native)) return res.status(409).json({ error: 'This video is not waiting to go public.' });
   if (native) {
-    // Re-sending the status without publishAt clears the schedule on YouTube.
-    const token = meta.channel_id ? readToken(null, meta.channel_id) : readToken(req);
-    if (!token?.refresh_token) return res.status(401).json({ error: 'Connect YouTube first.' });
+    // Re-sending the status without publishAt clears the schedule on YouTube. Only the channel the video was uploaded to can do that.
+    const found = tokenForVideo(meta);
+    if (!found.token) return res.status(found.status).json({ code: found.code, error: found.error });
     try {
-      const { access_token: accessToken } = await googleToken({ refresh_token: token.refresh_token, grant_type: 'refresh_token' });
+      const { access_token: accessToken } = await googleToken({ refresh_token: found.token.refresh_token, grant_type: 'refresh_token' });
       const r = await fetch('https://www.googleapis.com/youtube/v3/videos?part=status', {
         method: 'PUT',
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: meta.youtube.video_id, status: uploadStatus(meta, 'private', Boolean(meta.youtube.made_for_kids)) }),
       });
-      if (!r.ok) throw new Error(await googleError(r));
+      if (!r.ok) {
+        const message = await googleError(r);
+        if (!isVideoGone(r, message)) throw new Error(message);
+        markRemoved(meta);
+        fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+        return res.json({ ...meta.youtube, removed: true, message: 'This video no longer exists on YouTube (it was deleted there). Its schedule is cleared and its slot is free.' });
+      }
     } catch (err) {
       return sendGeneric5xx(req, res, 502, err);
     }
@@ -654,7 +853,7 @@ export async function youtubeCancelScheduleHandler(req, res) {
 export function scheduleBoard(drafts, now = Date.now(), recentDays = 14) {
   const channels = (getAllChannels() || []).filter((c) => c?.id);
   const known = new Set(channels.map((c) => c.id));
-  const rows = new Map(channels.map((c) => [c.id, { id: c.id, name: c.name, youtube_name: getChannelToken(c.id)?.channel || null, scheduled: [], recent: [] }]));
+  const rows = new Map(channels.map((c) => [c.id, { id: c.id, name: c.name, youtube_name: getChannelToken(c.id)?.channel || null, scheduled: [], recent: [], removed: [] }]));
   for (const { draftId, meta } of drafts) {
     const y = meta.youtube;
     if (!y?.video_id) continue;
@@ -663,7 +862,10 @@ export function scheduleBoard(drafts, now = Date.now(), recentDays = 14) {
     if (!row) continue;
     const item = { draft_id: draftId, title: meta.listing_copy?.title || meta.product?.title || draftId, url: y.url || null, video_id: y.video_id, privacy: y.privacy, mode: y.publish_mode || 'direct' };
     const waiting = Boolean(y.publish_at) && y.privacy !== 'public';
-    if (waiting) {
+    if (y.removed_at) {
+      // Deleted on YouTube: shown as removed, holds no slot.
+      if (Date.parse(y.removed_at) >= now - recentDays * 86400000) row.removed.push({ ...item, at: y.removed_at, was_scheduled_for: y.was_scheduled_for || null });
+    } else if (waiting) {
       row.scheduled.push({ ...item, at: y.publish_at, can_cancel: item.mode === 'youtube' || y.privacy === 'unlisted' });
     } else if (y.privacy === 'public') {
       const at = y.released_at || y.publish_at || y.published_at;
@@ -674,6 +876,7 @@ export function scheduleBoard(drafts, now = Date.now(), recentDays = 14) {
     row.scheduled.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     row.recent.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     row.recent = row.recent.slice(0, 10);
+    row.removed.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   }
   return { channels: [...rows.values()] };
 }
@@ -683,7 +886,7 @@ export function scheduleBoard(drafts, now = Date.now(), recentDays = 14) {
 export function youtubeScheduleHandler(req, res) {
   const drafts = allDrafts();
   const ready = drafts
-    .filter(({ meta }) => meta.video_file && !meta.youtube?.video_id && !(meta.uploader && !['refused', 'removed'].includes(meta.uploader.state)))
+    .filter(({ meta }) => meta.video_file && (!meta.youtube?.video_id || meta.youtube.removed_at) && !(meta.uploader && !['refused', 'removed'].includes(meta.uploader.state)))
     .sort((a, b) => String(b.meta.created_at).localeCompare(String(a.meta.created_at)))
     .slice(0, 20)
     .map((d) => ({ ...queueItem(d), channel_id: d.meta.channel_id || 'default' }));

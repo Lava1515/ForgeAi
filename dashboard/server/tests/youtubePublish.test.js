@@ -38,11 +38,16 @@ const metaOf = (id) => JSON.parse(fs.readFileSync(path.join(process.env.FORGEAI_
 
 // ---- the stand-in for Google and YouTube ----
 const calls = [];
+// Switches for the cases below; every test puts them back.
+let uploadFault = null; // 'drop': the connection dies while the bytes go; or an HTTP status number the bytes are answered with
+let sessionAnswer = () => 404; // what YouTube says when asked how much of a cut-off upload it holds (200 = all of it, 308 = part)
+let videoLookup = () => ({ items: [] }); // videos.list
+let videoPut = () => ({ status: 200, data: {} }); // videos.update (cancel)
 let signedInAs = (refresh) => ({ 'refresh-a': YT_A, 'refresh-b': YT_B }[refresh] || YT_C);
 let nextVideo = 0;
 globalThis.fetch = async (url, opts = {}) => {
   const u = String(url);
-  calls.push({ url: u, method: opts.method || 'GET', body: opts.body });
+  calls.push({ url: u, method: opts.method || 'GET', body: opts.body, auth: opts.headers?.Authorization });
   const json = (data, status = 200, headers = {}) => ({ ok: status < 300, status, statusText: 'x', headers: { get: (k) => headers[k.toLowerCase()] }, json: async () => data });
   if (u.startsWith('https://oauth2.googleapis.com/token')) {
     const p = new URLSearchParams(String(opts.body));
@@ -55,6 +60,14 @@ globalThis.fetch = async (url, opts = {}) => {
     return json({ items: [{ id: real, snippet: { title: `Real name ${real.slice(2, 4)}` } }] });
   }
   if (u.includes('uploadType=resumable')) return json({}, 200, { location: 'https://upload.example/session' });
+  if (u.startsWith('https://upload.example/') && String(opts.headers?.['Content-Range'] || '').startsWith('bytes */')) {
+    const answer = sessionAnswer();
+    return json(answer === 200 ? { id: 'sessionvid01', status: { privacyStatus: 'private' } } : {}, answer);
+  }
+  if (u.startsWith('https://upload.example/') && uploadFault === 'drop') throw new TypeError('socket hang up');
+  if (u.startsWith('https://upload.example/') && uploadFault) return json({ error: { message: 'refused', errors: [{ reason: 'badRequest' }] } }, uploadFault);
+  if (u.includes('/youtube/v3/videos?part=') && (opts.method || 'GET') === 'GET') return json(videoLookup(new URL(u).searchParams.get('id')));
+  if (u.includes('/youtube/v3/videos?part=status') && opts.method === 'PUT') { const r = videoPut(opts); return json(r.data, r.status); }
   if (u.startsWith('https://upload.example/')) { nextVideo += 1; return json({ id: `video${String(nextVideo).padStart(6, '0')}`, status: { privacyStatus: JSON.parse(calls.findLast((c) => c.url.includes('uploadType=resumable')).body).status.privacyStatus } }); }
   throw new Error(`unexpected call ${u}`);
 };
@@ -250,4 +263,247 @@ test('connecting: Google asks which account; a sign-in of the wrong YouTube chan
   const state3 = new URL((await call(yt.youtubeConnectHandler, { query: { channel: 'c' } })).data).searchParams.get('state');
   await call(yt.youtubeCallbackHandler, { query: { code: 'code-c', state: state3 } });
   assert.equal(JSON.parse(fs.readFileSync(process.env.CHANNELS_FILE, 'utf8')).find((c) => c.id === 'c').youtube_channel_id, YT_C);
+});
+
+// ---- review fixes: the recorded channel's own sign-in, sign-in links that expire, one YouTube channel per ForgeAi channel ----
+const draftsDir = () => process.env.FORGEAI_DRAFTS_DIR;
+const writeMeta = (id, meta) => fs.writeFileSync(path.join(draftsDir(), id, 'metadata.json'), JSON.stringify(meta));
+const scheduledRecord = (extra = {}) => ({ video_id: 'abcdefghijk', url: 'u', privacy: 'private', publish_at: new Date(Date.now() + 5 * 86400000).toISOString(), publish_mode: 'youtube', made_for_kids: false, ...extra });
+const farSlots = () => upcomingSlots(['15:00', '21:00'], Date.now() + 25 * 60000, Date.now() + 50 * 86400000).map((ms) => new Date(ms).toISOString());
+const cancel = (draftId) => call(yt.youtubeCancelScheduleHandler, { params: { draftId } });
+const byteUploads = () => calls.filter((c) => c.url.startsWith('https://upload.example/') && c.body !== undefined); // the video bytes themselves, not a status question
+
+test('cancel and the status check use only the channel the video was uploaded to: never the active channel, never the old single token file', async () => {
+  // Channel b is the one open in the dashboard and an old single token file exists; the video is on channel a, which is NOT signed in.
+  writeChannels([channel('a', YT_A, { token: null }), channel('b', YT_B)]);
+  fs.writeFileSync(process.env.ACTIVE_CHANNEL_FILE, JSON.stringify({ active_channel_id: 'b' }));
+  fs.writeFileSync(process.env.YOUTUBE_TOKEN_FILE, JSON.stringify({ refresh_token: 'legacy-refresh', scope: SCOPE }));
+  makeDraft('k1', { meta: { youtube: scheduledRecord({ channel_id: 'a', youtube_channel_id: YT_A }) } });
+  calls.length = 0;
+  const refused = await cancel('k1');
+  assert.equal(refused.code, 401);
+  assert.equal(refused.data.code, 'not_connected');
+  assert.match(refused.data.error, /Channel a/); // says which channel must be connected
+  assert.equal(calls.length, 0); // not one call to Google with another account's sign-in
+  assert.ok(metaOf('k1').youtube.publish_at); // untouched
+  // The status check (the minute loop) does the same: it asks nothing with the wrong token.
+  makeDraft('k2', { meta: { youtube: scheduledRecord({ channel_id: 'a', publish_at: new Date(Date.now() - 3600000).toISOString() }) } });
+  await yt.releaseDue();
+  assert.equal(calls.filter((c) => c.url.includes('/youtube/v3/videos')).length, 0);
+
+  // Signed in again: the cancel runs with a's own token, though b is the open channel. youtube.channel_id wins over meta.channel_id.
+  resetChannels();
+  makeDraft('k3', { meta: { channel_id: 'b', youtube: scheduledRecord({ channel_id: 'a', youtube_channel_id: YT_A }) } });
+  calls.length = 0;
+  assert.equal((await cancel('k3')).code, 200);
+  assert.match(String(calls.find((c) => c.url.includes('oauth2')).body), /refresh_token=refresh-a/);
+  assert.equal(calls.find((c) => c.method === 'PUT').auth, 'Bearer access|refresh-a');
+
+  // A token that is another YouTube channel than the one the video is on is refused too.
+  writeChannels([channel('a', YT_A, { token: { refresh_token: 'refresh-a', scope: SCOPE, channel: 'X', channel_id: YT_C } }), channel('b', YT_B)]);
+  makeDraft('k4', { meta: { youtube: scheduledRecord({ channel_id: 'a', youtube_channel_id: YT_A }) } });
+  calls.length = 0;
+  assert.equal((await cancel('k4')).data.code, 'wrong_account');
+  assert.equal(calls.length, 0);
+
+  // Only an old draft that carries no channel at all still uses the old single token file.
+  resetChannels();
+  makeDraft('k5', { meta: { channel_id: undefined, youtube: scheduledRecord() } });
+  calls.length = 0;
+  assert.equal((await cancel('k5')).code, 200);
+  assert.match(String(calls.find((c) => c.url.includes('oauth2')).body), /refresh_token=legacy-refresh/);
+  fs.rmSync(process.env.YOUTUBE_TOKEN_FILE, { force: true });
+  fs.rmSync(process.env.ACTIVE_CHANNEL_FILE, { force: true });
+});
+
+test('a sign-in link is good for 15 minutes, once; expired links are dropped as new ones are made', async () => {
+  writeChannels([channel('a', YT_A, { token: null }), channel('b', YT_B)]);
+  const stateOf = async () => new URL((await call(yt.youtubeConnectHandler, { query: { channel: 'a' } })).data).searchParams.get('state');
+  const realNow = Date.now;
+  try {
+    const old = await stateOf();
+    const before = yt.signInStatesWaiting();
+    Date.now = () => realNow() + 16 * 60000;
+    const late = await call(yt.youtubeCallbackHandler, { query: { code: 'code-a', state: old } });
+    assert.equal(late.code, 400);
+    assert.match(late.data, /expired/);
+    assert.equal(JSON.parse(fs.readFileSync(process.env.CHANNELS_FILE, 'utf8')).find((c) => c.id === 'a').token, null); // nothing saved
+    // Dropped when new ones are made (the used one is gone already; make two stale ones, then one fresh link sweeps them).
+    Date.now = realNow;
+    await stateOf(); await stateOf();
+    Date.now = () => realNow() + 16 * 60000;
+    const fresh = await stateOf();
+    assert.equal(yt.signInStatesWaiting(), 1);
+    Date.now = realNow;
+    assert.ok(before >= 1);
+    // Inside the 15 minutes it works, and the same link works once only.
+    Date.now = () => realNow() + 14 * 60000;
+    assert.match((await call(yt.youtubeCallbackHandler, { query: { code: 'code-a', state: fresh } })).data, /YouTube connected/);
+    assert.equal((await call(yt.youtubeCallbackHandler, { query: { code: 'code-a', state: fresh } })).code, 400);
+  } finally { Date.now = realNow; }
+  resetChannels();
+});
+
+test('one YouTube channel is one ForgeAi channel: a sign-in whose YouTube channel another ForgeAi channel has is not saved', async () => {
+  // c has no id yet and would learn it from the sign-in: but a already has that YouTube channel.
+  fs.rmSync(path.join(root, 'data', 'tokens', 'c.json'), { force: true }); // an earlier test signed c in
+  writeChannels([channel('a', YT_A), channel('c', '', { token: null })]);
+  const state = new URL((await call(yt.youtubeConnectHandler, { query: { channel: 'c' } })).data).searchParams.get('state');
+  const r = await call(yt.youtubeCallbackHandler, { query: { code: 'code-a', state } });
+  assert.match(r.data, /belongs to another ForgeAi channel/);
+  assert.match(r.data, /Channel a/); // names the channel that has it
+  const after = JSON.parse(fs.readFileSync(process.env.CHANNELS_FILE, 'utf8')).find((c) => c.id === 'c');
+  assert.equal(after.youtube_channel_id, '');
+  assert.equal(after.token, null);
+  assert.equal(fs.existsSync(path.join(root, 'data', 'tokens', 'c.json')), false);
+  // The same when c was typed with that id by mistake: a sign-in that matches it is still refused while a holds it.
+  writeChannels([channel('a', YT_A), channel('x', YT_A, { token: null })]);
+  const state2 = new URL((await call(yt.youtubeConnectHandler, { query: { channel: 'x' } })).data).searchParams.get('state');
+  assert.match((await call(yt.youtubeCallbackHandler, { query: { code: 'code-a', state: state2 } })).data, /belongs to another ForgeAi channel/);
+  assert.equal(JSON.parse(fs.readFileSync(process.env.CHANNELS_FILE, 'utf8')).find((c) => c.id === 'x').token, null);
+  resetChannels();
+});
+
+test('two videos waiting at the old uploader and one dashboard schedule: the slots they will take are never offered', async () => {
+  // A channel of its own, so the calendar holds only what this test puts on it.
+  writeChannels([channel('a', YT_A), channel('b', YT_B), channel('q', YT_C, { token: { refresh_token: 'refresh-q', scope: SCOPE, channel: 'Name q', channel_id: YT_C } })]);
+  const [l0, l1, l2, l3] = slots();
+  makeDraft('w0', { meta: { channel_id: 'q', youtube: scheduledRecord({ publish_at: l0, channel_id: 'q', youtube_channel_id: YT_C }) } });
+  makeDraft('w1', { meta: { channel_id: 'q', uploader: { state: 'queued', sent_at: '2026-11-21T10:00:00.000Z', youtube_channel_id: YT_C } } });
+  makeDraft('w2', { meta: { channel_id: 'q', uploader: { state: 'sent', sent_at: '2026-11-21T10:05:00.000Z', youtube_channel_id: YT_C } } });
+  makeDraft('w3', { meta: { channel_id: 'q' } });
+  // The uploader will give its two waiting videos the next two free slots, so those are not free here.
+  const before = byteUploads().length;
+  assert.equal((await publish('w3', { channelId: 'q', when: 'slot', publishAt: l1 })).data.code, 'slot_taken');
+  assert.equal((await publish('w3', { channelId: 'q', when: 'slot', publishAt: l2 })).data.code, 'slot_taken');
+  assert.equal(byteUploads().length, before); // nothing went out for those two tries
+  const info = (await call(yt.youtubePublishInfoHandler, { params: { draftId: 'w3' } })).data;
+  assert.equal(info.channels.find((c) => c.id === 'q').next_slot, l3); // what the Publish box offers
+  assert.equal((await publish('w3', { channelId: 'q', when: 'slot', publishAt: l3 })).code, 200);
+  resetChannels();
+});
+
+test('an upload cut off mid-way is never sent twice: the draft keeps its slot until the owner says it is on YouTube or not there', async () => {
+  resetChannels();
+  const [x, y] = farSlots().slice(40);
+  makeDraft('x1');
+  uploadFault = 'drop';
+  const dropped = await publish('x1', { when: 'slot', publishAt: x });
+  uploadFault = null;
+  assert.equal(dropped.code, 502);
+  assert.equal(dropped.data.code, 'upload_cut_off');
+  assert.match(dropped.data.error, /YouTube Studio/);
+  const mark = metaOf('x1').upload_attempt;
+  assert.equal(mark.state, 'cut_off');
+  assert.equal(mark.channel_id, 'a');
+  assert.equal(mark.publish_at, x);
+  assert.match(mark.sha256, /^[0-9a-f]{64}$/);
+  assert.equal(metaOf('x1').youtube, undefined);
+  assert.equal(JSON.stringify((await call(yt.youtubePublishInfoHandler, { params: { draftId: 'x1' } })).data).includes('upload.example'), false); // the session address stays on the draft
+  // A new Publish is refused and sends nothing (it only asks YouTube about the session, which does not know it).
+  const sentBefore = byteUploads().length;
+  const again = await publish('x1', { when: 'slot', publishAt: y });
+  assert.equal(again.code, 409);
+  assert.equal(again.data.code, 'upload_cut_off');
+  assert.equal(byteUploads().length, sentBefore); // not one more byte went out
+  // Its slot stays taken for everyone else, and the Publish box shows the mark.
+  makeDraft('x2');
+  assert.equal((await publish('x2', { when: 'slot', publishAt: x })).data.code, 'slot_taken');
+  const info = (await call(yt.youtubePublishInfoHandler, { params: { draftId: 'x1' } })).data;
+  assert.equal(info.cut_off.channel_id, 'a');
+  assert.equal(info.cut_off.publish_at, x);
+  // The same video file in another draft is not uploaded either: it may be on the channel.
+  makeDraft('x3', { bytes: 'x1' });
+  assert.equal((await publish('x3', { when: 'slot', publishAt: y })).data.code, 'duplicate');
+
+  // "It is on YouTube": the video must exist on THAT channel.
+  const bad = await call(yt.youtubeCutOffHandler, { params: { draftId: 'x1' }, body: { action: 'found', video: 'not a link' } });
+  assert.equal(bad.code, 400);
+  videoLookup = () => ({ items: [] });
+  assert.equal((await call(yt.youtubeCutOffHandler, { params: { draftId: 'x1' }, body: { action: 'found', video: 'https://www.youtube.com/shorts/vidNotThere' } })).data.code, 'not_found');
+  videoLookup = (id) => ({ items: [{ id, snippet: { channelId: YT_B }, status: { privacyStatus: 'private' } }] });
+  assert.equal((await call(yt.youtubeCutOffHandler, { params: { draftId: 'x1' }, body: { action: 'found', video: 'vidOnOther1' } })).data.code, 'other_channel');
+  assert.equal(metaOf('x1').youtube, undefined);
+  assert.equal(metaOf('x1').upload_attempt.state, 'cut_off');
+  videoLookup = (id) => ({ items: [{ id, snippet: { channelId: YT_A }, status: { privacyStatus: 'private', publishAt: x } }] });
+  const found = await call(yt.youtubeCutOffHandler, { params: { draftId: 'x1' }, body: { action: 'found', video: 'https://youtu.be/vidOnChanA1?si=abc' } });
+  videoLookup = () => ({ items: [] });
+  assert.equal(found.code, 200, JSON.stringify(found.data));
+  const m = metaOf('x1');
+  assert.equal(m.youtube.video_id, 'vidOnChanA1');
+  assert.equal(m.youtube.publish_at, x);
+  assert.equal(m.youtube.channel_id, 'a');
+  assert.equal(m.upload_attempt, undefined);
+  assert.equal((await publish('x2', { when: 'slot', publishAt: x })).data.code, 'slot_taken'); // now held by the recorded schedule
+});
+
+test('a cut-off mark is cleared by "It is not there", by YouTube saying only part arrived, and is recorded when YouTube has all of it; a plain refusal leaves no mark', async () => {
+  resetChannels();
+  const [x] = farSlots().slice(44);
+  // The server stopped mid-upload: the mark says "started" and nothing is running.
+  makeDraft('y1', { meta: { upload_attempt: { state: 'started', started_at: new Date().toISOString(), channel_id: 'a', youtube_channel_id: YT_A, sha256: 'f'.repeat(64), bytes: 2, privacy: 'private', publish_at: x, session_url: 'https://upload.example/session' } } });
+  assert.equal((await publish('y1', { when: 'slot', publishAt: farSlots()[45] })).data.code, 'upload_cut_off');
+  assert.equal((await call(yt.youtubePublishInfoHandler, { params: { draftId: 'y1' } })).data.cut_off.started_at.length > 0, true);
+  // The owner: it is not there.
+  assert.equal((await call(yt.youtubeCutOffHandler, { params: { draftId: 'y1' }, body: { action: 'retry' } })).code, 200);
+  assert.equal(metaOf('y1').upload_attempt, undefined);
+  assert.equal((await publish('y1', { when: 'slot', publishAt: x })).code, 200);
+  assert.equal(metaOf('y1').upload_attempt, undefined);
+  // YouTube's session says only part of the video arrived: no video exists, so the mark is cleared without asking.
+  makeDraft('y2', { meta: { upload_attempt: { state: 'cut_off', started_at: new Date().toISOString(), channel_id: 'a', youtube_channel_id: YT_A, sha256: 'e'.repeat(64), bytes: 2, privacy: 'private', publish_at: farSlots()[46], session_url: 'https://upload.example/session' } } });
+  sessionAnswer = () => 308;
+  const [z] = farSlots().slice(47);
+  assert.equal((await publish('y2', { when: 'slot', publishAt: z })).code, 200);
+  // ...and when YouTube holds the whole video, it is recorded and nothing is uploaded again.
+  makeDraft('y3', { meta: { upload_attempt: { state: 'cut_off', started_at: new Date().toISOString(), channel_id: 'a', youtube_channel_id: YT_A, sha256: 'd'.repeat(64), bytes: 2, privacy: 'private', publish_at: farSlots()[48], session_url: 'https://upload.example/session' } } });
+  sessionAnswer = () => 200;
+  const before = byteUploads().length;
+  const done = await publish('y3', { when: 'slot', publishAt: farSlots()[49] });
+  sessionAnswer = () => 404;
+  assert.equal(done.data.code, 'already_on_youtube');
+  assert.equal(metaOf('y3').youtube.video_id, 'sessionvid01');
+  assert.equal(metaOf('y3').upload_attempt, undefined);
+  assert.equal(byteUploads().length, before); // nothing was uploaded again
+  // YouTube plainly refusing the bytes (a 400) is not a cut-off: nothing is there, and no mark stays.
+  makeDraft('y4');
+  uploadFault = 400;
+  const refused = await publish('y4', { when: 'slot', publishAt: farSlots()[51] });
+  uploadFault = null;
+  assert.equal(refused.code, 502);
+  assert.equal(metaOf('y4').upload_attempt, undefined);
+  assert.equal((await publish('y4', { when: 'slot', publishAt: farSlots()[51] })).code, 200); // free to try again
+});
+
+test('a video deleted on YouTube: cancel clears the local schedule and says so; other errors still stop the cancel; the status check marks it removed and frees its slot', async () => {
+  resetChannels();
+  const at = farSlots()[52];
+  makeDraft('g1', { meta: { youtube: scheduledRecord({ publish_at: at, channel_id: 'a', youtube_channel_id: YT_A }) } });
+  makeDraft('g2');
+  assert.equal((await publish('g2', { when: 'slot', publishAt: at })).data.code, 'slot_taken'); // g1 holds it
+  // A real error stops the cancel and changes nothing.
+  videoPut = () => ({ status: 403, data: { error: { message: 'forbidden', errors: [{ reason: 'forbidden' }] } } });
+  assert.equal((await cancel('g1')).code, 502);
+  assert.equal(metaOf('g1').youtube.publish_at, at);
+  // YouTube: no such video.
+  videoPut = () => ({ status: 404, data: { error: { message: 'not found', errors: [{ reason: 'videoNotFound' }] } } });
+  const r = await cancel('g1');
+  videoPut = () => ({ status: 200, data: {} });
+  assert.equal(r.code, 200);
+  assert.equal(r.data.removed, true);
+  assert.match(r.data.message, /no longer exists on YouTube/);
+  const m = metaOf('g1').youtube;
+  assert.equal(m.publish_at, undefined);
+  assert.ok(m.removed_at);
+  assert.equal((await publish('g2', { when: 'slot', publishAt: at })).code, 200); // its slot is free
+  // The status check: scheduled, due, and YouTube lists nothing for that id.
+  makeDraft('g3', { meta: { youtube: scheduledRecord({ video_id: 'gonegonegon', publish_at: new Date(Date.now() - 3600000).toISOString(), channel_id: 'a' }) } });
+  videoLookup = () => ({ items: [] });
+  await yt.releaseDue();
+  const g3 = metaOf('g3').youtube;
+  assert.equal(g3.privacy, 'removed');
+  assert.ok(g3.removed_at);
+  assert.equal(g3.publish_at, undefined);
+  const board = yt.scheduleBoard(await Promise.resolve([{ draftId: 'g3', meta: metaOf('g3') }]));
+  assert.deepEqual(board.channels.find((c) => c.id === 'a').removed.map((x) => x.draft_id), ['g3']);
+  assert.equal(board.channels.find((c) => c.id === 'a').scheduled.length, 0);
 });

@@ -17,6 +17,7 @@ export default function Scheduled() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [note, setNote] = useState('');
   const [cancelling, setCancelling] = useState('');
   const [open, setOpen] = useState(() => new Set());
   const [ready, setReady] = useState([]);
@@ -50,7 +51,8 @@ export default function Scheduled() {
     setCancelling(item.draft_id);
     setError('');
     try {
-      await api.cancelYoutubeSchedule(item.draft_id);
+      const done = await api.cancelYoutubeSchedule(item.draft_id);
+      setNote(done?.message || '');
       window.dispatchEvent(new Event(CHANGED));
     } catch (err) {
       setError(err.message);
@@ -75,6 +77,7 @@ export default function Scheduled() {
       />
 
       {error && <Banner tone="error" onDismiss={() => setError('')}>{error}</Banner>}
+      {note && <Banner tone="warn" onDismiss={() => setNote('')}>{note}</Banner>}
 
       {channels.map((c) => (
         <section key={c.id} className="rounded-xl border border-ink-800 bg-ink-900 p-4 space-y-3">
@@ -101,6 +104,19 @@ export default function Scheduled() {
                 </li>
               ))}
             </ul>
+          )}
+          {c.removed?.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-ink-300">Removed on YouTube (no longer holds a slot)</p>
+              <ul className="space-y-1">
+                {c.removed.map((item) => (
+                  <li key={item.draft_id} className="flex items-center justify-between gap-2 text-xs text-ink-400">
+                    <span className="truncate">{item.title}</span>
+                    <span className="shrink-0">{item.was_scheduled_for ? `was scheduled for ${exactText(item.was_scheduled_for)}` : `removed ${exactText(item.at)}`}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {c.recent.length > 0 && (
             <div className="space-y-1">

@@ -101,8 +101,9 @@ Start from the worked example in `example-bees/` (the bee what-if: `timeline.py`
   `"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup -P <abs script> -- --out <abs dir> ...`
 - **Look is the point.** Small set, close camera, shallow focus, a real sky or room from the library for light plus
   your own sun and fill, node materials with noise, ramps and bump on everything in view, blurred things behind
-  the set for depth. Load the craft skills that fit, by name with the Skill tool (they are installed for the user,
-  not in this repo; do not look for their files): `blender-materials`, `blender-lighting`, `cinematic-camera`,
+  the set for depth. Load the craft skills that fit (they are installed for the user, not in this repo; do not search for
+  them): with the Skill tool when they are in your skill list; when your task message gives file paths for them, read those
+  files with Read instead: `blender-materials`, `blender-lighting`, `cinematic-camera`,
   `3d-animation-director`, `lookdev`, `set-dressing`. Say in the making-of which you loaded.
 - Camera: real travel in every shot, never a still with a zoom; a new shot or a new object state every 2 to 3 s.
   In vertical video the 36 mm sensor fits the frame height: frame width is distance x 20.25 / lens.

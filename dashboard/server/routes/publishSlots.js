@@ -78,18 +78,49 @@ export function nextFreeSlot({ slots, limit, taken, now, leadMs = LEAD_MS }) {
   return null;
 }
 
+// States of a draft handed to the old uploader that are not finished: it still holds (or will take) a place on the channel's calendar.
+// refused, removed, cancelled, gone and failed hold none; scheduled and public are counted through the draft's own meta.youtube record.
+const UPLOADER_OPEN = new Set(['sent', 'queued', 'uploading', 'unclear', 'kept']);
+
 /**
  * The times (ms) of a channel's videos that hold a place on its calendar: scheduled on YouTube or already public.
- * A video whose schedule was cancelled holds none. A direct public upload counts at the time it went up.
+ * A video whose schedule was cancelled holds none, and neither does one that was removed on YouTube. A direct public upload counts at the
+ * time it went up. An upload that was cut off keeps its slot until the owner decides (meta.upload_attempt).
+ *
+ * Videos waiting at the old uploader count too, so this dashboard never offers a slot the uploader will take: with the publish time the
+ * uploader reported when it has one; a video that is only queued (no time yet) takes the channel's next free slot, one per waiting video in
+ * the order they were sent. plan = { slots, limit, now } is needed to place those; without it they are not counted.
  */
-export function takenTimes(drafts, channelId) {
+export function takenTimes(drafts, channelId, plan = null) {
   const out = [];
+  const unplaced = [];
   for (const { meta } of drafts) {
     if ((meta.channel_id || 'default') !== channelId) continue;
     const y = meta.youtube;
-    if (!y?.video_id) continue;
-    const at = Date.parse(y.publish_at || '') || (y.privacy === 'public' ? Date.parse(y.published_at || '') : NaN);
-    if (Number.isFinite(at)) out.push(at);
+    if (y?.video_id) {
+      if (y.removed_at) continue;
+      const at = Date.parse(y.publish_at || '') || (y.privacy === 'public' ? Date.parse(y.published_at || '') : NaN);
+      if (Number.isFinite(at)) out.push(at);
+      continue;
+    }
+    const attempt = meta.upload_attempt;
+    if (attempt && ['started', 'cut_off'].includes(attempt.state)) {
+      const at = Date.parse(attempt.publish_at || '') || (attempt.privacy === 'public' ? Date.parse(attempt.started_at || '') : NaN);
+      if (Number.isFinite(at)) out.push(at);
+      continue;
+    }
+    const sent = meta.uploader;
+    if (sent && UPLOADER_OPEN.has(sent.state)) {
+      const at = Date.parse(sent.publish_at || '');
+      if (Number.isFinite(at)) out.push(at);
+      else unplaced.push(Date.parse(sent.sent_at || '') || 0);
+    }
+  }
+  if (plan && unplaced.length) {
+    for (const _ of unplaced.sort((a, b) => a - b)) {
+      const at = nextFreeSlot({ slots: plan.slots, limit: plan.limit, taken: out, now: plan.now });
+      if (at !== null) out.push(at);
+    }
   }
   return out;
 }

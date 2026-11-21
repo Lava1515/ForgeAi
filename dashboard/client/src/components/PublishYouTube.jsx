@@ -42,7 +42,7 @@ export default function PublishYouTube({ product, onPublished }) {
   const [madeForKids, setMadeForKids] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [published, setPublished] = useState(product.youtube);
+  const [published, setPublished] = useState(product.youtube?.removed_at ? null : product.youtube); // a video deleted on YouTube is not published any more
   const [when, setWhen] = useState(''); // datetime-local value for "Pick a time"
   const [title, setTitle] = useState(product.title || '');
   const [tags, setTags] = useState(formatTags(product.tags));
@@ -50,6 +50,8 @@ export default function PublishYouTube({ product, onPublished }) {
   const [overLimit, setOverLimit] = useState(null); // { max, day, message } when the channel's daily limit is reached
   const [uploader, setUploader] = useState(null); // { share_ok, channel, sent, youtube } from the separate uploader's folder
   const [sending, setSending] = useState(false);
+  const [foundLink, setFoundLink] = useState(''); // the link or ID the owner pastes for "It is on YouTube"
+  const [note, setNote] = useState('');
   const draftKey = product.folder_name || product.id;
 
   // The channels this draft can go to and each one's next free slot. Read again whenever any box changes a calendar.
@@ -108,11 +110,33 @@ export default function PublishYouTube({ product, onPublished }) {
     }
   };
 
+  // An upload that was cut off: the owner says whether the video is on YouTube. Nothing is uploaded again until he does.
+  const settleCutOff = async (action) => {
+    setBusy(true);
+    setError('');
+    setNote('');
+    try {
+      const done = await api.settleCutOffUpload(draftKey, { action, video: foundLink.trim() });
+      setNote(done.note || '');
+      if (done.youtube) setPublished(done.youtube);
+      setFoundLink('');
+      await loadInfo();
+      onPublished?.();
+      window.dispatchEvent(new Event(CHANGED));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const cancelSchedule = async () => {
     setBusy(true);
     setError('');
+    setNote('');
     try {
-      setPublished(await api.cancelYoutubeSchedule(draftKey));
+      const done = await api.cancelYoutubeSchedule(draftKey);
+      if (done.removed) { setNote(done.message); setPublished(null); } else setPublished(done);
       onPublished?.();
       window.dispatchEvent(new Event(CHANGED));
     } catch (err) {
@@ -143,7 +167,26 @@ export default function PublishYouTube({ product, onPublished }) {
         {chosen?.connected && <span className="text-xs font-mono text-ink-400">{chosen.youtube_name || 'channel connected'}</span>}
       </div>
 
-      {published && isScheduled(published) ? (
+      {info?.cut_off && !published ? (
+        <div data-cy="upload-cut-off" className="space-y-2 rounded-lg border border-amber-500/40 p-3">
+          <p className="text-sm text-amber-300 flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> The upload was cut off</p>
+          <p className="text-xs text-ink-200">
+            An upload to {info.cut_off.channel_name || info.cut_off.channel_id} began {whenText(info.cut_off.started_at)} and did not finish, so the video may or may not be on YouTube.
+            Look in YouTube Studio. Nothing is uploaded again until you choose{info.cut_off.publish_at ? `, and its slot ${whenText(info.cut_off.publish_at)} stays taken` : ''}.
+          </p>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-ink-300">
+              Video link or ID from YouTube Studio
+              <input type="text" value={foundLink} disabled={busy} onChange={(e) => setFoundLink(e.target.value)} placeholder="https://www.youtube.com/shorts/..." className="mt-1 w-full bg-ink-950 border border-ink-800 rounded-lg px-3 py-2 text-xs text-ink-200 focus:outline-none focus:border-ember-500/60" />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => settleCutOff('found')} disabled={busy || !foundLink.trim()} className="chip min-h-[32px] h-8 text-xs disabled:opacity-50">It is on YouTube</button>
+              <button type="button" onClick={() => settleCutOff('retry')} disabled={busy} className="chip min-h-[32px] h-8 text-xs disabled:opacity-50">It is not there, upload again</button>
+            </div>
+            <p className="text-xs text-ink-400">"It is on YouTube" is checked with YouTube: the video must exist on that channel.</p>
+          </div>
+        </div>
+      ) : published && isScheduled(published) ? (
         <div className="space-y-2">
           <a href={published.url} target="_blank" rel="noreferrer" className="text-sm text-ember-400 hover:underline inline-flex items-center gap-1.5 min-h-[36px] py-1">
             {new Date(published.publish_at).getTime() > Date.now() ? `Goes public ${exactText(published.publish_at)}` : `Scheduled time passed (${whenText(published.publish_at)}); waiting for YouTube`} <ExternalLink className="w-3.5 h-3.5" />
@@ -344,6 +387,7 @@ export default function PublishYouTube({ product, onPublished }) {
         </div>
       )}
 
+      {note && <p className="text-xs text-ink-300">{note}</p>}
       {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
 
       {overLimit && (
