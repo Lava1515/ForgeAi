@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
-import { Youtube, ExternalLink, RefreshCw, Sparkles, AlertTriangle, Send } from 'lucide-react';
+import { Youtube, ExternalLink, RefreshCw, Sparkles, AlertTriangle } from 'lucide-react';
 import * as api from '../services/api.js';
 import { formatTags } from '../utils/format.js';
 
@@ -25,9 +25,6 @@ const whenText = (iso) => new Date(iso).toLocaleString([], { dateStyle: 'medium'
 // The exact moment, with the weekday and the time zone, for the line the owner reads before and after pressing the button.
 const exactText = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
 const channelLabel = (c) => `${c.name} - ${c.connected ? (c.mismatch ? 'wrong account signed in' : `signed in as ${c.youtube_name || 'YouTube'}`) : 'not signed in'}`;
-// The separate uploader's words for a sent video.
-const UPLOADER_STATE = { sent: 'waiting for the uploader to take it', queued: 'in the uploader queue, waiting for its slot', uploading: 'being handed to YouTube', failed: 'failed in the uploader; open the uploader page', unclear: 'the upload was cut off; open the uploader page and check YouTube Studio', kept: 'on YouTube (you confirmed it on the uploader page after a cut-off upload)', cancelled: 'schedule cancelled in the uploader', gone: 'no longer on YouTube' };
-const canSendAgain = (sent) => !sent || sent.state === 'refused' || sent.state === 'removed';
 
 // Publish a finished video draft to the connected YouTube channel (as a Short).
 export default function PublishYouTube({ product, onPublished }) {
@@ -48,8 +45,6 @@ export default function PublishYouTube({ product, onPublished }) {
   const [tags, setTags] = useState(formatTags(product.tags));
   const [suggesting, setSuggesting] = useState(false);
   const [overLimit, setOverLimit] = useState(null); // { max, day, message } when the channel's daily limit is reached
-  const [uploader, setUploader] = useState(null); // { share_ok, channel, sent, youtube } from the separate uploader's folder
-  const [sending, setSending] = useState(false);
   const [foundLink, setFoundLink] = useState(''); // the link or ID the owner pastes for "It is on YouTube"
   const [note, setNote] = useState('');
   const draftKey = product.folder_name || product.id;
@@ -67,28 +62,6 @@ export default function PublishYouTube({ product, onPublished }) {
   const publishAtIso = whenMode === 'slot' ? chosen?.next_slot : whenMode === 'time' && when ? new Date(when).toISOString() : undefined;
   const canPublish = Boolean(info?.configured && chosen?.connected && !chosen.mismatch && (whenMode === 'now' || publishAtIso));
 
-  // The uploader answers through its results folder; ask again every 30 s while a sent video is still on its way.
-  useEffect(() => {
-    let live = true;
-    const read = () => api.getUploaderStatus(draftKey).then((u) => { if (!live) return; setUploader(u); if (u.youtube?.video_id) setPublished(u.youtube); }).catch(() => {});
-    read();
-    const timer = setInterval(read, 30000);
-    return () => { live = false; clearInterval(timer); };
-  }, [draftKey]);
-
-  const sendToUploader = async () => {
-    setSending(true);
-    setError('');
-    try {
-      const sentNow = await api.sendToUploader(draftKey, { title: title.trim(), tags: parseTags(tags) });
-      setUploader((u) => ({ ...u, ...sentNow }));
-      onPublished?.();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSending(false);
-    }
-  };
 
   // The channel's daily limit is a warning: the server answers code 'daily_limit' and the owner may confirm to go over it.
   const publish = async (confirmOverLimit = false) => {
@@ -193,7 +166,7 @@ export default function PublishYouTube({ product, onPublished }) {
           </a>
           {published.channel_name && <p className="text-xs text-ink-400">On the channel {published.channel_name}.</p>}
           {published.publish_mode === 'uploader' ? (
-            <p className="text-xs text-ink-400">Handed to YouTube by the uploader. To stop it, press Cancel on the uploader page.</p>
+            <p className="text-xs text-ink-400">Uploaded by the old uploader; YouTube makes it public at that time. To stop it, change it in YouTube Studio.</p>
           ) : (
             <div>
               <button type="button" onClick={cancelSchedule} disabled={busy} className="chip min-h-[32px] h-8 text-xs disabled:opacity-50">
@@ -207,18 +180,6 @@ export default function PublishYouTube({ product, onPublished }) {
         <a href={published.url} target="_blank" rel="noreferrer" className="text-sm text-ember-400 hover:underline inline-flex items-center gap-1.5 min-h-[36px] py-1">
           {published.privacy === 'public' ? `Published${published.channel_name ? ` on ${published.channel_name}` : ''}` : `Uploaded (${published.privacy})${published.channel_name ? ` on ${published.channel_name}` : ''}`} <ExternalLink className="w-3.5 h-3.5" />
         </a>
-      ) : uploader?.sent && !canSendAgain(uploader.sent) ? (
-        <div data-cy="uploader-sent" className="space-y-1">
-          <p className="text-sm text-ink-100 flex items-center gap-1.5"><Send className="w-4 h-4 text-ember-400" /> Sent to the uploader{uploader.channel?.name ? ` for ${uploader.channel.name}` : ''}</p>
-          <p className="text-xs text-ink-400">{UPLOADER_STATE[uploader.sent.state] || uploader.sent.state}{uploader.sent.reason ? `: ${uploader.sent.reason}` : ''}</p>
-          {uploader.sent.state === 'sent' && Date.now() - new Date(uploader.sent.sent_at).getTime() > 5 * 60 * 1000 && (
-            <p className="text-xs text-ink-400">
-              No answer for over 5 minutes. Check that the uploader is running, or{' '}
-              <button type="button" onClick={sendToUploader} disabled={sending} className="underline text-ember-400 disabled:opacity-50">{sending ? 'sending...' : 'send it again'}</button>
-              {' '}(the same send; it cannot go out twice).
-            </p>
-          )}
-        </div>
       ) : (
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -362,27 +323,6 @@ export default function PublishYouTube({ product, onPublished }) {
                 </button>
               </>
             )}
-          </div>
-
-          <div data-cy="send-to-uploader" className="space-y-1.5 rounded-lg border border-ink-800 border-dashed p-3">
-            <button
-              type="button"
-              onClick={sendToUploader}
-              disabled={sending || busy || !uploader?.share_ok || !uploader?.channel?.youtube_channel_id}
-              className="chip inline-flex items-center justify-center gap-2 px-3 min-h-[32px] rounded-lg text-xs font-medium transition disabled:opacity-50"
-            >
-              {sending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              <span>{sending ? 'Sending...' : 'Send to uploader'}</span>
-            </button>
-            <p className="text-xs text-ink-400">
-              Old way: the separate uploader is being retired; use the controls above.{' '}
-              {!uploader ? 'Checking the uploader folder...'
-                : !uploader.share_ok ? 'The uploader folder is not reachable, so nothing can be sent.'
-                : !uploader.channel?.youtube_channel_id ? `Add the YouTube Channel ID to the channel "${uploader.channel?.name || 'of this draft'}" (channel settings, YouTube tab) before sending.`
-                : `Goes to ${uploader.channel.name}. The uploader publishes it at that channel's next free slot.`}
-            </p>
-            {uploader?.sent?.state === 'refused' && <p className="text-xs text-rose-300">The uploader refused it: {uploader.sent.reason}. Fix it and send again.</p>}
-            {uploader?.sent?.state === 'removed' && <p className="text-xs text-ink-400">It was removed from the uploader queue. You can send it again.</p>}
           </div>
         </div>
       )}

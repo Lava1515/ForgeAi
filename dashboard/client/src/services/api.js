@@ -210,15 +210,6 @@ export async function settleCutOffUpload(draftId, { action, video }) {
   return request(`/api/youtube/cutoff/${encodeURIComponent(draftId)}`, { method: 'POST', body: JSON.stringify({ action, video }) });
 }
 
-// The separate uploader (uploader/): hand a finished draft over; it publishes at the channel's slot times.
-export async function sendToUploader(draftId, { title, tags }) {
-  return request(`/api/uploader/send/${encodeURIComponent(draftId)}`, { method: 'POST', body: JSON.stringify({ title, tags }) });
-}
-
-export async function getUploaderStatus(draftId) {
-  return request(`/api/uploader/status/${encodeURIComponent(draftId)}`);
-}
-
 export async function getYoutubeDrafts() {
   return request('/api/youtube/drafts');
 }
@@ -378,7 +369,7 @@ export async function createResearchedVideo(body) {
   return request('/api/video-research', { method: 'POST', body: JSON.stringify(body) });
 }
 
-// "Make a short" (forge-short skill in one headless Claude session; the queue lives on the server). Nothing here publishes or talks to the uploader.
+// "Make a short" (forge-short skill in one headless Claude session; the queue lives on the server). Nothing here publishes.
 export async function getForgeShortOptions() {
   return request('/api/forge-short/options');
 }

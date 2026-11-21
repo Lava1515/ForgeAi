@@ -99,7 +99,7 @@ export default function Scheduled() {
                     {item.url && <a href={item.url} target="_blank" rel="noreferrer" className="text-xs text-ember-400 inline-flex items-center gap-1" aria-label={`Open ${item.title} on YouTube`}><ExternalLink className="w-3.5 h-3.5" /></a>}
                     {item.can_cancel
                       ? <button type="button" onClick={() => cancel(item)} disabled={cancelling === item.draft_id} className="chip min-h-[32px] h-8 text-xs disabled:opacity-50">{cancelling === item.draft_id ? 'Cancelling...' : 'Cancel'}</button>
-                      : <span className="text-xs text-ink-400">Handled by the uploader: cancel it on the uploader page.</span>}
+                      : <span className="text-xs text-ink-400">Uploaded by the old uploader: change it in YouTube Studio.</span>}
                   </div>
                 </li>
               ))}
@@ -137,7 +137,7 @@ export default function Scheduled() {
       <section className="space-y-3">
         <h3 className="text-sm font-medium text-ink-100">Ready to schedule</h3>
         {data && ready.length === 0 ? (
-          <EmptyState icon={CalendarClock} title="Nothing to schedule">Every finished video is already on YouTube or at the uploader.</EmptyState>
+          <EmptyState icon={CalendarClock} title="Nothing to schedule">Every finished video is already on YouTube.</EmptyState>
         ) : (
           <ul className="space-y-3">
             {ready.map((item) => (

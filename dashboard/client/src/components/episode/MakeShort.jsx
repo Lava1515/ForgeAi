@@ -1,6 +1,6 @@
 // "Make a short": one sentence in, one finished short out, made by the skill forge-short in one headless Claude session on the server.
-// One job runs at a time; the rest wait in line. A job ends at a draft in the library. Nothing on this page publishes or sends anything to the
-// uploader: "Send to uploader" stays on the draft in the Library (owner rule, CLAUDE.md 6).
+// One job runs at a time; the rest wait in line. A job ends at a draft in the library. Nothing on this page publishes:
+// publishing is done by the owner on the draft in the Library.
 import React, { useEffect, useRef, useState } from 'react';
 import { Play, Square, RotateCw } from 'lucide-react';
 import * as api from '../../services/api.js';
@@ -63,7 +63,7 @@ function Finished({ job }) {
       )}
       <p className="text-xs text-ink-400">
         Draft <code className="font-mono text-ink-200">{job.libraryDraftId}</code>{job.draftExists ? '' : ' (not found in the library)'}.{' '}
-        <a className="underline" href="#/products" data-make-short-library>Open the Library</a>; sending it to the uploader is done there, on the draft.
+        <a className="underline" href="#/products" data-make-short-library>Open the Library</a>; publishing it is done there, on the draft.
       </p>
     </div>
   );
@@ -144,7 +144,7 @@ export default function MakeShort() {
     <Panel title="Make a short" className="space-y-4" data-make-short>
       <p className="text-xs text-ink-400">
         Type one sentence (or leave it empty) and press Start. One Claude session makes the whole short by hand with the forge-short skill, which takes about an hour, and leaves it
-        as a draft in the Library. One job runs at a time; the others wait in line. Nothing here sends anything to the uploader or publishes.
+        as a draft in the Library. One job runs at a time; the others wait in line. Nothing here publishes.
       </p>
       {error && <Banner tone="error" onDismiss={() => setError('')}>{error}</Banner>}
       <form onSubmit={start} className="space-y-3">
