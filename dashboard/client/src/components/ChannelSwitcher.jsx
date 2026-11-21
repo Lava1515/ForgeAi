@@ -44,7 +44,6 @@ export default function ChannelSwitcher({ channels = [], activeChannel, onSwitch
               const isActive = chan.id === (activeChannel?.id || 'default');
               const boundAccount = chan.bound_account || chan.token;
               const boundName = boundAccount?.channel;
-              const boundId = boundAccount?.channel_id;
 
               return (
                 <div key={chan.id} className={`group flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs ${isActive ? 'bg-ember-500/10 text-ember-300 font-medium' : 'text-ink-300 hover:bg-ink-850 hover:text-ink-100'}`}>
@@ -53,15 +52,15 @@ export default function ChannelSwitcher({ channels = [], activeChannel, onSwitch
                     <span className="min-w-0 flex-1">
                       <span className="block truncate leading-tight font-medium">{chan.name}</span>
                       <span className="block text-[10px] text-ink-400 capitalize leading-tight">
-                        {chan.genre || 'General'}{chan.youtube_channel_id ? ` · ${chan.youtube_channel_id.slice(0, 8)}...` : ''}
+                        {chan.genre || 'General'}
                       </span>
                       {boundName ? (
-                        <span className="block text-[10px] text-emerald-400 truncate leading-tight mt-0.5" title={`Bound Account: ${boundName}${boundId ? ` (${boundId})` : ''}`}>
-                          Bound: {boundName}{boundId ? ` (${boundId})` : ''}
+                        <span className="block text-[10px] text-emerald-400 truncate leading-tight mt-0.5" title={`Signed in as the YouTube channel ${boundName}`}>
+                          Signed in as {boundName}
                         </span>
                       ) : (
                         <span className="block text-[10px] text-ink-500 truncate leading-tight mt-0.5">
-                          Bound: Not connected
+                          Not signed in
                         </span>
                       )}
                     </span>

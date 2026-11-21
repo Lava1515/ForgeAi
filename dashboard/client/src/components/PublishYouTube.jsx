@@ -246,12 +246,12 @@ export default function PublishYouTube({ product, onPublished }) {
                     <p className="text-xs text-ink-300">
                       This channel is not signed in.{' '}
                       <a href={api.youtubeConnectUrlFor(chosen.id)} className="underline text-ember-400">Connect YouTube for {chosen.name}</a>
-                      . Google asks which account to use{chosen.youtube_channel_id ? `; choose the one that owns ${chosen.youtube_channel_id}` : ''}.
+                      . Google asks which account to use; choose the one that owns the YouTube channel {chosen.name}.
                     </p>
                   )}
                   {chosen?.mismatch && (
                     <p className="text-xs text-rose-300">
-                      The sign-in saved for {chosen.name} is a different YouTube channel than {chosen.youtube_channel_id}. Nothing can be sent until you{' '}
+                      The sign-in saved for {chosen.name} is a different YouTube channel{chosen.youtube_name ? ` (${chosen.youtube_name})` : ''}, not the one set for {chosen.name}. Nothing can be sent until you{' '}
                       <a href={api.youtubeConnectUrlFor(chosen.id)} className="underline">connect it again</a> with the right account.
                     </p>
                   )}
