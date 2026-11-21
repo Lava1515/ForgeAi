@@ -56,19 +56,11 @@ export async function getStatus() {
   return request('/api/status');
 }
 
-export async function getNarrativeServiceStatus() {
-  return request('/api/service/narrative');
-}
-
 export async function sendControl(action, payload = {}) {
   return request('/api/control', {
     method: 'POST',
     body: JSON.stringify({ action, ...payload })
   });
-}
-
-export async function dismissGeminiFallback() {
-  return request('/api/gemini/dismiss-fallback', { method: 'POST' }).catch(() => ({}));
 }
 
 export async function getAgy() {
@@ -132,13 +124,6 @@ export async function switchChannel(channelId) {
     setActiveChannelId(result.active_channel_id);
   }
   return result;
-}
-
-export async function researchChannelRules({ genre, name, description }) {
-  return request('/api/channels/research-rules', {
-    method: 'POST',
-    body: JSON.stringify({ genre, name, description })
-  });
 }
 
 // replay: also receive the server's recent events first, so a reloaded page catches up on running jobs.
@@ -208,19 +193,6 @@ export async function cancelYoutubeSchedule(draftId) {
 // An upload that was cut off: action 'found' (video = the link or ID it has on YouTube) or 'retry' (it is not there, upload again).
 export async function settleCutOffUpload(draftId, { action, video }) {
   return request(`/api/youtube/cutoff/${encodeURIComponent(draftId)}`, { method: 'POST', body: JSON.stringify({ action, video }) });
-}
-
-// The separate uploader (uploader/): hand a finished draft over; it publishes at the channel's slot times.
-export async function sendToUploader(draftId, { title, tags }) {
-  return request(`/api/uploader/send/${encodeURIComponent(draftId)}`, { method: 'POST', body: JSON.stringify({ title, tags }) });
-}
-
-export async function getUploaderStatus(draftId) {
-  return request(`/api/uploader/status/${encodeURIComponent(draftId)}`);
-}
-
-export async function getYoutubeDrafts() {
-  return request('/api/youtube/drafts');
 }
 
 export async function suggestYoutubeTags(draftId) {
@@ -326,59 +298,7 @@ export async function testClaude() {
 
 // Episode Room (KAN-886): run stages and decide the animatic gate through the existing routes.
 
-// Code-built start (owner UI): queued background job, status poll, abort.
-export async function startCodebuiltJob(body) {
-  return request('/api/codebuilt/start', { method: 'POST', body: JSON.stringify(body) });
-}
-
-export async function getCodebuiltJob(id) {
-  return request('/api/codebuilt/jobs/' + encodeURIComponent(id));
-}
-
-export async function listCodebuiltJobs() {
-  return request('/api/codebuilt/jobs');
-}
-
-// Frames rendered so far and the newest preview sheets of a job; an older server answers 404.
-export async function getCodebuiltJobProgress(id) {
-  return request('/api/codebuilt/jobs/' + encodeURIComponent(id) + '/progress');
-}
-
-export async function abortCodebuiltJob(id) {
-  return request('/api/codebuilt/jobs/' + encodeURIComponent(id) + '/abort', { method: 'POST' });
-}
-
-export async function resumeCodebuiltJob(id) {
-  return request('/api/codebuilt/jobs/' + encodeURIComponent(id) + '/resume', { method: 'POST' });
-}
-
-// Code-built batch (KAN-928): one Start for 1..10 videos, a status poll, and an explicit run abort.
-export async function startCodebuiltRun(body) {
-  return request('/api/codebuilt/runs', { method: 'POST', body: JSON.stringify(body) });
-}
-
-// Every run the server knows, newest first. The page uses it to find a run that is still going after a reload.
-export async function listCodebuiltRuns() {
-  return request('/api/codebuilt/runs');
-}
-
-export async function getCodebuiltRun(id) {
-  return request('/api/codebuilt/runs/' + encodeURIComponent(id));
-}
-
-export async function abortCodebuiltRun(id) {
-  return request('/api/codebuilt/runs/' + encodeURIComponent(id) + '/abort', { method: 'POST' });
-}
-
-export async function researchVideoCandidates(body) {
-  return request('/api/video-research', { method: 'POST', body: JSON.stringify(body) });
-}
-
-export async function createResearchedVideo(body) {
-  return request('/api/video-research', { method: 'POST', body: JSON.stringify(body) });
-}
-
-// "Make a short" (forge-short skill in one headless Claude session; the queue lives on the server). Nothing here publishes or talks to the uploader.
+// "Make a short" (forge-short skill in one headless Claude session; the queue lives on the server). Nothing here publishes.
 export async function getForgeShortOptions() {
   return request('/api/forge-short/options');
 }

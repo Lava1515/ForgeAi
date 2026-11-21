@@ -8,7 +8,6 @@ import { getAllChannels, getActiveChannel, getChannelToken, saveChannelToken, ge
 import { channelSlots, nextFreeSlot, slotProblem, takenTimes, localDay } from './publishSlots.js';
 import { readCostSummary } from '../perf/creationCost.js';
 import { autoReleaseTick, readReleaseLog } from './autoRelease.js';
-import { syncUploaderResults } from './uploader.js';
 
 // YouTube publishing: one-time OAuth sign-in (uploads need the channel owner's consent; API keys can't upload),
 // then resumable uploads of finished video drafts.
@@ -26,7 +25,7 @@ export const PRIVACY = ['private', 'unlisted', 'public'];
 const STATE_TTL_MS = 15 * 60 * 1000; // a sign-in link is good for 15 minutes
 const pendingStates = new Map(); // OAuth CSRF guard: state -> { channelId, at (ms) }
 export const signInStatesWaiting = () => pendingStates.size; // for the test: expired links are dropped as new ones are made
-export const publishing = new Set(); // drafts mid-upload or mid-send (routes/uploader.js shares it), so one video never leaves twice
+export const publishing = new Set(); // drafts mid-upload, so one video never leaves twice
 
 const clientId = () => process.env.YOUTUBE_CLIENT_ID;
 const clientSecret = () => process.env.YOUTUBE_CLIENT_SECRET;
@@ -87,8 +86,24 @@ async function googleToken(params) {
     body: new URLSearchParams({ client_id: clientId(), client_secret: clientSecret(), ...params }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Google sign-in failed: ${data.error_description || data.error || res.status}`);
+  if (!res.ok) {
+    const err = new Error(`Google sign-in failed: ${data.error_description || data.error || res.status}`);
+    // invalid_grant on a saved sign-in: Google no longer accepts it (expired, or access was withdrawn). Only a new Connect fixes it.
+    if (data.error === 'invalid_grant' && params.grant_type === 'refresh_token') err.code = 'signin_expired';
+    throw err;
+  }
   return data;
+}
+
+// A saved sign-in counts only until Google refuses it; a refused one stays on file marked expired_at, and a new Connect replaces it.
+const signedIn = (token) => Boolean(token?.refresh_token && !token.expired_at);
+const expiredWords = (name) => `The YouTube sign-in for "${name}" has expired or was withdrawn at Google. Nothing was sent. Press Connect YouTube for "${name}" and sign in again.`;
+// Google refused a channel's saved sign-in: remember it, so every page shows the channel as not signed in, and answer in plain words.
+function answerSignInExpired(res, channelId) {
+  const token = channelId ? getChannelToken(channelId) : null;
+  if (token?.refresh_token && !token.expired_at) saveChannelToken(channelId, { ...token, expired_at: new Date().toISOString() });
+  const name = getChannelById(channelId)?.name || channelId || 'this channel';
+  return res.status(401).json({ code: 'not_connected', error: expiredWords(name) });
 }
 
 async function googleError(res) {
@@ -184,7 +199,7 @@ export function youtubeStatusHandler(req, res) {
   const token = picked.channel?.id ? getChannelToken(picked.channel.id) : readToken(req);
   res.json({
     configured: Boolean(clientId() && clientSecret()),
-    connected: Boolean(token?.refresh_token),
+    connected: signedIn(token),
     channel: token?.channel || null,
     channel_id: token?.channel_id || null,
     can_schedule: canSchedule(token),
@@ -457,7 +472,7 @@ async function cachedHash(file) {
   return hashCache.get(key);
 }
 
-// The same video file already uploaded to (or waiting at the uploader for) this YouTube channel -> that draft's id, else null.
+// The same video file already uploaded to this YouTube channel -> that draft's id, else null.
 // Older records carry no hash: their file is hashed once.
 export async function findDuplicateUpload({ drafts, sha256, youtubeChannelId, selfId }) {
   for (const { draftId, folder, meta } of drafts) {
@@ -471,7 +486,6 @@ export async function findDuplicateUpload({ drafts, sha256, youtubeChannelId, se
       if (hash === sha256) return draftId;
     }
     if (meta.upload_attempt?.sha256 === sha256 && meta.upload_attempt.youtube_channel_id === youtubeChannelId) return draftId; // cut off: it may be on YouTube
-    if (meta.uploader?.sha256 === sha256 && meta.uploader.youtube_channel_id === youtubeChannelId && !['refused', 'removed', 'cancelled', 'gone'].includes(meta.uploader.state)) return draftId;
   }
   return null;
 }
@@ -481,9 +495,7 @@ const inFlight = new Map();
 // What a channel's calendar holds: its drafts' records plus the uploads running right now (never the draft asking).
 function takenFor(channelId, selfId = null, drafts = allDrafts(), now = Date.now()) {
   const running = [...inFlight].filter(([id, v]) => v.channelId === channelId && id !== selfId).map(([, v]) => v.at);
-  const channel = getChannelById(channelId);
-  const plan = { slots: channelSlots(channel), limit: dailyLimitOf(channel), now }; // places what waits at the old uploader
-  return [...takenTimes(drafts.filter((d) => d.draftId !== selfId), channelId, plan), ...running];
+  return [...takenTimes(drafts.filter((d) => d.draftId !== selfId), channelId), ...running];
 }
 function dailyLimitOf(channel) { return Number(channel?.max_daily_posts) || DEFAULT_MAX_DAILY_POSTS; }
 
@@ -491,7 +503,7 @@ function dailyLimitOf(channel) { return Number(channel?.max_daily_posts) || DEFA
 export function channelChoices(drafts, now = Date.now(), selfId = null) {
   return (getAllChannels() || []).filter((c) => c?.id).map((c) => {
     const token = getChannelToken(c.id);
-    const connected = Boolean(token?.refresh_token);
+    const connected = signedIn(token);
     const expected = String(c.youtube_channel_id || '').trim();
     const slots = channelSlots(c);
     const limit = dailyLimitOf(c);
@@ -549,8 +561,6 @@ export async function youtubePublishHandler(req, res) {
   if (!meta) return res.status(404).json({ error: `Draft "${draftId}" not found` });
   if (!meta.video_file) return res.status(400).json({ error: 'This draft has no video to publish.' });
   if (meta.youtube?.video_id && !meta.youtube.removed_at && req.body?.force !== true) return res.status(409).json({ error: 'Already published to YouTube. Set force to true to upload this draft again.', youtube: meta.youtube });
-  // A draft handed to the separate uploader goes out there, not here too.
-  if (meta.uploader && !['refused', 'removed'].includes(meta.uploader.state)) return res.status(409).json({ error: 'This video was sent to the uploader. Remove it on the uploader page before publishing it from here.' });
   // The same fallback chain buildSnippet uses; an empty typed title falls back to the draft's own.
   const requestedTitle = (typeof req.body?.title === 'string' && clean(req.body.title)) || meta.listing_copy?.title || meta.product?.title || meta.social?.caption;
   const titleError = uploadTitleError(requestedTitle, draftId);
@@ -566,6 +576,7 @@ export async function youtubePublishHandler(req, res) {
   if (!YT_CHANNEL_ID.test(youtubeChannelId)) return res.status(400).json({ error: `The channel "${channel.name}" has no YouTube Channel ID yet. Press Connect YouTube for it (the sign-in fills it in), or type it in the channel settings.` });
   const token = getChannelToken(channel.id);
   if (!token?.refresh_token) return res.status(401).json({ code: 'not_connected', error: `Connect YouTube for "${channel.name}" first.` });
+  if (token.expired_at) return res.status(401).json({ code: 'not_connected', error: expiredWords(channel.name) });
   if (token.channel_id && token.channel_id !== youtubeChannelId) {
     return res.status(409).json({ code: 'wrong_account', error: `"${channel.name}" is signed in as the YouTube channel "${token.channel || token.channel_id}" (${token.channel_id}) but is ${youtubeChannelId}. Nothing was uploaded. Press Connect YouTube for this channel and choose the right account.` });
   }
@@ -612,13 +623,12 @@ export async function youtubePublishHandler(req, res) {
     res.json(meta.youtube);
   } catch (err) {
     if (err.code === 'wrong_account' || err.code === 'verify_failed') return res.status(err.status || 409).json({ code: err.code, error: err.message });
+    if (err.code === 'signin_expired') return answerSignInExpired(res, channel.id);
     if (err.code === 'cut_off') { console.error(`YouTube publish ${draftId} cut off:`, err.message); return res.status(502).json({ code: 'upload_cut_off', error: CUT_OFF_WORDS, cut_off: cutOffOf(draftId, meta) }); }
     console.error(`YouTube publish ${draftId} failed:`, err.message);
-    // Daily upload cap hit: park it in the Drafts tab to publish once the limit resets.
+    // YouTube's own daily upload cap: nothing went up; the draft stays in the Library as it was.
     if (/uploadLimitExceeded/.test(err.message)) {
-      meta.future_upload_at = new Date().toISOString();
-      fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
-      return res.status(429).json({ error: 'YouTube upload limit reached. Saved to Drafts; publish it from there once the limit resets (about 24h).', drafted: true });
+      return res.status(429).json({ code: 'upload_limit', error: 'YouTube upload limit reached for this channel. Nothing was uploaded; try again once the limit resets (about 24 hours).' });
     }
     sendGeneric5xx(req, res, 502, err);
   } finally {
@@ -679,6 +689,7 @@ export async function youtubeCutOffHandler(req, res) {
     saveMeta(metaPath, meta);
     res.json({ youtube: meta.youtube });
   } catch (err) {
+    if (err.code === 'signin_expired') return answerSignInExpired(res, a.channel_id);
     sendGeneric5xx(req, res, 502, err);
   } finally {
     publishing.delete(draftId);
@@ -733,8 +744,6 @@ async function reconcileNative(drafts, accessTokenFor) {
 }
 
 export async function releaseDue(now = Date.now()) {
-  // The separate uploader's answers (uploader/): read from its results folder, nothing is uploaded here.
-  try { syncUploaderResults(); } catch (err) { console.error('uploader results:', err.message); }
   const natives = dueNative(allDrafts(), now);
   if (natives.length) {
     const cache = new Map();
@@ -840,6 +849,7 @@ export async function youtubeCancelScheduleHandler(req, res) {
         return res.json({ ...meta.youtube, removed: true, message: 'This video no longer exists on YouTube (it was deleted there). Its schedule is cleared and its slot is free.' });
       }
     } catch (err) {
+      if (err.code === 'signin_expired') return answerSignInExpired(res, channelOfVideo(meta) || 'default');
       return sendGeneric5xx(req, res, 502, err);
     }
   }
@@ -882,11 +892,11 @@ export function scheduleBoard(drafts, now = Date.now(), recentDays = 14) {
 }
 
 // GET /api/youtube/schedule
-// `ready`: the newest finished videos nobody has published (or handed to the uploader) yet, so a week can be filled from one page.
+// `ready`: the newest finished videos nobody has published yet, so a week can be filled from one page.
 export function youtubeScheduleHandler(req, res) {
   const drafts = allDrafts();
   const ready = drafts
-    .filter(({ meta }) => meta.video_file && (!meta.youtube?.video_id || meta.youtube.removed_at) && !(meta.uploader && !['refused', 'removed'].includes(meta.uploader.state)))
+    .filter(({ meta }) => meta.video_file && (!meta.youtube?.video_id || meta.youtube.removed_at))
     .sort((a, b) => String(b.meta.created_at).localeCompare(String(a.meta.created_at)))
     .slice(0, 20)
     .map((d) => ({ ...queueItem(d), channel_id: d.meta.channel_id || 'default' }));
@@ -922,10 +932,3 @@ export function shortsQueueHandler(req, res) {
   });
 }
 
-// Drafts tab: future uploads (marked by hand or parked by the upload limit), not published yet, oldest first.
-export function youtubeDraftsHandler(req, res) {
-  const queued = allDrafts()
-    .filter(({ meta }) => meta.future_upload_at && meta.video_file && !meta.youtube)
-    .sort((a, b) => a.meta.future_upload_at.localeCompare(b.meta.future_upload_at));
-  return res.json(queued.map(queueItem));
-}

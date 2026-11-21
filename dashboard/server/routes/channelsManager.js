@@ -287,7 +287,7 @@ export function validateGrowthABChannel(channelId, targetChannelId, channels = n
 
   const token = target.token || getChannelToken(target.id);
   const hasKey = Boolean((target.api_key || target.youtube_api_key || '').trim());
-  const connected = Boolean(token?.refresh_token);
+  const connected = Boolean(token?.refresh_token && !token.expired_at); // a sign-in Google refused is not a connection
 
   const missing = [];
   if (!hasKey) missing.push('api_key');
@@ -352,17 +352,17 @@ export function sanitizeChannel(channel) {
   if (!channel) return null;
   const token = channel.token || getChannelToken(channel.id);
   const hasKey = Boolean((channel.api_key || channel.youtube_api_key || '').trim());
-  const connected = Boolean(token?.refresh_token);
+  const connected = Boolean(token?.refresh_token && !token.expired_at); // a sign-in Google refused is not a connection
   const boundAccount = {
-    channel: token?.channel || null,
-    channel_id: token?.channel_id || null,
+    channel: (connected && token.channel) || null,
+    channel_id: (connected && token.channel_id) || null,
   };
 
   const copy = { ...channel };
   delete copy.api_key;
   delete copy.youtube_api_key;
   delete copy.client_secret;
-  copy.token = token ? {
+  copy.token = connected ? {
     channel: token.channel || null,
     channel_id: token.channel_id || null,
     scope: token.scope || null,

@@ -18,7 +18,6 @@ process.env.FORGEAI_DRAFTS_DIR = path.join(root, 'drafts');
 process.env.CHANNELS_FILE = path.join(root, 'channels.json');
 process.env.ACTIVE_CHANNEL_FILE = path.join(root, 'active.json');
 process.env.YOUTUBE_TOKEN_FILE = path.join(root, 'legacy_token.json');
-process.env.UPLOADER_SHARE = path.join(root, 'share');
 process.env.YOUTUBE_CLIENT_ID = 'test-client';
 process.env.YOUTUBE_CLIENT_SECRET = 'test-secret';
 const SCOPE = 'https://www.googleapis.com/auth/youtube';
@@ -45,12 +44,14 @@ let videoLookup = () => ({ items: [] }); // videos.list
 let videoPut = () => ({ status: 200, data: {} }); // videos.update (cancel)
 let signedInAs = (refresh) => ({ 'refresh-a': YT_A, 'refresh-b': YT_B }[refresh] || YT_C);
 let nextVideo = 0;
+let deadSignIns = new Set(); // refresh tokens Google no longer accepts
 globalThis.fetch = async (url, opts = {}) => {
   const u = String(url);
   calls.push({ url: u, method: opts.method || 'GET', body: opts.body, auth: opts.headers?.Authorization });
   const json = (data, status = 200, headers = {}) => ({ ok: status < 300, status, statusText: 'x', headers: { get: (k) => headers[k.toLowerCase()] }, json: async () => data });
   if (u.startsWith('https://oauth2.googleapis.com/token')) {
     const p = new URLSearchParams(String(opts.body));
+    if (deadSignIns.has(p.get('refresh_token'))) return json({ error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }, 400);
     return json({ access_token: `access|${p.get('refresh_token') || p.get('code')}`, refresh_token: p.get('code') ? `refresh-from-${p.get('code')}` : undefined, scope: SCOPE });
   }
   if (u.includes('/youtube/v3/channels')) {
@@ -132,6 +133,27 @@ test('a channel that is not signed in, or has no YouTube channel id, is refused'
   resetChannels();
 });
 
+// Happened 2026-11-21: the saved sign-in of a channel had expired at Google and Schedule answered only "Internal server error".
+test('a sign-in Google no longer accepts is said in plain words, uploads nothing, and the channel then shows as not signed in', async () => {
+  makeDraft('dead1');
+  deadSignIns = new Set(['refresh-a']);
+  const first = await publish('dead1', { channelId: 'a', when: 'now' });
+  assert.equal(first.code, 401);
+  assert.equal(first.data.code, 'not_connected');
+  assert.match(first.data.error, /expired or was withdrawn.*Connect YouTube/);
+  assert.equal(uploads().length, 0);
+  assert.equal(metaOf('dead1').upload_attempt, undefined);
+  assert.equal(yt.channelChoices([]).find((c) => c.id === 'a').connected, false);
+  assert.equal(yt.channelChoices([]).find((c) => c.id === 'b').connected, true);
+  // Asked again, Google is not even called: the mark answers.
+  const before = calls.length;
+  assert.equal((await publish('dead1', { channelId: 'a', when: 'now' })).code, 401);
+  assert.equal(calls.length, before);
+  deadSignIns = new Set();
+  fs.rmSync(path.join(root, 'data/tokens/a.json'), { force: true }); // the mark also went to the channel's own token file
+  resetChannels();
+});
+
 test('a slot that is taken, too close or already full is refused; the next free one is offered', async () => {
   resetChannels({ a: { max_daily_posts: 1 } });
   const [first, second] = slots();
@@ -186,15 +208,10 @@ test('the same video file is not uploaded twice to one YouTube channel (another 
   assert.equal(twin.data.code, 'duplicate');
   assert.equal(uploads().length, before);
   assert.equal((await publish('f2', { channelId: 'b', when: 'slot', publishAt: z })).code, 200);
-  // An old record with no hash is found by hashing its file; a copy waiting at the uploader counts as well.
+  // An old record with no hash is found by hashing its file.
   makeDraft('old', { bytes: 'an older video', meta: { youtube: { video_id: 'oldvideo001', privacy: 'public', published_at: '2026-01-01T00:00:00.000Z' } } });
   makeDraft('old2', { bytes: 'an older video' });
   assert.equal((await publish('old2', { channelId: 'a', when: 'now' })).data.code, 'duplicate');
-  makeDraft('queued', { bytes: 'queued at the uploader', meta: { uploader: { state: 'queued', sha256: 'x', youtube_channel_id: YT_A } } });
-  const sha = (await import('node:crypto')).createHash('sha256').update('queued at the uploader').digest('hex');
-  const m = metaOf('queued'); m.uploader.sha256 = sha; fs.writeFileSync(path.join(process.env.FORGEAI_DRAFTS_DIR, 'queued', 'metadata.json'), JSON.stringify(m));
-  makeDraft('q2', { bytes: 'queued at the uploader' });
-  assert.equal((await publish('q2', { channelId: 'a', when: 'now' })).data.code, 'duplicate');
 });
 
 test('nothing but the publish route sends a video: the lists, the status and the sign-in page only read', async () => {
@@ -210,7 +227,6 @@ test('nothing but the publish route sends a video: the lists, the status and the
   assert.equal(JSON.stringify(info.data).includes('refresh'), false);
   await call(yt.youtubeScheduleHandler);
   await call(yt.youtubeStatusHandler, { query: { channel: 'b' } });
-  await call(yt.youtubeDraftsHandler);
   assert.equal(calls.length, 0); // not one call to Google
   assert.equal(metaOf('n1').youtube, undefined);
 });
@@ -361,25 +377,6 @@ test('one YouTube channel is one ForgeAi channel: a sign-in whose YouTube channe
   const state2 = new URL((await call(yt.youtubeConnectHandler, { query: { channel: 'x' } })).data).searchParams.get('state');
   assert.match((await call(yt.youtubeCallbackHandler, { query: { code: 'code-a', state: state2 } })).data, /belongs to another ForgeAi channel/);
   assert.equal(JSON.parse(fs.readFileSync(process.env.CHANNELS_FILE, 'utf8')).find((c) => c.id === 'x').token, null);
-  resetChannels();
-});
-
-test('two videos waiting at the old uploader and one dashboard schedule: the slots they will take are never offered', async () => {
-  // A channel of its own, so the calendar holds only what this test puts on it.
-  writeChannels([channel('a', YT_A), channel('b', YT_B), channel('q', YT_C, { token: { refresh_token: 'refresh-q', scope: SCOPE, channel: 'Name q', channel_id: YT_C } })]);
-  const [l0, l1, l2, l3] = slots();
-  makeDraft('w0', { meta: { channel_id: 'q', youtube: scheduledRecord({ publish_at: l0, channel_id: 'q', youtube_channel_id: YT_C }) } });
-  makeDraft('w1', { meta: { channel_id: 'q', uploader: { state: 'queued', sent_at: '2026-11-21T10:00:00.000Z', youtube_channel_id: YT_C } } });
-  makeDraft('w2', { meta: { channel_id: 'q', uploader: { state: 'sent', sent_at: '2026-11-21T10:05:00.000Z', youtube_channel_id: YT_C } } });
-  makeDraft('w3', { meta: { channel_id: 'q' } });
-  // The uploader will give its two waiting videos the next two free slots, so those are not free here.
-  const before = byteUploads().length;
-  assert.equal((await publish('w3', { channelId: 'q', when: 'slot', publishAt: l1 })).data.code, 'slot_taken');
-  assert.equal((await publish('w3', { channelId: 'q', when: 'slot', publishAt: l2 })).data.code, 'slot_taken');
-  assert.equal(byteUploads().length, before); // nothing went out for those two tries
-  const info = (await call(yt.youtubePublishInfoHandler, { params: { draftId: 'w3' } })).data;
-  assert.equal(info.channels.find((c) => c.id === 'q').next_slot, l3); // what the Publish box offers
-  assert.equal((await publish('w3', { channelId: 'q', when: 'slot', publishAt: l3 })).code, 200);
   resetChannels();
 });
 

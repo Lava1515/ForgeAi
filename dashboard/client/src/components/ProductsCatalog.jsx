@@ -10,8 +10,7 @@ import {
   Package,
   Trash2,
   Heart,
-  Bookmark,
-  CalendarClock
+  Bookmark
 } from 'lucide-react';
 import ProductModal from './ProductModal.jsx';
 import * as api from '../services/api.js';
@@ -26,13 +25,11 @@ const FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'saved', label: 'Saved' },
   { id: 'liked', label: 'Liked' },
-  { id: 'future_upload', label: 'Future uploads' },
 ];
 
 const FLAGS = [
   { key: 'liked', icon: Heart, on: 'text-rose-400', label: 'Like' },
   { key: 'saved', icon: Bookmark, on: 'text-amber-300', label: 'Save' },
-  { key: 'future_upload', icon: CalendarClock, on: 'text-ember-400', label: 'Future upload', videoOnly: true },
 ];
 
 const PAGE_SIZE = 24;
@@ -412,7 +409,7 @@ export default function ProductsCatalog() {
                                 isSet ? on : 'text-ink-400 hover:text-ink-100'
                               }`}
                             >
-                              <Icon className="w-4 h-4 shrink-0" fill={isSet && key !== 'future_upload' ? 'currentColor' : 'none'} />
+                              <Icon className="w-4 h-4 shrink-0" fill={isSet ? 'currentColor' : 'none'} />
                             </button>
                           );
                         })}

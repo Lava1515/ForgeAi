@@ -307,7 +307,7 @@ export default function Growth({ activeChannel }) {
             </Badge>
             {boundAccountName ? (
               <Badge tone="success" title={`Bound YouTube Account ID: ${boundAccountId || '-'}`}>
-                Bound Account: {boundAccountName}{boundAccountId ? ` (${boundAccountId})` : ''}
+                Signed in as {boundAccountName}
               </Badge>
             ) : (
               <Badge tone="warn">

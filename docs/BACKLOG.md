@@ -2,13 +2,10 @@
 
 ## Found, not built
 
-### Uploader (owner 2026-11-20 16:00) · branch t3/uploader · claude-pro · claude-fable-5-2
+### Uploader (owner 2026-11-20 16:00) · RETIRED 2026-11-21 · claude-pro · claude-fable-5-2
 
-Decision: `ForgeBrain/decisions/2026-11-20-owner-separate-uploader-on-vm.md`. Plan: `docs/plans/2026-11-20-uploader-service-plan.md`.
-
-- `uploader/`: separate server and page, hand-over through a folder (`UPLOADER_SHARE`), slots and daily limit per channel, own YouTube sign-ins. Replaces P2 (auto release in the dashboard), which stays off; removing P2 is a later lane.
-- Dashboard: "Send to uploader" in the Publish box (`routes/uploader.js`), results read back in the schedule loop. Manifest category is Education (27); the direct Publish button still sends 24.
-- Not proved by a real upload yet. Owner steps before the first one: add the redirect address in Google Cloud, create the channels, connect them on the uploader page.
+The owner publishes from the dashboard with YouTube's own scheduling (`ForgeBrain/decisions/2026-11-21-owner-publish-from-forgeai-retire-uploader.md`).
+The `uploader/` folder, "Send to uploader" and the dashboard's hand-over code were removed on 2026-11-21.
 
 ### Speed and faults 2026-11-20 17:38 · MERGED 0f60c32 · claude-pro · claude-fable-5-2 (review codex · gpt-6.1-sol)
 

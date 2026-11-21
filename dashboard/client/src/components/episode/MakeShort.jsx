@@ -1,14 +1,21 @@
 // "Make a short": one sentence in, one finished short out, made by the skill forge-short in one headless Claude session on the server.
-// One job runs at a time; the rest wait in line. A job ends at a draft in the library. Nothing on this page publishes or sends anything to the
-// uploader: "Send to uploader" stays on the draft in the Library (owner rule, CLAUDE.md 6).
+// One job runs at a time; the rest wait in line. A job ends at a draft in the library. Nothing on this page publishes:
+// publishing is done by the owner on the draft in the Library.
 import React, { useEffect, useRef, useState } from 'react';
 import { Play, Square, RotateCw } from 'lucide-react';
 import * as api from '../../services/api.js';
 import Panel from '../../ui/Panel.jsx';
 import Button from '../../ui/Button.jsx';
 import Banner from '../../ui/Banner.jsx';
-import { Badge } from '../../ui/Badge.jsx';
-import { clock } from './JobProgress.jsx';
+import { Badge } from '../../ui/Badge.jsx';
+
+/** mm:ss, or h:mm:ss from an hour on. */
+function clock(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const r = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
+}
+
 
 export const ROUTE_LABELS = Object.freeze({ auto: 'Auto', 'what-if': 'What if', teardown: 'Teardown', journey: 'Journey', history: 'History', maps: 'Maps' });
 export const MODEL_LABELS = Object.freeze({ sonnet: 'Sonnet', opus: 'Opus', fable: 'Fable' });
@@ -63,7 +70,7 @@ function Finished({ job }) {
       )}
       <p className="text-xs text-ink-400">
         Draft <code className="font-mono text-ink-200">{job.libraryDraftId}</code>{job.draftExists ? '' : ' (not found in the library)'}.{' '}
-        <a className="underline" href="#/products" data-make-short-library>Open the Library</a>; sending it to the uploader is done there, on the draft.
+        <a className="underline" href="#/products" data-make-short-library>Open the Library</a>; publishing it is done there, on the draft.
       </p>
     </div>
   );
@@ -144,7 +151,7 @@ export default function MakeShort() {
     <Panel title="Make a short" className="space-y-4" data-make-short>
       <p className="text-xs text-ink-400">
         Type one sentence (or leave it empty) and press Start. One Claude session makes the whole short by hand with the forge-short skill, which takes about an hour, and leaves it
-        as a draft in the Library. One job runs at a time; the others wait in line. Nothing here sends anything to the uploader or publishes.
+        as a draft in the Library. One job runs at a time; the others wait in line. Nothing here publishes.
       </p>
       {error && <Banner tone="error" onDismiss={() => setError('')}>{error}</Banner>}
       <form onSubmit={start} className="space-y-3">
