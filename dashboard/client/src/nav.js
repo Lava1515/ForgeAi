@@ -17,7 +17,12 @@ export const NAV_ITEMS = [
       { id: 'growth', label: 'Growth' },
     ],
   },
-  { id: 'voices', label: 'Voices', icon: Mic, sections: [] },
+  {
+    id: 'voices', label: 'Voices', icon: Mic, sections: [
+      { id: 'voices', label: 'My voices' },
+      { id: 'speakers', label: 'Built-in speakers' },
+    ],
+  },
 ];
 
 export const DEFAULT_TAB = 'newvideo';
@@ -45,7 +50,7 @@ export const resolveNavHash = (hash) => {
     library: 'products',
     videos: 'products',
     voice: 'voices',
-    qwen: 'voices',
+    qwen: 'speakers',
   };
   const id = aliases[route] || route;
   return isNavId(id) ? id : DEFAULT_TAB;
