@@ -144,3 +144,14 @@ test('the argv the CLI is started with is accepted by the Windows shell rule, an
   const settings = buildSettings({ guardFile, policyFile });
   assert.equal(settings.hooks.PreToolUse[0].matcher, '*'); assert.ok(!settings.permissions.allow.some((r) => /^(?:Write|Edit)/.test(r)));
 });
+
+test('a program written in the command (heredoc, multi-line quotes) is judged as a program, not line by line', () => {
+  const heredoc = (body) => `cat > src/x.py <<'EOF'\n${body}\nEOF`;
+  assert.equal(bash(heredoc('net = 3\nsc = net + 1\nreg = [1]\nprint(net)')), null);   // lines that start like program names are code here
+  assert.equal(bash(`python - <<'EOF'\nimport json\nprint(json.dumps({"a": 1}))\nEOF`), null);
+  assert.equal(bash(`python -c "import json\nprint(json.dumps({'net': 1}))"`), null);
+  assert.match(bash(heredoc('import os\nos.system("taskkill /IM bash.exe")')), /stop processes/);
+  assert.match(bash(heredoc('open("C:/test.txt", "w")')), /outside your job folder/);
+  assert.match(bash(heredoc('import socket')), /network/);
+  assert.match(bash(`echo ok\ntaskkill /IM bash.exe`), /program name/); // a plain second line is still a command
+});

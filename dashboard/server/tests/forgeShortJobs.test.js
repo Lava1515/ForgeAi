@@ -25,6 +25,7 @@ const STUB = path.join(HERE, 'helpers/fakeClaude.mjs');
 
 const { createForgeShort, ForgeShortError } = await import('../forgeShort/jobs.js');
 const { cliEnv } = await import('../forgeShort/cli.js');
+const { deriveStage: stageFn } = await import('../forgeShort/stage.js');
 const { mountForgeShort } = await import('../routes/forgeShort.js');
 
 const make = (extra = {}) => createForgeShort({
@@ -179,4 +180,20 @@ test('the routes: create, list, detail, video with ranges, cancel; bad ids and b
     assert.equal((await post(`/api/forge-short/jobs/${id}/resume`)).r.status, 409);
     assert.equal((await call('/api/forge-short/jobs/fs-0101-unknown')).r.status, 404);
   } finally { fsx.stopAll(); server.close(); }
+});
+
+test('the stage is read from the job folder, in the order the skill works', () => {
+  const deriveStage = stageFn;
+  const dir = fs.mkdtempSync(path.join(base, 'stage-')); const drafts = fs.mkdtempSync(path.join(base, 'drafts-'));
+  const at = (len = 30) => deriveStage({ jobDir: dir, draftsDir: drafts, draftId: 'hm-0101-x', length: len });
+  const put = (rel, data = 'x') => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), data); };
+  assert.equal(at().key, 'starting');
+  put('MAKING-OF.md', '# x\n## Fact table\n'); assert.equal(at().key, 'facts');
+  put('voice/timing.json', '{}'); assert.equal(at().key, 'voice');
+  put('test1/sheet_a.jpg'); assert.equal(at().key, 'test_sheets');
+  for (let i = 0; i < 120; i += 1) put(`final_frames/o_${String(i).padStart(4, '0')}.jpg`, '');
+  const r = at(); assert.equal(r.key, 'rendering'); assert.equal(r.frames, 120); assert.equal(r.total, 900); assert.match(r.label, /120 of 900/);
+  put('final.mp4'); assert.equal(at().key, 'encoded');
+  put('publish.json', '{}'); assert.equal(at().key, 'title');
+  fs.mkdirSync(path.join(drafts, 'cb-hm-0101-x')); assert.equal(at().key, 'draft');
 });

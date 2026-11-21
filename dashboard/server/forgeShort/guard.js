@@ -162,7 +162,7 @@ export function scanScriptText(text, policy) {
   if (/\b(?:pip|ensurepip)\b.*\binstall\b|subprocess[^\n]*\b(?:curl|wget|git\s+(?:commit|push))\b/.test(t)) return 'it installs or downloads';
   for (const m of withoutSystemPrefixes(t, policy).matchAll(PATH_RE)) {
     const p = resolvePath(m[1].replace(/[,)\]}]+$/, ''), policy);
-    if (p && !m[1].startsWith('.') && !usable(p, policy)) return `it names the path ${reasonPath(p)}, which is outside your job folder`;
+    if (p && !m[1].startsWith('.') && p !== policy.repoRoot && !usable(p, policy)) return `it names the path ${reasonPath(p)}, which is outside your job folder`;
   }
   return null;
 }
@@ -252,15 +252,42 @@ function checkSegment(seg, policy, deps) {
   return null;
 }
 
+/** Split a command on &&, ||, ;, | and newlines that are outside quotes (a multi-line quoted program is one segment). */
+export function splitSegments(text) {
+  const out = []; let cur = ''; let quote = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (quote) { cur += c; if (c === quote && text[i - 1] !== '\\') quote = null; continue; }
+    if (c === '"' || c === "'") { quote = c; cur += c; continue; }
+    if (c === '\n' || c === ';' || c === '|' || (c === '&' && text[i + 1] === '&')) {
+      if (c === '&' || (c === '|' && text[i + 1] === '|')) i += 1;
+      out.push(cur); cur = ''; continue;
+    }
+    cur += c;
+  }
+  out.push(cur);
+  return out.map((x) => x.trim()).filter(Boolean);
+}
+
+/** Heredoc bodies (<<'EOF' ... EOF) are program text, not commands: they are taken out and returned to be scanned like a script file. */
+export function takeHeredocs(text) {
+  const bodies = [];
+  const re = /<<-?[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2[ \t]*(?=\n|$)/g;
+  const rest = text.replace(re, (m, q, tag, body) => { bodies.push(body); return `<<${tag}`; });
+  return { rest, bodies };
+}
+
 function checkBash(command, policy, deps) {
-  const text = String(command ?? '');
+  const whole = String(command ?? '');
+  const { rest: text, bodies } = takeHeredocs(whole);
   if (text.length > 20000) return 'the command is too long to check';
   if (/uploader|:3100\b|\/api\/uploader|\/api\/youtube|youtube_token|handover\.key/i.test(text)) return 'anything about the uploader or YouTube is not yours to touch: your job ends at the draft';
   if (/-encodedcommand|\bfrombase64string\b|\bbase64\b\s+(?:-d|--decode)/i.test(text)) return 'encoded commands are not allowed';
   const flat = slash(text);
   if (/https?:\/\/(?:localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|\[::1\])/i.test(flat)) return 'local network addresses are not for you';
-  const segments = text.split(/&&|\|\||;|\||\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const segments = splitSegments(text);
   for (const seg of segments) { const why = checkSegment(seg, policy, deps); if (why) return why; }
+  for (const body of bodies) { const why = scanScriptText(body, policy); if (why) return `a program written in the command: ${why}`; }
   for (const f of scriptFilesOf(segments, policy, deps.readFile)) {
     const why = scanScriptText(f.text, policy);
     if (why) return `${f.p.replace(policy.jobDir, '.')}: ${why}`;

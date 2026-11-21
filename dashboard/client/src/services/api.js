@@ -359,3 +359,30 @@ export async function researchVideoCandidates(body) {
 export async function createResearchedVideo(body) {
   return request('/api/video-research', { method: 'POST', body: JSON.stringify(body) });
 }
+
+// "Make a short" (forge-short skill in one headless Claude session; the queue lives on the server). Nothing here publishes or talks to the uploader.
+export async function getForgeShortOptions() {
+  return request('/api/forge-short/options');
+}
+
+export async function listForgeShortJobs() {
+  return request('/api/forge-short/jobs');
+}
+
+export async function getForgeShortJob(id) {
+  return request('/api/forge-short/jobs/' + encodeURIComponent(id));
+}
+
+export async function startForgeShortJob(body) {
+  return request('/api/forge-short/jobs', { method: 'POST', body: JSON.stringify(body) });
+}
+
+export async function cancelForgeShortJob(id) {
+  return request('/api/forge-short/jobs/' + encodeURIComponent(id) + '/cancel', { method: 'POST' });
+}
+
+export async function resumeForgeShortJob(id) {
+  return request('/api/forge-short/jobs/' + encodeURIComponent(id) + '/resume', { method: 'POST' });
+}
+
+export const forgeShortFileUrl = (id, kind) => `${BASE_URL}/api/forge-short/jobs/${encodeURIComponent(id)}/${kind}`;
