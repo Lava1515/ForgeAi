@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { killTree } from '../episode/codebuilt/lookCall.js';
 import { MODELS, ROUTES, LENGTHS, buildPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
 import { buildPolicy } from './guard.js';
+import { craftSkillFiles, skillZonesOf } from './craftSkills.js';
 import { deriveStage, readPublish, servedFile } from './stage.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -44,7 +45,7 @@ export class ForgeShortError extends Error { constructor(status, message) { supe
 
 export function createForgeShort({
   root, jobsDir, draftsDir, now = () => Date.now(), spawnImpl = spawn, commandFor = cliCommand, envFor = cliEnv, killTreeFn = killTree,
-  channelIds = () => ['default'], guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
+  channelIds = () => ['default'], craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
 } = {}) {
   const repo = path.resolve(root).replace(/\\/g, '/');
   const queueDir = path.join(jobsDir, QUEUE_DIRNAME);
@@ -135,9 +136,9 @@ export function createForgeShort({
   // ---- running one session ----------------------------------------------------------------------------------------------------------
   const dirOf = (job) => path.join(jobsDir, job.id);
 
-  function writeFence(job, rootPid) {
+  function writeFence(job, rootPid, craft = []) {
     const jobDir = dirOf(job);
-    const policy = buildPolicy({ jobId: job.id, draftId: job.draftId, jobDir, repoRoot: repo, sessionId: job.sessionId, rootPid, channel: job.options.channel, home: process.env.USERPROFILE || process.env.HOME || '' });
+    const policy = buildPolicy({ jobId: job.id, draftId: job.draftId, jobDir, repoRoot: repo, sessionId: job.sessionId, rootPid, channel: job.options.channel, home: process.env.USERPROFILE || process.env.HOME || '', skillZones: skillZonesOf(craft) });
     fs.writeFileSync(file(job.id, '.policy.json'), JSON.stringify(policy, null, 1));
     const settings = buildSettings({ guardFile, policyFile: file(job.id, '.policy.json') });
     fs.writeFileSync(file(job.id, '.settings.json'), JSON.stringify(settings, null, 1));
@@ -151,17 +152,18 @@ export function createForgeShort({
     try {
       fs.mkdirSync(path.join(jobDir, 'tmp'), { recursive: true });
       if (!job.sessionId || continued) job.sessionId = crypto.randomUUID();
-      writeFence(job, null);
+      const craft = craftSkillsFn();
+      writeFence(job, null, craft);
       const argv = forgeShortArgv({ model: job.options.model, sessionId: job.sessionId, resume, settingsFile: file(job.id, '.settings.json') });
       const cmd = commandFor(argv);
       try { job.logFrom = fs.statSync(file(job.id, '.log')).size; } catch { job.logFrom = 0; }
       const out = fs.openSync(file(job.id, '.log'), 'a');
-      const prompt = buildPrompt({ job, root: repo, resume, continued });
+      const prompt = buildPrompt({ job, root: repo, resume, continued, craftSkills: craft });
       try {
         child = spawnImpl(cmd.bin, cmd.args, { cwd: jobDir, env: envFor({ jobDir, jobId: job.id, root: repo, sessionId: job.sessionId }), shell: cmd.shell, windowsHide: true, stdio: ['pipe', out, out] });
       } finally { fs.closeSync(out); }
       Object.assign(job, { state: 'running', startedAt: job.startedAt ?? now(), runStartedAt: now(), endedAt: undefined, error: undefined, stopped: undefined, pid: child.pid, attempts: (job.attempts ?? 0) + 1, inboxBefore: inboxNames(), lastRun: { resume, continued } });
-      if (Number.isInteger(child.pid)) writeFence(job, child.pid);
+      if (Number.isInteger(child.pid)) writeFence(job, child.pid, craft);
       save(job);
       child.stdin?.on('error', () => {});
       child.stdin?.end(prompt);

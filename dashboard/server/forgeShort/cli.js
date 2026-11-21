@@ -55,11 +55,18 @@ const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').
 const word = (v) => (v && v !== 'auto' ? String(v) : null);
 
 /** The fixed prompt. The sentence is the only free text, quoted and cut to 300 characters. */
-export function buildPrompt({ job, root, resume = false, continued = false }) {
+export function buildPrompt({ job, root, resume = false, continued = false, craftSkills = [] }) {
   const o = job.options;
   const R = root.replace(/\\/g, '/');
   const dir = `${R}/output/agent-jobs/${job.id}`;
   const by = MODELS[o.model];
+  // The craft skills are not offered to the Skill tool in this session (see craftSkills.js): the author reads each SKILL.md. Absent ones are left out.
+  const craft = craftSkills.length
+    ? `
+Craft skills. The skill forge-short tells you to load some Blender craft skills by name and not to look for their files. In THIS session the Skill tool cannot load them, so read them with the Read tool (read-only folder; you cannot write there). This overrides that sentence of the skill. Read the ones that fit your scene before you build it, and say in the making-of which you read:
+${craftSkills.map((c) => `- ${c.name}: ${c.file}`).join('\n')}
+`
+    : '';
   const sentence = clean(job.sentence, 300);
   const base = `You are running unattended inside the ForgeAi dashboard's "Make a short" box. Nobody can answer questions: decide for yourself.
 
@@ -79,7 +86,9 @@ Where things are. The skill writes its paths relative to the repository root, bu
 - TEMP and TMP point to ${dir}/tmp
 - Your draft id: ${job.draftId}  (the library shows it as cb-${job.draftId}). Last step: python ${R}/.claude/skills/forge-short/tools/to_draft.py ${dir} --id ${job.draftId} --by ${by} --channel ${o.channel}
 
+${craft}
 Rules
+- Write full, literal absolute paths in every command and tool call: no shell variables or ~ in a path ($HOME, $TEMP, %TEMP%), no \`cd\` out of your job folder, and do not start a nested shell (no \`sh\`, \`bash -c\`, \`cmd /c\`). A path the check cannot read is refused.
 - Write only inside your job folder. The one exception is to_draft.py, which stages the draft. Every path you give a tool is absolute.
 - Work alone: no subagents, no other sessions, no scheduled tasks.
 - Never upload, never publish, never send anything to the uploader, never start, stop or restart a service, never touch another job's folder.
