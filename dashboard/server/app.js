@@ -43,6 +43,7 @@ import { startCodebuiltRunHandler, listCodebuiltRunsHandler, getCodebuiltRunHand
 import { mountJobArtifacts } from './routes/jobArtifacts.js';
 import { mountJobProgress } from './routes/jobProgress.js';
 import { researchCandidatesHandler } from './routes/videoResearch.js';
+import { mountForgeShort } from './routes/forgeShort.js';
 
 const {
   youtubeStatusHandler,
@@ -191,6 +192,7 @@ export function createApp() {
   app.post('/api/codebuilt/runs/:runId/abort', abortCodebuiltRunHandler);
   mountJobProgress(app); // before the artifact routes: read-only progress of a running job
   mountJobArtifacts(app);
+  mountForgeShort(app); // "Make a short": one headless Claude session at a time makes a short with the skill forge-short; never publishes
 
   // Status, kill switch, and the model CLI logins
   app.get('/api/status', getStatusHandler);

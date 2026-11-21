@@ -1,0 +1,307 @@
+// "Make a short": the queue and the runner. One headless Claude CLI session at a time makes one short with the skill forge-short.
+// claude-pro · claude-sonnet-5-5 · 2026-11-21. This file never imports the uploader routes and never calls the uploader: a job ends at a draft in
+// the library; "Send to uploader" stays the owner's button on the draft.
+//
+// Records are small JSON files in <agent-jobs>/_forge-short-queue/ so that they survive a dashboard restart:
+//   <id>.json (the record)  <id>.log (the CLI's raw stream-json, kept)  <id>.policy.json + <id>.settings.json (the fence of that session)
+// Only the process id this module started is ever stopped (killTree: that pid and its children, never by program name).
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { killTree } from '../episode/codebuilt/lookCall.js';
+import { MODELS, ROUTES, LENGTHS, buildPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
+import { buildPolicy } from './guard.js';
+import { deriveStage, readPublish, servedFile } from './stage.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const GUARD_FILE = path.join(HERE, 'guard.js');
+export const QUEUE_DIRNAME = '_forge-short-queue';
+export const MAX_QUEUED = 20;
+export const MAX_RUN_MS = 4 * 60 * 60 * 1000;
+export const ID_RE = /^fs-\d{4}-[a-z0-9-]{1,36}$/;
+const SENTENCE_MAX = 300;
+const TAIL_BYTES = 256 * 1024;
+const TAIL_LINES = 40;
+const ACTIVE = new Set(['queued', 'running']);
+
+const pad = (n) => String(n).padStart(2, '0');
+const stamp = (d) => `${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+export const slugOf = (sentence) => {
+  const words = String(sentence ?? '').normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+    .filter((w) => !['a', 'an', 'the', 'of', 'to', 'if', 'what', 'make', 'short', 'about', 'video'].includes(w));
+  let slug = '';
+  for (const w of words) { if ((slug ? slug.length + 1 : 0) + w.length > 26) break; slug = slug ? `${slug}-${w}` : w; }
+  return slug || 'auto';
+};
+const cleanSentence = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code !== 'ESRCH'; } };
+const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+
+export class ForgeShortError extends Error { constructor(status, message) { super(message); this.status = status; } }
+
+export function createForgeShort({
+  root, jobsDir, draftsDir, now = () => Date.now(), spawnImpl = spawn, commandFor = cliCommand, envFor = cliEnv, killTreeFn = killTree,
+  channelIds = () => ['default'], guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
+} = {}) {
+  const repo = path.resolve(root).replace(/\\/g, '/');
+  const queueDir = path.join(jobsDir, QUEUE_DIRNAME);
+  const voicesDir = path.join(repo, '.claude', 'skills', 'forge-short', 'voices');
+  const share = () => path.resolve(process.env.UPLOADER_SHARE || path.join(repo, 'output', 'uploader-share'));
+  const jobs = new Map();
+  let loaded = false;
+  let current = null; // { job, child, timer }
+
+  const file = (id, ext) => path.join(queueDir, `${id}${ext}`);
+  const save = (job) => {
+    fs.mkdirSync(queueDir, { recursive: true });
+    const tmp = `${file(job.id, '.json')}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(job, null, 1));
+    fs.renameSync(tmp, file(job.id, '.json'));
+    onChange(job);
+  };
+
+  // ---- startup: records on disk. A job that says "running" has no live process of ours: it failed with the dashboard. ----------------
+  function load() {
+    if (loaded) return;
+    loaded = true;
+    let names = [];
+    try { names = fs.readdirSync(queueDir); } catch { return; }
+    for (const name of names) {
+      if (!/^fs-.*\.json$/.test(name) || /\.(?:policy|settings)\.json$/.test(name)) continue;
+      const job = readJson(path.join(queueDir, name));
+      if (!job || !ID_RE.test(job.id ?? '')) continue;
+      jobs.set(job.id, job);
+      if (job.state === 'running') {
+        const stray = Number.isInteger(job.pid) && pidAlive(job.pid);
+        Object.assign(job, { state: 'failed', endedAt: now(), runStartedAt: undefined, error: `Dashboard restarted while this job was running.${stray ? ` The old session (process ${job.pid}) may still be running; check Task Manager before you press Resume.` : ''}`, elapsedMs: (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0) });
+        save(job);
+      }
+    }
+  }
+
+  function voices() {
+    const out = [];
+    try {
+      for (const e of fs.readdirSync(voicesDir, { withFileTypes: true })) {
+        if (!e.isDirectory() || !/^[a-z0-9-]{1,40}$/.test(e.name)) continue;
+        const v = readJson(path.join(voicesDir, e.name, 'voice.json'));
+        if (v) out.push({ id: e.name, who: String(v.who ?? e.name).slice(0, 200) });
+      }
+    } catch { /* no voices folder */ }
+    return out;
+  }
+
+  function options() {
+    return {
+      routes: ROUTES, lengths: LENGTHS, models: Object.keys(MODELS), defaultModel: 'sonnet', defaultLength: 30, maxSentence: SENTENCE_MAX,
+      voices: [{ id: 'auto', who: 'Auto (the skill chooses)' }, ...voices()], channels: channelIds(),
+    };
+  }
+
+  function uniqueId(sentence) {
+    const base = `${stamp(new Date(now()))}-${slugOf(sentence)}`;
+    for (let n = 1; n < 100; n += 1) {
+      const tail = n === 1 ? '' : `-${n}`;
+      const slug = `${base}${tail}`;
+      const id = `fs-${slug}`; const draft = `hm-${slug}`;
+      if (!jobs.has(id) && !isDir(path.join(jobsDir, id)) && !isDir(path.join(jobsDir, draft)) && !isDir(path.join(draftsDir, `cb-${draft}`))) return { id, draftId: draft };
+    }
+    throw new ForgeShortError(409, 'Could not find a free job name; try a different sentence');
+  }
+
+  function create(body = {}) {
+    load();
+    if (jobs.size && [...jobs.values()].filter((j) => j.state === 'queued').length >= MAX_QUEUED) throw new ForgeShortError(429, `${MAX_QUEUED} jobs are already waiting`);
+    const sentence = cleanSentence(body.sentence);
+    if (sentence.length > SENTENCE_MAX) throw new ForgeShortError(400, `The sentence is longer than ${SENTENCE_MAX} characters`);
+    const route = String(body.route ?? 'auto').toLowerCase(); const model = String(body.model ?? 'sonnet').toLowerCase();
+    const length = Number(body.length ?? 30); const voice = String(body.voice ?? 'auto'); const channel = String(body.channel ?? 'default');
+    if (!ROUTES.includes(route)) throw new ForgeShortError(400, 'Unknown route');
+    if (!Object.hasOwn(MODELS, model)) throw new ForgeShortError(400, 'Unknown model');
+    if (!LENGTHS.includes(length)) throw new ForgeShortError(400, 'Length must be 30 or 60 seconds');
+    if (voice !== 'auto' && !voices().some((v) => v.id === voice)) throw new ForgeShortError(400, 'Unknown voice');
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(channel) || !channelIds().includes(channel)) throw new ForgeShortError(400, 'Unknown channel');
+    const { id, draftId } = uniqueId(sentence);
+    const job = { version: 1, id, draftId, sentence, options: { route, length, voice, model, channel }, state: 'queued', createdAt: now(), elapsedMs: 0, attempts: 0 };
+    jobs.set(id, job);
+    save(job);
+    pump();
+    return view(job);
+  }
+
+  // ---- running one session ----------------------------------------------------------------------------------------------------------
+  const dirOf = (job) => path.join(jobsDir, job.id);
+
+  function writeFence(job, rootPid) {
+    const jobDir = dirOf(job);
+    const policy = buildPolicy({ jobId: job.id, draftId: job.draftId, jobDir, repoRoot: repo, sessionId: job.sessionId, rootPid, channel: job.options.channel, home: process.env.USERPROFILE || process.env.HOME || '' });
+    fs.writeFileSync(file(job.id, '.policy.json'), JSON.stringify(policy, null, 1));
+    const settings = buildSettings({ guardFile, policyFile: file(job.id, '.policy.json') });
+    fs.writeFileSync(file(job.id, '.settings.json'), JSON.stringify(settings, null, 1));
+  }
+
+  function inboxNames() { try { return fs.readdirSync(path.join(share(), 'inbox')); } catch { return []; } }
+
+  function start(job, { resume, continued }) {
+    const jobDir = dirOf(job);
+    let child;
+    try {
+      fs.mkdirSync(path.join(jobDir, 'tmp'), { recursive: true });
+      if (!job.sessionId || continued) job.sessionId = crypto.randomUUID();
+      writeFence(job, null);
+      const argv = forgeShortArgv({ model: job.options.model, sessionId: job.sessionId, resume, settingsFile: file(job.id, '.settings.json') });
+      const cmd = commandFor(argv);
+      try { job.logFrom = fs.statSync(file(job.id, '.log')).size; } catch { job.logFrom = 0; }
+      const out = fs.openSync(file(job.id, '.log'), 'a');
+      const prompt = buildPrompt({ job, root: repo, resume, continued });
+      try {
+        child = spawnImpl(cmd.bin, cmd.args, { cwd: jobDir, env: envFor({ jobDir, jobId: job.id, root: repo, sessionId: job.sessionId }), shell: cmd.shell, windowsHide: true, stdio: ['pipe', out, out] });
+      } finally { fs.closeSync(out); }
+      Object.assign(job, { state: 'running', startedAt: job.startedAt ?? now(), runStartedAt: now(), endedAt: undefined, error: undefined, stopped: undefined, pid: child.pid, attempts: (job.attempts ?? 0) + 1, inboxBefore: inboxNames(), lastRun: { resume, continued } });
+      if (Number.isInteger(child.pid)) writeFence(job, child.pid);
+      save(job);
+      child.stdin?.on('error', () => {});
+      child.stdin?.end(prompt);
+    } catch (error) {
+      return fail(job, `Could not start the Claude CLI: ${String(error?.message ?? error).slice(0, 200)}`);
+    }
+    const slot = { job, child, timer: setT(() => { slot.timedOut = true; killTreeFn(child); }, maxRunMs) };
+    current = slot;
+    child.on('error', (error) => { if (!slot.done) { slot.spawnError = error; finish(slot, null); } });
+    child.on('close', (code) => finish(slot, code));
+  }
+
+  function logTail(job, bytes = TAIL_BYTES) {
+    try {
+      const fd = fs.openSync(file(job.id, '.log'), 'r');
+      try {
+        const size = fs.fstatSync(fd).size; const from = Math.max(0, size - bytes); const buf = Buffer.alloc(size - from);
+        fs.readSync(fd, buf, 0, buf.length, from);
+        return buf.toString('utf8').split(/\r?\n/).slice(from > 0 ? 1 : 0).filter(Boolean);
+      } finally { fs.closeSync(fd); }
+    } catch { return []; }
+  }
+  const parsed = (line) => { if (!line.startsWith('{')) return null; try { return JSON.parse(line); } catch { return null; } };
+
+  function finish(slot, code) {
+    if (slot.done) return;
+    slot.done = true;
+    clearT(slot.timer);
+    const { job } = slot;
+    if (current === slot) current = null;
+    const lines = logTail(job, 1024 * 1024, job.logFrom ?? 0);
+    const events = lines.map(parsed);
+    const result = [...events].reverse().find((e) => e?.type === 'result') ?? null;
+    const raw = lines.filter((l, i) => !events[i]).slice(-6).join(' ');
+    const resultText = String(result?.result ?? '').trim();
+    job.elapsedMs = (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0);
+    job.runStartedAt = undefined; job.pid = undefined; job.endedAt = now();
+    job.lastMessage = resultText ? resultText.slice(0, 6000) : job.lastMessage;
+    const added = inboxNames().filter((n) => !(job.inboxBefore ?? []).includes(n));
+    if (added.length) job.warnings = [...(job.warnings ?? []), `The uploader inbox changed while this job ran (${added.join(', ').slice(0, 200)}). Check it; this job does not send anything.`];
+    job.state = 'failed';
+    if (job.cancelRequested) { job.state = 'cancelled'; job.error = undefined; }
+    else if (slot.timedOut) job.error = `Stopped after ${Math.round(maxRunMs / 3600000)} hours: the session took too long.`;
+    else if (slot.spawnError) job.error = `Could not start the Claude CLI: ${String(slot.spawnError.message).slice(0, 200)}`;
+    else if (result && !result.is_error && code === 0) {
+      const stage = deriveStage({ jobDir: dirOf(job), draftsDir, draftId: job.draftId, length: job.options.length });
+      if (stage.key === 'draft') job.state = 'done';
+      else job.error = `The session ended without a finished draft (it got as far as: ${stage.label}). Read its last message below.`;
+    } else {
+      const failure = result?.is_error ? resultText : raw;
+      const limit = limitFrom(failure);
+      if (limit.reached) { job.state = 'stopped'; job.stopped = { reason: 'limit', resetText: limit.resetText }; job.error = undefined; }
+      else if (job.lastRun?.resume && /no conversation found|session.*not found|could not find.*session/i.test(failure) && !job.freshTried) {
+        job.freshTried = true; save(job); return start(job, { resume: false, continued: true });
+      } else job.error = (failure || `The Claude CLI exited with code ${code}`).slice(0, 500);
+    }
+    save(job);
+    pump();
+  }
+
+  function fail(job, error) {
+    job.state = 'failed'; job.error = error; job.endedAt = now(); job.pid = undefined; job.runStartedAt = undefined;
+    save(job);
+    pump();
+    return view(job);
+  }
+
+  function cancel(id) {
+    load();
+    const job = jobs.get(id);
+    if (!job) throw new ForgeShortError(404, 'No such job');
+    if (job.state === 'queued') { job.state = 'cancelled'; job.endedAt = now(); save(job); return view(job); }
+    if (job.state === 'stopped') { job.state = 'cancelled'; job.endedAt = now(); job.stopped = undefined; save(job); return view(job); }
+    if (job.state !== 'running') throw new ForgeShortError(409, `The job is ${job.state}; nothing to cancel`);
+    job.cancelRequested = true; save(job);
+    if (current?.job === job) killTreeFn(current.child); // this job's own process id, nothing else
+    return view(job);
+  }
+
+  function resume(id) {
+    load();
+    const job = jobs.get(id);
+    if (!job) throw new ForgeShortError(404, 'No such job');
+    if (!['stopped', 'failed'].includes(job.state)) throw new ForgeShortError(409, 'Only a stopped or failed job can be resumed');
+    if (current) { job.state = 'queued'; job.error = undefined; job.createdAt = now(); job.resumeNext = true; save(job); return view(job); }
+    start(job, { resume: Boolean(job.sessionId && job.attempts > 0), continued: false });
+    return view(job);
+  }
+  // The one door every queued job (new, or resumed while another ran) goes through.
+  function pump() {
+    load();
+    if (current) return;
+    const next = [...jobs.values()].filter((j) => j.state === 'queued').sort((a, b) => a.createdAt - b.createdAt)[0];
+    if (!next) return;
+    const again = next.resumeNext; next.resumeNext = undefined;
+    start(next, { resume: Boolean(again && next.sessionId && next.attempts > 0), continued: false });
+  }
+
+  function stopAll(reason = 'stopped') {
+    for (const job of jobs.values()) if (job.state === 'queued') { job.state = 'cancelled'; job.endedAt = now(); job.error = reason; save(job); }
+    if (current) { current.job.cancelRequested = true; save(current.job); killTreeFn(current.child); }
+  }
+
+  // ---- what the page sees ------------------------------------------------------------------------------------------------------------
+  function view(job, { detail = false } = {}) {
+    const running = job.state === 'running';
+    const v = {
+      id: job.id, draftId: job.draftId, libraryDraftId: `cb-${job.draftId}`, sentence: job.sentence, options: job.options, state: job.state,
+      createdAt: job.createdAt, startedAt: job.startedAt ?? null, endedAt: job.endedAt ?? null,
+      elapsedMs: (job.elapsedMs ?? 0) + (running && job.runStartedAt ? now() - job.runStartedAt : 0),
+      attempts: job.attempts ?? 0, error: job.error ?? null, stopped: job.stopped ?? null, warnings: job.warnings ?? [],
+      queuePosition: job.state === 'queued' ? [...jobs.values()].filter((j) => j.state === 'queued').sort((a, b) => a.createdAt - b.createdAt).findIndex((j) => j.id === job.id) + 1 : null,
+    };
+    const jobDir = dirOf(job);
+    if (running || job.state === 'stopped' || job.state === 'failed' || job.state === 'done') {
+      const stage = deriveStage({ jobDir, draftsDir, draftId: job.draftId, length: job.options.length });
+      v.stage = stage;
+    }
+    if (detail) {
+      v.tail = logTail(job).map((l) => { const e = parsed(l); return e ? lineOf(e) : l.slice(0, 300); }).filter(Boolean).slice(-TAIL_LINES);
+      v.lastMessage = job.lastMessage ?? null;
+      v.publish = readPublish(jobDir);
+      v.hasVideo = Boolean(servedFile(jobDir, 'video')); v.hasSheet = Boolean(servedFile(jobDir, 'sheet'));
+      v.draftExists = isDir(path.join(draftsDir, `cb-${job.draftId}`));
+      v.canResume = ['stopped', 'failed'].includes(job.state);
+    }
+    return v;
+  }
+
+  function list() {
+    load();
+    const order = { running: 0, stopped: 1, queued: 2 };
+    return [...jobs.values()].sort((a, b) => (order[a.state] ?? 3) - (order[b.state] ?? 3) || (a.state === 'queued' ? a.createdAt - b.createdAt : b.createdAt - a.createdAt)).map((j) => view(j, { detail: j.state === 'running' }));
+  }
+  function get(id) { load(); const job = jobs.get(id); if (!job) throw new ForgeShortError(404, 'No such job'); return view(job, { detail: true }); }
+  function fileOf(id, kind) {
+    load();
+    if (!ID_RE.test(id) || !jobs.has(id)) return null;
+    return servedFile(dirOf(jobs.get(id)), kind);
+  }
+
+  return { options, create, list, get, cancel, resume, stopAll, fileOf, recover: load, pump, isBusy: () => Boolean(current), queueDir, _jobs: jobs };
+}
