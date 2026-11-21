@@ -1,4 +1,5 @@
-# ForgeAi services. The dashboard runs on the host (scripts/start_dashboard.ps1), not in Docker.
+# ForgeAi services. The dashboard runs on the host, not in Docker, so this file starts only the voice service.
+# To start both, run start.cmd (scripts/start_forgeai.ps1).
 #   docker compose up -d narrative-factory
 
 services:

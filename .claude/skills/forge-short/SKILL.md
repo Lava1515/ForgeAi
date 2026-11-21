@@ -1,0 +1,182 @@
+---
+name: forge-short
+description: Make one finished vertical short (30 or 60 s) by hand from a single sentence, the way the owner's "perfect" shorts were made, and leave it in the ForgeAi drafts library with title, tags and subtitles. One author does everything in one session - idea, facts, script, voice, Blender scene, text, sound, encode, self-review. Use for "make a short about ...", "make a what-if / teardown / history / map / journey video", "make today's videos". It never uploads.
+---
+
+# forge-short: one author, one finished short
+
+Written by `claude-pro · claude-fable-5-2`, 2026-11-21, from the eight hand-built shorts of 2026-11-20/21 that the
+owner called perfect. The ForgeAi pipeline does not run: no dashboard job, no job runner. You build the video
+yourself and hand it over as a draft. The owner sends it.
+
+## What you get and what you give back
+
+**Input:** one sentence. It may name a topic ("what if every bee disappeared"), only a route ("a teardown"), or
+nothing ("make a short"). Optional: length (30 or 60 s; default 30), voice (default below), channel (default `default`).
+
+**Output**, all inside `output/agent-jobs/<job id>/` where the job id is `fs-<MMDD>-<slug>`:
+`final.mp4`, `final_sheet.jpg`, `publish.json`, `MAKING-OF.md`, `licence-notes.json`, `src/`, `voice/`, `audio/mix.wav`,
+and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where they are and what is weak.
+
+## Hard rules
+
+- Work only inside your job folder. Change no repo file. No commit. No container restart or rebuild.
+- **Never upload, never send to the uploader, never touch its slots.** The draft is the end of your job.
+- Download nothing and install nothing. Outside things come only from `licenses/register.json`; real models and
+  skies only from `blender_worker/codebuilt/library.py` with `blender_worker/codebuilt/assets/` (CC0).
+- Use nothing that needs a credit line. The publish step keeps only the first sentence of a description, so a
+  credit at the end would be lost.
+- Suitable for everyone: no gore, no weapons as the subject, no politics, no current wars or disputed borders, no
+  brands or logos, no real living people, no medical advice. Calm words for danger.
+- Every path you give Blender is absolute (it starts in `C:\`; a relative path writes outside the project).
+- Never stop a process by its program name (`taskkill /IM ...`); other authors run the same programs. Stop only a
+  process id you started.
+- You cannot hear. Check voice and sound by numbers and say so.
+
+## 1. Pick the route and the idea
+
+| Route | What it is | Works best when | Also load |
+|---|---|---|---|
+| what-if | One change, then time passes in one small place | it touches the viewer's food, money, sleep, safety | `codebuilt-script`, `codebuilt-direction` |
+| teardown | One everyday object taken apart | the object is in every home | read `teardown.md` in this folder; `hard-surface`, `prop-artist` (not `codebuilt-teardown`: it is the pipeline's stealth-jet guide) |
+| journey | One visible move, a running number, a scale flip at the end | the last number is hard to believe | `codebuilt-journey` |
+| history | A true moment with a sourced date, place and number | one object or place can carry it | `codebuilt-history`, `historical-worlds` |
+| maps | Where a place is, how big it really is, an odd border | the map itself surprises | `codebuilt-maps` |
+
+Teardown and what-if came out strongest; maps and history looked flat. On a map route, put the map on a physical
+thing in a small lit set (a table map, a globe on a desk) and give the land real surface, or choose another route.
+
+If the sentence gives no topic: look at what the audience already asked for and watched (`data/trends/`, comments
+when there are any), then search the web for the question people type. Do not ask a model for "viral ideas".
+Before you settle, list the titles in `output/drafts/*/metadata.json` (at `listing_copy.title`) and pick something not made yet, in a place
+and palette the last few drafts did not use. YouTube demonetizes channels whose videos look alike.
+
+The idea must pass all of these, or pick another:
+1. One physical thing the viewer names in the first second.
+2. One small place, a few metres wide, daytime and bright unless the story needs dark for a few seconds.
+3. Something on screen changes at least every 2 to 3 seconds for the whole length.
+4. A number or counter from the first seconds where the route has one.
+5. A turn the viewer does not expect, and a last line they would quote.
+6. It works on mute.
+
+## 2. Facts first
+
+Before any frame: a fact table in `MAKING-OF.md` with every number and every "this would happen", each with a source
+link you opened. Round carefully ("about"). Say "would likely" where sources do. Leave out what you cannot source,
+however popular. Your own arithmetic is shown. What is drawn out of scale is listed under honest limits.
+
+## 3. Script
+
+30 s: 70 to 85 words. 60 s: 130 to 150 words. The voice speaks about 2.6 words a second.
+Hook that names the thing in 2 seconds; a small human or funny beat early; stakes rise; the turn; the quotable last
+line. Short sentences; at least half have five words or fewer. No explanation block in the middle: that is where
+viewers leave. Numbers as words in the voice text, digits on screen. No "subscribe", no "did you know".
+
+## 4. Voice
+
+Three voices the owner accepted are in `voices/` here. Default: `woman`. Use `man-maker` for teardowns and
+how-it-works, `man-young` for journeys and big-number videos, unless the sentence names one. Vary across a day's
+videos. Write `voice/request.json` (`{"voice": "woman", "sentences": [...]}`) and run:
+
+```
+MSYS_NO_PATHCONV=1 docker exec forgeai-narrative python3 /forgeai/.claude/skills/forge-short/tools/voice.py /forgeai/output/agent-jobs/<job id>/voice/request.json
+```
+
+(Git Bash: put `MSYS_NO_PATHCONV=1` in front of each docker command, as here. Do not `export` it: it then breaks
+later host commands that use `/c/...` paths. Give host tools `C:/...` paths.)
+
+It writes `voiceover.wav` and `timing.json` (exact sentence times, repaired word times). It needs about 5 GB of
+card memory and a few minutes. If the take is too long or short, change the words and take again; do not stretch
+the audio or shift it afterwards without rewriting `timing.json` (the subtitles are built from it).
+
+## 5. One timeline, then the picture
+
+Start from the worked example in `example-bees/` (the bee what-if: `timeline.py`, `build_and_render.py`,
+`overlay.py`, `audio.py`, its `final_sheet.jpg`). Copy its structure, not its set, look or story.
+
+- `src/timeline.py` holds every time, read from `voice/timing.json`: shots, events on spoken words, the counter.
+- `src/build_and_render.py`: Blender 5.2, EEVEE, everything built in code, `pose(t)` sets camera and objects per
+  frame, saves screen positions of label points to `anchors.json`. Start with
+  `bpy.ops.wm.read_factory_settings(use_empty=True)`. No text in 3D.
+  `"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup -P <abs script> -- --out <abs dir> ...`
+- **Look is the point.** Small set, close camera, shallow focus, a real sky or room from the library for light plus
+  your own sun and fill, node materials with noise, ramps and bump on everything in view, blurred things behind
+  the set for depth. Load the craft skills that fit, by name with the Skill tool (they are installed for the user,
+  not in this repo; do not look for their files): `blender-materials`, `blender-lighting`, `cinematic-camera`,
+  `3d-animation-director`, `lookdev`, `set-dressing`. Say in the making-of which you loaded.
+- Camera: real travel in every shot, never a still with a zoom; a new shot or a new object state every 2 to 3 s.
+  In vertical video the 36 mm sensor fits the frame height: frame width is distance x 20.25 / lens.
+  Macro shots (10 to 20 cm from the thing) need f/16 to f/32 or almost nothing is sharp; f/2.8 to f/5.6 is for
+  shots from half a metre and more. No shot longer than about 2.5 s without a cut, a new angle or a new object state.
+- A mechanism that moves (teeth, pins, gears): make every part's pose a pure function of one driver value (the
+  slider position, the key depth), so any frame can be rendered alone. To see inside, fade a cover by material
+  alpha. If a glow is driven by object colour, set colour alpha 0 on every object that must not glow, or it
+  renders as a white blob.
+
+Known traps: `book_encyclopedia_set_01` hides a 2 m sphere; `tea_set_01` has printed lettering; `alarm_clock_01`
+has rig widgets that skew placement; `dandelion_01` is a 4 m patch, not one flower. The map kit's "relief" palette
+washes pale under AgX; "continents" with a dark sea reads better.
+
+## 6. Text, counter, labels
+
+Drawn afterwards with Pillow on the frames (as `overlay.py` does): captions of 1 to 3 words on the spoken word,
+Arial Black, white with a thick black outline, key words yellow, shrunk to fit one line; the counter in Bahnschrift
+from the first seconds; labels that stick to the saved 3D points. Keep text out of the top 8% and bottom 20%.
+Two texts never overlap. Bahnschrift lacks some symbols (check marks, arrows): write words.
+
+## 7. Sound
+
+Made in code (numpy + scipy, as `audio.py` does), no samples: a quiet bed, room or outdoor air, and an effect on
+every picture event (30 s: 12 or more; 60 s: 25 or more). Measure: the bed sits 18 dB under the voice (owner rule);
+the loudest effect about level with the voice average. Write the numbers in the making-of.
+
+## 8. Look, judge, fix (do not skip)
+
+1. At least two rounds of low-resolution frames with the text on, at least one per shot and story beat (10 to 20
+   frames); make a sheet with `tools/sheet.py <folder of frames> <out.jpg> [columns] [thumb width]` and look at it. Fix what you see: flat or washed surfaces, a thing you cannot name in a
+   second, clipped or overlapping text, too dark, a set floating in nothing.
+2. Judge round: score your cut 1 to 10 on hook, look, sound plan, pace, ending next to
+   `example-bees/final_sheet.jpg`. Name the second a viewer would swipe away and why. Fix that second. A 9 means you
+   would watch it twice. Write both score rounds down.
+3. Load `codebuilt-look-review` before the final render.
+
+## 9. Render and encode
+
+- Check the card first: `nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader`. Above about 7 GB
+  used, wait a minute and check again.
+- 1080x1920, 30 fps, 16 samples. EEVEE ray tracing only when the card is free (it cost 2.3 s a frame alone and up to
+  70 s a frame on a shared card; off is 0.5 to 1.5 s).
+- Render in ranges that can resume, two or three Blender processes side by side, each to its own folder. A
+  background shell job stops after 30 minutes while Blender keeps running: check your own process ids before
+  starting again.
+- Encode in the voice container:
+  `ffmpeg -y -framerate 30 -i <final_frames>/o_%04d.jpg -i <audio>/mix.wav -c:v libx264 -preset medium -crf 21 -maxrate 12M -bufsize 24M -pix_fmt yuv420p -af "loudnorm=I=-14:TP=-1.5:LRA=11" -ar 48000 -c:a aac -b:a 192k -movflags +faststart -shortest <job>/final.mp4`
+- Check with ffprobe: both streams, the length within 5 s of the target. Make `final_sheet.jpg` (20 frames for 30 s,
+  30 for 60 s; copy every Nth final frame into its own folder and run `tools/sheet.py` on that folder), look at it,
+  fix what is wrong.
+
+## 10. Title, tags, draft
+
+Load `codebuilt-publish` for how to word a title and tags; where it differs from this skill (it says the draft
+code writes the description), this skill wins. Write `publish.json`: `title` (what the viewer gets, under 70 characters, no
+clickbait the video does not pay off), `description` (two or three sentences plus the sources; the first sentence
+must stand alone, because publishing keeps only that one), `tags` (8 to 12).
+Then put it in the library:
+
+```
+python .claude/skills/forge-short/tools/to_draft.py output/agent-jobs/<job id> --id hm-<MMDD>-<slug> --by <your model id>
+```
+
+It builds the subtitle file from the sentence times, refuses if the voice in the mix does not match, creates the
+draft and runs the library check. If it prints `check {"ok":true...}` you are done. Send nothing anywhere.
+The `--id` must be new: the tool refuses a folder it did not stage from this same job folder.
+
+## 11. Making-of and last message
+
+`MAKING-OF.md`: the sentence you were given; idea and why; fact table with links; script and word count; voice;
+skills loaded and one thing each changed; test rounds and what you fixed; judge scores; sound numbers; honest limits;
+start and end time from the shell. `licence-notes.json`: one entry per outside thing in the video.
+
+Last message: the draft id, the path of `final.mp4`, its length, the title, your judge scores, the three weakest
+things in your final sheet, and anything you did against these rules. Do not write to ForgeBrain unless your task
+says you may; end with a `Brain note:` of up to 3 lines signed `<id> · <model>`.

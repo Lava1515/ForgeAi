@@ -1,0 +1,21 @@
+{
+ "voice_description": "A natural, warm woman's voice in her early thirties with a soft, neutral American accent. She sounds like a smart friend telling you something true over breakfast: conversational, clear, lightly amused, medium-fast pace, small natural rises and falls. Never like an announcer, an advert or a movie trailer.",
+ "reference_text": "Okay, so picture a normal morning. The toast is warm, the coffee is hot, and nobody has noticed anything yet.",
+ "sentences": [
+  "Tomorrow morning, every bee on Earth is gone.",
+  "Day one. Nothing happens. Breakfast looks exactly the same.",
+  "But bees had a quiet job. They carried pollen from flower to flower. And three out of four food crops lean on pollinators.",
+  "Spring comes. The almond trees bloom. Nobody shows up.",
+  "Almonds go first. They need honeybees almost completely.",
+  "Then the apples. The blueberries. The cherries. Fewer. Smaller. Expensive.",
+  "Here is the surprise. You would not starve.",
+  "Wheat, rice and corn use the wind. So the bread stays. The cereal stays.",
+  "Even chocolate survives. Cocoa is pollinated by tiny flies.",
+  "But look at the table. Most of the colour is gone.",
+  "Other insects would pick up some of the work. Not nearly enough.",
+  "And the honey? That jar is the last one. Ever.",
+  "A whole breakfast, held up by an insect we swat away."
+ ],
+ "pause_s": 0.24,
+ "seed": 11
+}

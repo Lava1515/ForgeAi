@@ -24,13 +24,24 @@
     {
       "id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
       "kind": "model",
-      "use": "planned: voice cloning from a short reference clip (replaces Fish Speech)",
+      "use": "speaks the narration in a designed voice (clones the VoiceDesign sample); also planned for the owner's own voice",
       "licence": "Apache-2.0",
       "allowed": true,
       "source": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base",
-      "checked": "2026-11-13",
-      "checked_how": "model card read",
+      "checked": "2026-11-20",
+      "checked_how": "claude-pro · claude-fable-5-2 · 2026-11-20 22:42 +02:00, install approval, three checks. Necessary: yes, the owner chose a new designed voice on 2026-11-20 and this is the model that makes one. Not malware: yes, official Qwen organisation repository on Hugging Face, weights are safetensors only (file list read through the Hugging Face API), pinned to commit fd4b254389122332181a7c3db7f27e918eec64e3, loaded by the qwen-tts 0.1.1 package already in the voice container. Licence allows monetized videos: yes, the model card's licence field is apache-2.0 (read through the Hugging Face API).",
       "note": "Clone only your own voice or one you have written permission for. YouTube treats a clone of a real person's voice as AI likeness."
+    },
+    {
+      "id": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "kind": "model",
+      "use": "makes a narrator voice from a description in words (hand-built shorts, output/agent-jobs/whatif-3-1120/shared/voice_design.py)",
+      "licence": "Apache-2.0",
+      "allowed": true,
+      "source": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "checked": "2026-11-20",
+      "checked_how": "claude-pro · claude-fable-5-2 · 2026-11-20 22:42 +02:00, install approval, three checks. Necessary: yes, the owner chose a new designed voice on 2026-11-20 and this is the model that makes one. Not malware: yes, official Qwen organisation repository on Hugging Face, weights are safetensors only (file list read through the Hugging Face API), pinned to commit 5ecdb67327fd37bb2e042aab12ff7391903235d3, loaded by the qwen-tts 0.1.1 package already in the voice container. Licence allows monetized videos: yes, the model card's licence field is apache-2.0 (read through the Hugging Face API).",
+      "note": "Describe an invented voice only; never ask for a named real person's voice."
     },
     {
       "id": "fishaudio/fish-speech-1.5",
@@ -139,12 +150,12 @@
     {
       "id": "windows-fonts",
       "kind": "font",
-      "use": "caption text (Impact, Arial Bold, installed Windows Arial Black ariblk.ttf), drawn into frames as pixels only; no font embedding or redistribution",
+      "use": "caption text (Impact, Arial Bold, installed Windows Arial Black ariblk.ttf, installed Windows Bahnschrift bahnschrift.ttf for counters and labels), drawn into frames as pixels only; no font embedding or redistribution",
       "licence": "Windows licence: text rendered into video as images may be sold; the font files may not be shipped",
       "allowed": true,
       "source": "https://learn.microsoft.com/en-us/typography/fonts/font-faq",
       "checked": "2026-11-18",
-      "checked_how": "codex · gpt-6.1-sol, 2026-11-18 20:06 +02:00: read Microsoft font FAQ commercial print/graphic output and video bitmap-caption permission; read https://learn.microsoft.com/en-us/typography/font-list/arial-black confirming Ariblk.ttf regular ships with Windows; verified C:/Windows/Fonts/ariblk.ttf exists. Installed font used locally, no download, copy, embedding or redistribution."
+      "checked_how": "codex · gpt-6.1-sol, 2026-11-18 20:06 +02:00: read Microsoft font FAQ commercial print/graphic output and video bitmap-caption permission; read https://learn.microsoft.com/en-us/typography/font-list/arial-black confirming Ariblk.ttf regular ships with Windows; verified C:/Windows/Fonts/ariblk.ttf exists. Installed font used locally, no download, copy, embedding or redistribution. claude-pro · claude-fable-5-2, 2026-11-21: Bahnschrift added to the list; it is used the same way (text drawn into frames as pixels) in the hand-built shorts since 2026-11-17, the FAQ permission above covers fonts supplied with Windows, and C:/Windows/Fonts/bahnschrift.ttf exists on this PC. I did not re-open the FAQ page today."
     },
     {
       "id": "music:synthesized",
@@ -216,6 +227,15 @@
       "checked": "2026-11-13",
       "checked_how": "from memory",
       "reverify": true
+    },
+    {
+      "id": "pip:scipy",
+      "kind": "library",
+      "licence": "BSD-3-Clause",
+      "allowed": true,
+      "source": "https://github.com/scipy/scipy/blob/main/LICENSE.txt",
+      "checked": "2026-11-21",
+      "checked_how": "claude-pro · claude-fable-5-2 · 2026-11-21: LICENSE.txt read at the source (BSD 3-clause: use and redistribution permitted, no limit on commercial use). Already installed on the host Python and in the voice container; nothing new was installed. Used to build sound in code and to measure voice offset for hand-built shorts. Found missing by the Codex review of the forge-short skill."
     },
     {
       "id": "pip:pillow",

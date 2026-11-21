@@ -8,6 +8,12 @@ with every older video path (Studio, Episodes, kids, merch, any-story), is the a
 
 ## Run it
 
+Everything at once: double-click `start.cmd` (or `powershell -ExecutionPolicy Bypass -File scripts/start_forgeai.ps1`), then open
+http://127.0.0.1:3000. It is safe to run again. `docker compose up` alone starts only the voice service, because the
+dashboard runs on the host (it needs the Windows paths, host Docker and the Claude CLI logins).
+
+Or step by step:
+
 1. Voice service: `docker compose up -d narrative-factory` (listens on 127.0.0.1:5050).
 2. Dashboard: `powershell -ExecutionPolicy Bypass -File scripts/start_dashboard.ps1`, then open http://127.0.0.1:3000.
 3. After a change to the dashboard pages: `npm run build` in `dashboard/client`.

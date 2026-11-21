@@ -1,0 +1,24 @@
+// Turn one staged hand-built short into a library draft with the pipeline's own adapter, add the internal
+// "made by hand" record, and run the library check. Called by to_draft.py. Uploads nothing.
+// Author: claude-pro · claude-fable-5-2, 2026-11-21.
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+const { codebuiltToDraft, verifyCodebuiltDraft, draftsRoot } = await import(pathToFileURL(path.join(ROOT, 'dashboard/server/episode/codebuilt/draftAdapter.js')).href);
+const v = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+let res;
+try {
+  res = codebuiltToDraft({ jobId: v.id, channelId: v.channel || 'default', title: v.title, tags: v.tags, now: new Date() });
+} catch (e) { console.log('FAILED', v.id, e.code, e.message); process.exit(1); }
+const folder = path.join(draftsRoot(), res.draftId);
+const file = path.join(folder, 'metadata.json');
+const meta = JSON.parse(fs.readFileSync(file, 'utf8'));
+// Internal only: not part of the title, description, tags or caption, which are what a publish sends out.
+// The author's description (with its sources) replaces the adapter's default, which is the narration text.
+if (typeof v.description === 'string' && v.description.trim()) meta.listing_copy.description = v.description.trim();
+meta.generation_details.handmade = { made_by_hand: true, author_model: v.by, made_on: v.made, outside_pipeline: true, skill: 'forge-short', licence_cautions: [], record: 'report.json' };
+fs.writeFileSync(file, `${JSON.stringify(meta, null, 2)}\n`);
+const check = verifyCodebuiltDraft({ meta, folder });
+console.log(res.created ? 'CREATED' : 'EXISTS', res.draftId, '|', meta.listing_copy.title, '|', meta.social.duration_seconds, 's | check', JSON.stringify(check));
+process.exit(check.ok ? 0 : 1);
