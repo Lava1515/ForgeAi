@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Shirt, 
-  Image as ImageIcon, 
+import {   
   Tag, 
   Copy, 
   Check, 
@@ -39,7 +37,6 @@ export default function ProductsCatalog() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
-  const [globalView, setGlobalView] = useState('graphic');
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
@@ -123,9 +120,8 @@ export default function ProductsCatalog() {
     if (filter !== 'all' && !p[filter]) return false;
     const q = search.toLowerCase();
     const titleMatch = (p.title || '').toLowerCase().includes(q);
-    const garmentMatch = (p.garment_type || '').toLowerCase().includes(q);
     const tagMatch = (p.tags || []).some((t) => t.toLowerCase().includes(q));
-    return titleMatch || garmentMatch || tagMatch;
+    return titleMatch || tagMatch;
   });
 
   const displayed = filtered.slice(0, visibleCount);
@@ -183,43 +179,12 @@ export default function ProductsCatalog() {
                 className={`chip min-h-[36px] px-3 py-1.5 text-xs ${filter === f.id ? 'chip-active' : ''}`}
               >
                 {f.label}
-                <span className="font-mono text-xs text-ink-400">
+                <span className="ml-1.5 font-mono text-xs text-ink-400">
                   {f.id === 'all' ? products.length : products.filter((p) => p[f.id]).length}
                 </span>
               </button>
             ))}
           </div>
-
-          {products.some((p) => p.media !== 'video') && (
-            <div className="flex items-center rounded-xl bg-ink-950 p-1 border border-ink-800">
-              <button
-                type="button"
-                aria-pressed={globalView === 'graphic'}
-                onClick={() => setGlobalView('graphic')}
-                className={`flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-lg text-xs font-medium transition ${
-                  globalView === 'graphic'
-                    ? 'bg-ink-800 text-ink-50 shadow-sm'
-                    : 'text-ink-400 hover:text-ink-200'
-                }`}
-              >
-                <ImageIcon className="w-4 h-4" />
-                <span>Cutouts</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={globalView === 'mockup'}
-                onClick={() => setGlobalView('mockup')}
-                className={`flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-lg text-xs font-medium transition ${
-                  globalView === 'mockup'
-                    ? 'bg-ink-800 text-ink-50 shadow-sm'
-                    : 'text-ink-400 hover:text-ink-200'
-                }`}
-              >
-                <Shirt className="w-4 h-4" />
-                <span>Mockups</span>
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Search Input */}
@@ -230,7 +195,7 @@ export default function ProductsCatalog() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search library"
-            placeholder="Search by title, tag or garment"
+            placeholder="Search by title or tag"
             className="w-full bg-ink-950 border border-ink-800 rounded-xl pl-10 pr-4 h-11 text-sm text-ink-100 placeholder-ink-500 focus:outline-none focus:border-ember-500/70 focus:ring-1 focus:ring-ember-500/30 transition shadow-inner"
           />
         </div>
@@ -241,7 +206,7 @@ export default function ProductsCatalog() {
         <div className="space-y-4">
           <div className="flex items-center gap-2 text-xs text-ink-400 font-mono py-1" role="status" aria-live="polite">
             <RefreshCw className="w-3.5 h-3.5 animate-spin text-ember-400" />
-            <span>Loading items...</span>
+            <span>Loading videos...</span>
           </div>
           <div aria-busy="true" aria-label="Loading library" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {Array.from({ length: 8 }, (_, i) => (
@@ -257,8 +222,8 @@ export default function ProductsCatalog() {
         <Panel className="p-12">
           <EmptyState
             icon={Package}
-            title={loadError ? "Couldn't load the library" : search ? `Nothing matches "${search}"` : filter !== 'all' ? `No ${FILTERS.find((f) => f.id === filter)?.label.toLowerCase()} yet` : 'No items yet'}
-            description={loadError ? 'Check that the dashboard server is running, then retry.' : search ? 'Try a shorter search or clear the filter.' : filter !== 'all' ? `No items marked as ${FILTERS.find((f) => f.id === filter)?.label.toLowerCase()}.` : 'Videos from Shorts and Studio, and voiceovers from Voiceover studio, land here.'}
+            title={loadError ? "Couldn't load the library" : search ? `Nothing matches "${search}"` : filter !== 'all' ? `No ${FILTERS.find((f) => f.id === filter)?.label.toLowerCase()} yet` : 'No videos yet'}
+            description={loadError ? 'Check that the dashboard server is running, then retry.' : search ? 'Try a shorter search or clear the filter.' : filter !== 'all' ? `No videos marked as ${FILTERS.find((f) => f.id === filter)?.label.toLowerCase()}.` : 'Videos you make on the New Video page land here.'}
             action={
               loadError ? (
                 <Button variant="secondary" size="sm" onClick={loadProducts}>
@@ -295,41 +260,16 @@ export default function ProductsCatalog() {
                 >
                   {/* Media Container */}
                   <div className="relative aspect-square w-full bg-ink-950 flex items-center justify-center p-4 border-b border-ink-800/80 overflow-hidden">
-                    {product.media === 'video' ? (
-                      <video
-                        src={product.video_url}
-                        poster={product.video_url?.replace(/[^/]+$/, 'cover.jpg')}
-                        muted
-                        loop
-                        playsInline
-                        preload="metadata"
-                        onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
-                        onMouseLeave={(e) => e.currentTarget.pause()}
-                        className="h-full aspect-[9/16] object-cover rounded-lg"
-                      />
-                    ) : globalView === 'mockup' ? (
-                      <div className="relative w-full h-full flex items-center justify-center">
-                        <div className="w-[88%] h-[88%] rounded-2xl bg-gradient-to-b from-ink-900 to-ink-950 border border-ink-800 shadow-xl flex items-center justify-center p-3 relative overflow-hidden">
-                          <div className="absolute top-2 w-14 h-3 border-b-2 border-ink-700/60 rounded-b-full"></div>
-                          <img
-                            src={product.graphic_url}
-                            alt={product.title}
-                            className="max-h-[72%] max-w-[72%] object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.9)] group-hover:scale-105 transition-transform duration-300"
-                            loading="lazy"
-                          />
-                          <div className="absolute bottom-2 right-2 text-xs font-mono text-ink-300 uppercase tracking-wider bg-ink-900/90 border border-ink-800 px-2 py-0.5 rounded">
-                            {product.garment_type}
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <img
-                        src={product.graphic_url}
-                        alt={product.title}
-                        className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300"
-                        loading="lazy"
-                      />
-                    )}
+                    <video
+                      src={product.video_url ? `${product.video_url}#t=2` : undefined}
+                      muted
+                      loop
+                      playsInline
+                      preload="metadata"
+                      onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
+                      onMouseLeave={(e) => e.currentTarget.pause()}
+                      className="h-full aspect-[9/16] object-cover rounded-lg"
+                    />
 
                     {/* Top-left Quick Delete icon badge */}
                     <div className="absolute top-2.5 left-2.5 z-10">
@@ -353,19 +293,13 @@ export default function ProductsCatalog() {
                       </button>
                     </div>
 
-                    {product.media !== 'video' && product.price && (
-                      <div className="absolute top-2.5 right-2.5 flex items-center gap-1">
-                        <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-ink-950/80 border border-ink-800 text-ember-300 backdrop-blur-sm">
-                          {product.price}
-                        </span>
+                    {product.youtube && !product.youtube.removed_at && (
+                      <div className="absolute bottom-2.5 left-2.5">
+                        <Badge tone={product.youtube.privacy === 'public' ? 'success' : 'accent'} className="!bg-ink-950/90 !backdrop-blur-sm">
+                          {product.youtube.privacy === 'public' ? 'On YouTube' : product.youtube.publish_at ? 'Scheduled' : 'Uploaded'}
+                        </Badge>
                       </div>
                     )}
-
-                    <div className="absolute bottom-2.5 left-2.5">
-                      <Badge tone="neutral" className="!bg-ink-950/90 !backdrop-blur-sm">
-                        {product.media === 'video' ? 'Video · 9:16' : product.garment_type || 'Asset'}
-                      </Badge>
-                    </div>
                   </div>
 
                   {/* Card Details */}
@@ -375,13 +309,10 @@ export default function ProductsCatalog() {
                         {product.title}
                       </h3>
                       <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                        <p className="text-xs text-ink-400 font-mono">
-                          {new Date(product.created_at).toLocaleDateString()} • {product.engine}
+                        <p className="text-xs text-ink-400">
+                          {new Date(product.created_at).toLocaleDateString([], { dateStyle: 'medium' })}
                         </p>
                         {product.visual_check?.approved === false && <Badge tone="error">Visual check failed</Badge>}
-                        {product.style === 'viral_v1' && (
-                          <Badge tone="accent" className="!text-xs !py-0.5 !px-2">viral_v1</Badge>
-                        )}
                       </div>
                     </div>
 
@@ -394,7 +325,7 @@ export default function ProductsCatalog() {
                         {product.tags?.length || 0} tags
                       </span>
                       <div className="ml-auto flex shrink-0 items-center gap-0.5">
-                        {FLAGS.filter((f) => !f.videoOnly || (product.media === 'video' && !product.youtube)).map(({ key, icon: Icon, on, label }) => {
+                        {FLAGS.map(({ key, icon: Icon, on, label }) => {
                           const isSet = Boolean(product[key]);
                           const accessibleLabel = `${isSet ? 'Remove' : 'Add'} ${label.toLowerCase()} for "${product.title || product.id}"`;
                           return (

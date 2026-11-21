@@ -242,7 +242,6 @@ export default function ChannelModal({
 
   const boundAccount = channel?.bound_account || channel?.token;
   const boundAccountName = boundAccount?.channel;
-  const boundAccountId = boundAccount?.channel_id;
 
   const modalContent = (
     <div 
@@ -265,7 +264,7 @@ export default function ChannelModal({
             </div>
             <div>
               <h2 id="channel-modal-title" className="text-base font-semibold text-ink-50 flex items-center gap-2">
-                {isEditing ? `Edit Channel: ${channel.name}` : 'Register New YouTube Channel'}
+                {isEditing ? `Channel settings: ${channel.name}` : 'Add a channel'}
               </h2>
               <p className="text-xs text-ink-400">
                 Channel name, video types, publish slots and the YouTube sign-in.
@@ -293,7 +292,7 @@ export default function ChannelModal({
                 : 'border-transparent text-ink-400 hover:text-ink-200'
             }`}
           >
-            <Tv className="w-3.5 h-3.5" /> Channel Info & Genre
+            <Tv className="w-3.5 h-3.5" /> Channel
           </button>
 
           <button
@@ -305,7 +304,7 @@ export default function ChannelModal({
                 : 'border-transparent text-ink-400 hover:text-ink-200'
             }`}
           >
-            <Key className="w-3.5 h-3.5" /> API Keys & OAuth
+            <Key className="w-3.5 h-3.5" /> YouTube sign-in and keys
           </button>
         </div>
 
@@ -464,7 +463,7 @@ export default function ChannelModal({
 
               <div>
                 <label className="block text-xs font-medium text-ink-300 mb-2">
-                  Select Channel Genre <span className="text-rose-400">*</span>
+                  Genre <span className="text-rose-400">*</span>
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
                   {PRESET_GENRES.map((preset) => (
@@ -518,35 +517,32 @@ export default function ChannelModal({
             <div className="space-y-5">
               <div className="p-3.5 bg-ink-950/60 border border-ink-800 rounded-xl text-xs text-ink-400 space-y-1">
                 <p className="font-semibold text-ink-300 flex items-center gap-1.5">
-                  <Key className="w-3.5 h-3.5 text-ember-400" /> Local Persistence Guarantee
+                  <Key className="w-3.5 h-3.5 text-ember-400" /> Stays on this PC
                 </p>
                 <p>
-                  Credentials entered here are saved locally in <code className="text-ink-200">data/channels.json</code> and never transmitted outside your local machine.
+                  What you enter here is saved on this PC only, in <code className="text-ink-200">data/channels.json</code>.
                 </p>
               </div>
 
-              {/* Bound YouTube Account Card (KAN-251) */}
+              {/* The channel's YouTube sign-in */}
               <div className="p-3.5 bg-ink-950/60 border border-ink-800 rounded-xl text-xs space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-ink-300 flex items-center gap-1.5">
-                    <Tv className="w-3.5 h-3.5 text-ember-400" /> Bound YouTube Account
+                    <Tv className="w-3.5 h-3.5 text-ember-400" /> YouTube sign-in
                   </span>
                   {boundAccountName ? (
                     <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                      Connected
+                      Signed in
                     </span>
                   ) : (
                     <span className="text-[10px] font-medium text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
-                      Not Bound
+                      Not signed in
                     </span>
                   )}
                 </div>
                 {boundAccountName ? (
                   <p className="text-ink-200">
                     <span className="font-medium text-emerald-400">{boundAccountName}</span>
-                    {boundAccountId && (
-                      <span className="font-mono text-[11px] text-ink-400 ml-1.5">({boundAccountId})</span>
-                    )}
                   </p>
                 ) : (
                   <p className="text-ink-500 text-[11px]">
@@ -562,9 +558,6 @@ export default function ChannelModal({
                     <Tv className="w-3.5 h-3.5 text-ember-400" /> {boundAccountName ? 'Reconnect YouTube for this channel' : 'Connect YouTube for this channel'}
                   </a>
                 )}
-                <p className="text-[10px] text-ink-500 italic pt-1 border-t border-ink-800/60">
-                  Note: Google account email requires openid email scope and owner re-authorisation; not requested here.
-                </p>
               </div>
 
               <div>
@@ -672,7 +665,7 @@ export default function ChannelModal({
               loading={isSaving}
               icon={Save}
             >
-              {isEditing ? 'Save Channel Changes' : 'Register Channel'}
+              {isEditing ? 'Save' : 'Add channel'}
             </Button>
           </div>
         </div>

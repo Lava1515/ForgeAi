@@ -113,7 +113,7 @@ export default function VoiceLab() {
       <PageHeader
         eyebrow="Voice builder"
         title="My voices"
-        badge={<Badge tone="accent">{voices.length} in use</Badge>}
+        badge={<Badge tone="accent">{voices.length} kept{candidates.length ? `, ${candidates.length} not kept yet` : ''}</Badge>}
         subtitle="Describe a voice in words, listen to it, and keep the ones you like. A kept voice can be chosen in Make a short."
         actions={<Button onClick={load} icon={RotateCcw}>Refresh</Button>}
       />
@@ -181,9 +181,44 @@ export default function VoiceLab() {
         </Panel>
       </div>
 
+      <Panel title={`Voices you can use in Make a short (${voices.length})`}>
+        {data && voices.length === 0 ? (
+          <EmptyState icon={Mic} title="No voices yet" description="Make a voice above and keep it." />
+        ) : (
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            {voices.map((v) => (
+              <div key={v.id} className="rounded-2xl border border-ink-800 bg-ink-900/50 p-5 space-y-3">
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-sm text-ink-50 break-words">{v.who}</h3>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    <Badge tone="accent">{v.id}</Badge>
+                    <Badge tone={v.kind === 'own' ? 'warn' : 'neutral'}>{v.kind === 'own' ? 'my own voice' : 'invented'}</Badge>
+                    {v.keptOn && <Badge tone="neutral">kept {v.keptOn}</Badge>}
+                  </div>
+                </div>
+                {v.description && <p className="text-xs text-ink-300 leading-relaxed">{v.description}</p>}
+                <Player label={`Sample: "${v.referenceText}"`} src={audioUrl('voice', v.id, 'reference', v.keptOn)} />
+                <TestBox key={`${v.id}-${v.test?.at}`} kind="voice" item={v} defaultText={defaults.testText} onRun={runTest} />
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {v.kind !== 'own' && <Button icon={Copy} onClick={() => startFrom(v)}>New voice from this description</Button>}
+                  {confirmDelete === v.id ? (
+                    <>
+                      <Button variant="danger" icon={Trash2} onClick={() => { setConfirmDelete(null); act(() => call(`/api/voice-lab/voices/${v.id}`, { method: 'DELETE' }), `"${v.who}" was deleted. You can put it back from the list at the bottom.`); }}>Yes, delete it</Button>
+                      <Button onClick={() => setConfirmDelete(null)}>Cancel</Button>
+                    </>
+                  ) : (
+                    <Button variant="danger" icon={Trash2} onClick={() => setConfirmDelete(v.id)}>Delete</Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
+
       {candidates.length > 0 && (
-        <Panel title={`Candidates (${candidates.length})`}>
-          <p className="text-xs text-ink-400 -mt-2 mb-4">New voices wait here until you keep or delete them. Make a short cannot use them yet.</p>
+        <Panel title={`New voices, not kept yet (${candidates.length})`}>
+          <p className="text-xs text-ink-400 -mt-2 mb-4">Listen, then press Keep on the ones you like. Until a voice is kept, Make a short cannot use it.</p>
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             {candidates.map((c) => {
               const working = c.state === 'queued' || c.state === 'running';
@@ -220,41 +255,6 @@ export default function VoiceLab() {
           </div>
         </Panel>
       )}
-
-      <Panel title={`Voices in use (${voices.length})`}>
-        {data && voices.length === 0 ? (
-          <EmptyState icon={Mic} title="No voices yet" description="Make a voice above and keep it." />
-        ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            {voices.map((v) => (
-              <div key={v.id} className="rounded-2xl border border-ink-800 bg-ink-900/50 p-5 space-y-3">
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-sm text-ink-50 break-words">{v.who}</h3>
-                  <div className="mt-1 flex flex-wrap gap-1.5">
-                    <Badge tone="accent">{v.id}</Badge>
-                    <Badge tone={v.kind === 'own' ? 'warn' : 'neutral'}>{v.kind === 'own' ? 'my own voice' : 'invented'}</Badge>
-                    {v.keptOn && <Badge tone="neutral">kept {v.keptOn}</Badge>}
-                  </div>
-                </div>
-                {v.description && <p className="text-xs text-ink-300 leading-relaxed">{v.description}</p>}
-                <Player label={`Sample: "${v.referenceText}"`} src={audioUrl('voice', v.id, 'reference', v.keptOn)} />
-                <TestBox key={`${v.id}-${v.test?.at}`} kind="voice" item={v} defaultText={defaults.testText} onRun={runTest} />
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {v.kind !== 'own' && <Button icon={Copy} onClick={() => startFrom(v)}>New voice from this description</Button>}
-                  {confirmDelete === v.id ? (
-                    <>
-                      <Button variant="danger" icon={Trash2} onClick={() => { setConfirmDelete(null); act(() => call(`/api/voice-lab/voices/${v.id}`, { method: 'DELETE' }), `"${v.who}" was deleted. You can put it back from the list at the bottom.`); }}>Yes, delete it</Button>
-                      <Button onClick={() => setConfirmDelete(null)}>Cancel</Button>
-                    </>
-                  ) : (
-                    <Button variant="danger" icon={Trash2} onClick={() => setConfirmDelete(v.id)}>Delete</Button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Panel>
 
       {removed.length > 0 && (
         <Panel title={`Deleted voices (${removed.length})`}>

@@ -38,11 +38,15 @@ export function stateLabel(job) {
   return job.state === 'done' ? 'Done: draft is in the Library' : job.state;
 }
 
-function Facts({ job }) {
+// A voice's short name: the text before its bracketed note.
+const voiceName = (options, id) => { const who = options?.voices?.find((v) => v.id === id)?.who; return who ? who.split(' (')[0] : id; };
+const channelName = (options, id) => options?.channelNames?.[id] ?? id;
+
+function Facts({ job, options }) {
   const o = job.options;
   return (
     <div className="flex flex-wrap gap-1.5">
-      <Badge>{ROUTE_LABELS[o.route] ?? o.route}</Badge><Badge>{o.length} s</Badge><Badge>voice: {o.voice}</Badge><Badge>{MODEL_LABELS[o.model] ?? o.model}</Badge><Badge>channel: {o.channel}</Badge>
+      <Badge>{ROUTE_LABELS[o.route] ?? o.route}</Badge><Badge>{o.length} s</Badge><Badge>voice: {o.voice === 'auto' ? 'Auto' : voiceName(options, o.voice)}</Badge><Badge>{MODEL_LABELS[o.model] ?? o.model}</Badge><Badge>for {channelName(options, o.channel)}</Badge>
     </div>
   );
 }
@@ -76,7 +80,7 @@ function Finished({ job }) {
   );
 }
 
-function JobCard({ job, detail, open, onToggle, onCancel, onResume, busy, now }) {
+function JobCard({ job, detail, open, onToggle, onCancel, onResume, busy, now, options }) {
   const shown = detail ?? job;
   const live = job.state === 'running' ? job.elapsedMs + (now - job.polledAt) : job.elapsedMs;
   return (
@@ -85,10 +89,10 @@ function JobCard({ job, detail, open, onToggle, onCancel, onResume, busy, now })
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <Badge tone={STATE_TONE[job.state]}>{job.state}</Badge>
-            <span className="text-sm text-ink-100">{job.sentence || 'No sentence: the skill picks a topic'}</span>
+            <span className="text-sm text-ink-100">{job.title || job.sentence || 'No sentence: the skill picks a topic'}</span>
           </div>
           <div className="text-xs text-ink-400">{stateLabel(job)}{job.state !== 'queued' && job.startedAt ? ` · ${clock(live)}` : ''}</div>
-          <Facts job={job} />
+          <Facts job={job} options={options} />
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {(job.state === 'stopped' || job.state === 'failed') && <Button size="sm" variant="primary" icon={RotateCw} disabled={busy} onClick={() => onResume(job.id)}>Resume</Button>}
@@ -121,6 +125,9 @@ export default function MakeShort() {
   const openRef = useRef(openIds); openRef.current = openIds;
 
   useEffect(() => { api.getForgeShortOptions().then(setOptions).catch((e) => setError(e.message)); }, []);
+  // New voices that are made but not kept yet cannot be chosen here; say so, with the way to them.
+  const [waitingVoices, setWaitingVoices] = useState(0);
+  useEffect(() => { fetch('/api/voice-lab').then((r) => (r.ok ? r.json() : null)).then((d) => setWaitingVoices(Array.isArray(d?.candidates) ? d.candidates.length : 0)).catch(() => {}); }, []);
 
   const refresh = async () => {
     try {
@@ -165,7 +172,7 @@ export default function MakeShort() {
             ['Length', 'length', (options?.lengths ?? [30, 60]).map((l) => [l, `${l} s`])],
             ['Voice', 'voice', (options?.voices ?? [{ id: 'auto', who: 'Auto' }]).map((v) => [v.id, v.who])],
             ['Model', 'model', (options?.models ?? ['sonnet']).map((m) => [m, MODEL_LABELS[m] ?? m])],
-            ['Channel', 'channel', (options?.channels ?? ['default']).map((c) => [c, c])],
+            ['Channel', 'channel', (options?.channels ?? ['default']).map((c) => [c, channelName(options, c)])],
           ].map(([label, key, items]) => (
             <label key={key} className="flex flex-col gap-1 text-xs text-ink-300 min-w-[8rem] max-w-full">
               {label}
@@ -175,12 +182,18 @@ export default function MakeShort() {
             </label>
           ))}
         </div>
+        {waitingVoices > 0 && (
+          <p className="text-xs text-ink-400" data-make-short-waiting-voices>
+            {waitingVoices} new {waitingVoices === 1 ? 'voice is' : 'voices are'} not in this list yet: press Keep on{' '}
+            <a className="underline" href="#/voices">the Voices page</a> to use {waitingVoices === 1 ? 'it' : 'one'} here.
+          </p>
+        )}
         <Button type="submit" variant="primary" icon={Play} loading={busy} disabled={!options}>{anyActive ? 'Add to the line' : 'Start'}</Button>
       </form>
       <div className="space-y-3" data-make-short-jobs>
         {jobs.length === 0 && <p className="text-xs text-ink-500">No shorts made from this box yet.</p>}
         {jobs.map((job) => (
-          <JobCard key={job.id} job={job} detail={details[job.id]} open={openIds.includes(job.id)} onToggle={toggle} busy={busy} now={now}
+          <JobCard key={job.id} job={job} detail={details[job.id]} open={openIds.includes(job.id)} onToggle={toggle} busy={busy} now={now} options={options}
             onCancel={(id) => act(() => api.cancelForgeShortJob(id))} onResume={(id) => act(() => api.resumeForgeShortJob(id))} />
         ))}
       </div>
