@@ -63,8 +63,10 @@ export default function VoiceLab() {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const formRef = useRef(null);
 
+  const asked = useRef(0);
   const load = useCallback(async () => {
-    try { setData(await call('/api/voice-lab')); } catch (e) { setError(e.message); }
+    const mine = ++asked.current; // an older answer that arrives late must not replace a newer one
+    try { const next = await call('/api/voice-lab'); if (mine === asked.current) setData(next); } catch (e) { if (mine === asked.current) setError(e.message); }
   }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {

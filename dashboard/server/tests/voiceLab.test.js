@@ -120,3 +120,27 @@ test('my own voice needs the tick, a recording and its words', async () => {
   const kept = lab.keep(c.id);
   assert.equal(kept.kind, 'own');
 });
+
+test('a deleted running candidate keeps its turn until its worker is really gone; "auto" cannot become a voice', async () => {
+  let gone = false; let closeFirst = null; const spawned = [];
+  const base = setup();
+  const spawnImpl = (bin, args) => {
+    spawned.push(args.at(-1));
+    const child = new EventEmitter();
+    const dir = path.join(base.base, args.at(-1).replace('/forgeai/', '').replace(/\/request\.json$/, ''));
+    const finish = () => { if (fs.existsSync(dir)) { fs.writeFileSync(path.join(dir, 'reference.wav'), 'REF'); fs.writeFileSync(path.join(dir, 'result.json'), '{}'); } child.emit('close', 0); };
+    if (spawned.length === 1) { closeFirst = () => child.emit('close', 1); child.kill = () => closeFirst(); } else { child.kill = () => {}; setTimeout(finish, 5); }
+    return child;
+  };
+  const lab = createVoiceLab({ root: base.base, jobsDir: base.jobsDir, spawnImpl, busyCheck: async () => null, workerGone: async () => gone, drainPollMs: 10 });
+  const a = await lab.createDesigned({ name: 'one', description: DESC });
+  const b = await lab.createDesigned({ name: 'auto', description: DESC });
+  lab.removeCandidate(a.id); // kills the docker client; the Python inside may live on
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(spawned.length, 1); assert.equal(lab.list().candidates[0].state, 'queued');
+  gone = true;
+  await until(() => lab.list().candidates[0].state === 'ready');
+  assert.equal(spawned.length, 2);
+  assert.throws(() => lab.keep(b.id), (e) => e.status === 400);
+  assert.equal(lab.keep(b.id, { name: 'calm man' }).id, 'calm-man');
+});

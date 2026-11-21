@@ -17,6 +17,7 @@ export const MAX_CANDIDATES = 30;
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 export const NEED_CARD_MIB = 6000;
 const RUN_SECONDS = 900;
+const RESERVED = new Set(['auto', 'custom']);
 const DEFAULT_REFERENCE = 'Okay, so look at this. It seems simple from the outside, but there is a neat little trick hiding in the middle of it.';
 const DEFAULT_TEST = 'What if the Moon were only as far away as the space station? Tides would climb over the tallest buildings, twice a day.';
 const DESIGNED_LICENCE = 'invented voice; Qwen3-TTS VoiceDesign + Base, Apache-2.0';
@@ -38,6 +39,13 @@ const run = (bin, args) => new Promise((resolve) => {
   execFile(bin, args, { windowsHide: true, timeout: 15000 }, (error, stdout) => resolve(error ? null : String(stdout)));
 });
 
+/** True when no voice tool of ours is left inside the container (killing the docker client does not stop the Python it started). */
+export async function defaultWorkerGone({ container = 'forgeai-narrative', runFn = run } = {}) {
+  await runFn('docker', ['exec', container, 'pkill', '-f', 'voice_lab.py']); // best effort: the image may have no pkill
+  const top = await runFn('docker', ['top', container]);
+  return top == null || !/voice_lab\.py/.test(top);
+}
+
 /** null when a voice can be made now, otherwise the sentence the page shows. Looks only; changes nothing. */
 export async function defaultBusyCheck({ container = 'forgeai-narrative', runFn = run } = {}) {
   const top = await runFn('docker', ['top', container]);
@@ -51,7 +59,7 @@ export async function defaultBusyCheck({ container = 'forgeai-narrative', runFn 
 
 export function createVoiceLab({
   root, jobsDir, now = () => Date.now(), spawnImpl = spawn, busyCheck = defaultBusyCheck, voiceInUse = () => false,
-  container = 'forgeai-narrative', toolPath = process.env.FORGEAI_VOICE_LAB_TOOL || '/forgeai/dashboard/server/voiceLab/voice_lab.py', random = Math.random,
+  workerGone = defaultWorkerGone, drainPollMs = 3000, container = 'forgeai-narrative', toolPath = process.env.FORGEAI_VOICE_LAB_TOOL || '/forgeai/dashboard/server/voiceLab/voice_lab.py', random = Math.random,
 } = {}) {
   const repo = path.resolve(root);
   const labDir = path.join(jobsDir, 'voice-lab');
@@ -86,8 +94,9 @@ export function createVoiceLab({
         // The tool writes result.json last: with it, the sound on disk is whole and the candidate is kept as made.
         const whole = isFile(path.join(labDir, name, 'result.json')) && !readJson(path.join(labDir, name, 'result.json'))?.error;
         const has = (f) => whole && isFile(path.join(labDir, name, f));
-        if (['queued', 'running'].includes(rec.state)) { rec.state = has('reference.wav') ? 'ready' : 'failed'; rec.error = rec.state === 'failed' ? stale : undefined; changed = true; }
-        if (['queued', 'running'].includes(rec.test?.state)) { rec.test = has('test.wav') ? { ...rec.test, state: 'ready' } : { ...rec.test, state: 'failed', error: stale }; changed = true; }
+        // Only work that had started counts: a run removes the old result.json (and the old test.wav) first, so what is there is its own.
+        if (['queued', 'running'].includes(rec.state)) { rec.state = rec.state === 'running' && has('reference.wav') ? 'ready' : 'failed'; rec.error = rec.state === 'failed' ? stale : undefined; changed = true; }
+        if (['queued', 'running'].includes(rec.test?.state)) { rec.test = rec.test.state === 'running' && has('test.wav') ? { ...rec.test, state: 'ready' } : { ...rec.test, state: 'failed', error: stale }; changed = true; }
         cands.set(name, rec);
         if (changed) saveCand(rec);
       } else if (/^test-/.test(name) && VOICE_ID_RE.test(name.slice(5))) {
@@ -168,13 +177,19 @@ export function createVoiceLab({
       task.done(String(error?.message ?? error).slice(0, 200));
       return pump();
     }
-    task.started();
     const slot = { task, child };
     current = slot;
+    const release = () => { if (current === slot) current = null; pump(); };
+    // A stopped worker may still be running inside the container: the next one waits until it is gone (or its own time limit has passed).
+    const drain = async (left = Math.ceil((RUN_SECONDS * 1000) / Math.max(1, drainPollMs))) => {
+      let gone = true;
+      try { gone = await workerGone({ container }); } catch { gone = true; }
+      if (gone || left <= 0) return release();
+      setTimeout(() => drain(left - 1), drainPollMs);
+    };
     const end = (code, spawnError) => {
       if (slot.ended) return;
       slot.ended = true;
-      if (current === slot) current = null;
       let problem = null;
       const result = readJson(path.join(dir, 'result.json'));
       let log = '';
@@ -187,10 +202,12 @@ export function createVoiceLab({
       else if (code !== 0 || !result) problem = (log.trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ') || `The voice tool ended with code ${code}`).slice(0, 300);
       else if (!isFile(path.join(dir, 'reference.wav'))) problem = 'No sample was written.';
       else if (task.request.test_text && !isFile(path.join(dir, 'test.wav'))) problem = 'No test sentence was written.';
-      try { task.done(problem); } finally { pump(); }
+      try { task.done(problem); } catch { /* the record could not be saved; the slot must still be freed */ }
+      if (slot.cancelled) drain(); else release();
     };
     child.on('error', (error) => end(null, error));
     child.on('close', (code) => end(code));
+    try { task.started(); } catch { /* the record could not be saved; the worker runs on and its end is still handled */ }
   }
 
   // ---- candidates ------------------------------------------------------------------------------------------------------------------------
@@ -273,6 +290,8 @@ export function createVoiceLab({
       if (rec.state !== 'ready') throw new VoiceLabError(409, 'This candidate has no sample yet');
       if (working(candDir(rec.id))) throw new VoiceLabError(409, 'This voice is already being made');
       await admit();
+      if (!cands.has(rec.id) || rec.state !== 'ready') throw new VoiceLabError(404, 'No such candidate');
+      if (working(candDir(rec.id))) throw new VoiceLabError(409, 'This voice is already being made');
       rec.test = { state: 'queued', text: sentence, at: now() };
       saveCand(rec);
       queue.push({
@@ -288,6 +307,8 @@ export function createVoiceLab({
     const dir = testDir(voice.id);
     if (working(dir)) throw new VoiceLabError(409, 'This voice is already speaking a test');
     await admit();
+    if (!voiceOf(voice.id)) throw new VoiceLabError(404, 'No such voice');
+    if (working(dir)) throw new VoiceLabError(409, 'This voice is already speaking a test');
     fs.mkdirSync(dir, { recursive: true });
     fs.copyFileSync(path.join(voicesDir, voice.id, 'reference.wav'), path.join(dir, 'reference.wav'));
     const file = path.join(dir, 'test.json');
@@ -312,6 +333,7 @@ export function createVoiceLab({
     const who = clean(body.name, 80) || rec.name;
     const id = slugOf(clean(body.id, 40) || who, 40);
     if (!VOICE_ID_RE.test(id)) throw new VoiceLabError(400, 'The name needs at least one English letter or digit.');
+    if (RESERVED.has(id)) throw new VoiceLabError(400, `"${id}" already means something in Make a short. Choose another name.`);
     const dest = path.join(voicesDir, id);
     if (fs.existsSync(dest)) throw new VoiceLabError(409, `There is already a voice called "${id}". Choose another name.`);
     const tmp = path.join(voicesDir, `.new-${id}-${process.pid}`);
@@ -348,8 +370,11 @@ export function createVoiceLab({
   const move = (from, to) => {
     try { fs.renameSync(from, to); } catch (error) {
       if (!['EXDEV', 'EPERM', 'EBUSY', 'EACCES'].includes(error.code)) throw error;
-      fs.cpSync(from, to, { recursive: true });
-      fs.rmSync(from, { recursive: true, force: true });
+      const part = `${to}.partial`;
+      fs.rmSync(part, { recursive: true, force: true });
+      fs.cpSync(from, part, { recursive: true });
+      fs.renameSync(part, to);
+      try { fs.rmSync(from, { recursive: true, force: true }); } catch { /* the copy is whole; the old folder can stay */ }
     }
   };
 
