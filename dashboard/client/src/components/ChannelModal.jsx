@@ -4,8 +4,6 @@ import {
   X,
   Tv,
   Key,
-  Video,
-  Mic,
   Save,
   Trash2,
   ExternalLink,

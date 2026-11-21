@@ -47,6 +47,7 @@ export const resolveNavHash = (hash) => {
     new: 'newvideo',
     channels: 'channel',
     library: 'products',
+    drafts: 'products',
     videos: 'products',
     voice: 'voices',
     qwen: 'speakers',
