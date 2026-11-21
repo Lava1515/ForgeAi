@@ -155,3 +155,41 @@ test('a program written in the command (heredoc, multi-line quotes) is judged as
   assert.match(bash(heredoc('import socket')), /network/);
   assert.match(bash(`echo ok\ntaskkill /IM bash.exe`), /program name/); // a plain second line is still a command
 });
+
+// ---- agy review, 2026-11-21: four holes in the guard, each with the case the reviewer gave ----------------------------------------
+test('review: a script that climbs out of the job folder with ../ is refused', () => {
+  const script = `${JOB}/src/clean.py`.toLowerCase();
+  for (const body of ['import shutil\nshutil.rmtree("../../../dashboard")', 'open("../../../CLAUDE.md", "w").write("x")']) {
+    assert.match(bash(`python ${JOB}/src/clean.py`, deps({ [script]: body })), /outside your job folder/, body);
+  }
+  assert.equal(bash(`python ${JOB}/src/clean.py`, deps({ [script]: 'open("./frames/a.txt", "w")\nopen("../fs-1121-bee/notes.txt", "w")' })), null);
+});
+
+test('review: docker exec cannot read or write outside the job folder through -w, relative names or non-/forgeai paths', () => {
+  const D = 'MSYS_NO_PATHCONV=1 docker exec';
+  for (const cmd of [
+    `${D} -w /forgeai/data/claude forgeai-narrative cat .claude.json`,
+    `${D} forgeai-narrative cat /proc/1/environ`,
+    `${D} -w /forgeai/output/drafts forgeai-narrative ffmpeg -i /forgeai/output/agent-jobs/fs-1121-bee/final.mp4 -y evil.mp4`,
+    `${D} forgeai-narrative ffmpeg -i /forgeai/output/agent-jobs/fs-1121-bee/final.mp4 -y evil.mp4`,
+    `${D} forgeai-narrative ls /etc`,
+  ]) assert.match(bash(cmd), /./, cmd);
+  assert.equal(bash(`${D} -w /forgeai/output/agent-jobs/fs-1121-bee forgeai-narrative ffprobe -v error -show_streams /forgeai/output/agent-jobs/fs-1121-bee/final.mp4`), null);
+});
+
+test('review: a script run inside the container is read before it runs', () => {
+  const script = `${JOB}/src/audio.py`.toLowerCase();
+  const cmd = 'MSYS_NO_PATHCONV=1 docker exec forgeai-narrative python3 /forgeai/output/agent-jobs/fs-1121-bee/src/audio.py';
+  assert.match(bash(cmd, deps({ [script]: 'import urllib.request\nurllib.request.urlopen("http://example.com")' })), /network/);
+  assert.equal(bash(cmd, deps({ [script]: 'import numpy as np\nprint(np.zeros(3))' })), null);
+});
+
+test('review: a single & does not hide the next command, and redirects with & still work', () => {
+  for (const cmd of ['echo starting & git checkout main', 'sleep 1 & npm install left-pad', 'echo a & taskkill /IM bash.exe /F']) assert.match(bash(cmd), /./, cmd);
+  for (const cmd of ['python src/timeline.py > /dev/null 2>&1', 'ls frames 2>&1 | wc -l', 'sleep 5 &']) assert.equal(bash(cmd), null, cmd);
+});
+
+test('review: a heredoc with Windows line ends is still read as a program, not as commands', () => {
+  assert.equal(bash("cat > src/test.py <<'EOF'\r\nnet = 10\r\nreg = 1\r\nEOF"), null);
+  assert.match(bash("cat > src/test.py <<'EOF'\r\nimport socket\r\nEOF"), /network/);
+});

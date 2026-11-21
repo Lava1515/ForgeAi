@@ -132,7 +132,11 @@ function checkDocker(tokens, policy) {
     const flag = args[i];
     if (/^-(?:i|t|it|ti)$/.test(flag)) i += 1;
     else if (/^(?:-e|--env)$/.test(flag)) i += 2;
-    else if (/^(?:-w|--workdir)$/.test(flag)) i += 2;
+    else if (/^(?:-w|--workdir)$/.test(flag)) {
+      const wd = slash(args[i + 1] ?? '').replace(/\/+/g, '/').replace(/\/$/, '').toLowerCase();
+      if (wd.split('/').includes('..') || !inside(policy.containerWrite, wd)) return `docker exec -w must be inside your job folder (${policy.containerWrite})`;
+      i += 2;
+    }
     else return `docker exec option ${flag} is not allowed`;
   }
   if (args[i] !== CONTAINER) return `docker exec only into ${CONTAINER}`;
@@ -140,8 +144,16 @@ function checkDocker(tokens, policy) {
   const name = String(prog ?? '').split('/').pop();
   if (!['python3', 'python', 'ffmpeg', 'ffprobe', 'nvidia-smi', 'ls', 'cat', 'tail', 'head'].includes(name)) return `inside ${CONTAINER} only python3, ffmpeg, ffprobe, nvidia-smi, ls, cat, head and tail may run (not ${name || 'nothing'})`;
   if (['python3', 'python'].includes(name) && rest.some((a) => a === '-c' || a === '-m')) return 'python3 -c and -m are not allowed inside the container; run a script file';
+  const fileReader = ['ls', 'cat', 'tail', 'head'].includes(name);
   for (const a of rest.map(slash)) {
-    if (!a.startsWith('/forgeai')) continue;
+    if (!a.startsWith('/forgeai')) {
+      // Review fix (agy, 2026-11-21): /proc/1/environ or a relative name in the working directory slipped through.
+      // Inside the container every file is named by its full /forgeai path.
+      if (a.startsWith('-')) continue;
+      if (fileReader) return `inside ${CONTAINER}, ${name} may only be given full /forgeai/... paths (not ${a})`;
+      if (a.startsWith('/') || a.split('/').includes('..') || /\.[A-Za-z0-9]{2,5}$/.test(a)) return `inside ${CONTAINER} name every file by its full /forgeai/... path (not ${a})`;
+      continue;
+    }
     const p = a.replace(/\/+/g, '/').replace(/\/$/, '');
     if (p.split('/').includes('..')) return `container path with .. is not allowed: ${p}`;
     const lowp = p.toLowerCase();
@@ -162,7 +174,7 @@ export function scanScriptText(text, policy) {
   if (/\b(?:pip|ensurepip)\b.*\binstall\b|subprocess[^\n]*\b(?:curl|wget|git\s+(?:commit|push))\b/.test(t)) return 'it installs or downloads';
   for (const m of withoutSystemPrefixes(t, policy).matchAll(PATH_RE)) {
     const p = resolvePath(m[1].replace(/[,)\]}]+$/, ''), policy);
-    if (p && !m[1].startsWith('.') && p !== policy.repoRoot && !usable(p, policy)) return `it names the path ${reasonPath(p)}, which is outside your job folder`;
+    if (p && p !== policy.repoRoot && !usable(p, policy)) return `it names the path ${reasonPath(p)}, which is outside your job folder`;
   }
   return null;
 }
@@ -171,6 +183,14 @@ function scriptFilesOf(segments, policy, readFile) {
   const files = [];
   for (const seg of segments) {
     const { verb, args } = verbOf(seg);
+    if (verb === 'docker') {
+      for (const a of args.map(slash)) {
+        if (!/^\/forgeai\/.+\.py$/i.test(a)) continue;
+        const p = resolvePath(`${policy.repoRoot}${a.slice('/forgeai'.length)}`, policy);
+        if (p && inJob(p, policy)) files.push(p);
+      }
+      continue;
+    }
     if (!/^(python3?|py|blender)$/.test(verb)) continue;
     for (let i = 0; i < args.length; i += 1) {
       const a = args[i];
@@ -252,15 +272,16 @@ function checkSegment(seg, policy, deps) {
   return null;
 }
 
-/** Split a command on &&, ||, ;, | and newlines that are outside quotes (a multi-line quoted program is one segment). */
+/** Split a command on &&, &, ||, ;, | and newlines that are outside quotes (a multi-line quoted program is one segment). */
 export function splitSegments(text) {
   const out = []; let cur = ''; let quote = null;
   for (let i = 0; i < text.length; i += 1) {
     const c = text[i];
     if (quote) { cur += c; if (c === quote && text[i - 1] !== '\\') quote = null; continue; }
     if (c === '"' || c === "'") { quote = c; cur += c; continue; }
-    if (c === '\n' || c === ';' || c === '|' || (c === '&' && text[i + 1] === '&')) {
-      if (c === '&' || (c === '|' && text[i + 1] === '|')) i += 1;
+    const amp = c === '&' && text[i - 1] !== '>' && text[i - 1] !== '<' && text[i + 1] !== '>';
+    if (c === '\n' || c === ';' || c === '|' || amp) {
+      if ((c === '&' && text[i + 1] === '&') || (c === '|' && text[i + 1] === '|')) i += 1;
       out.push(cur); cur = ''; continue;
     }
     cur += c;
@@ -278,7 +299,7 @@ export function takeHeredocs(text) {
 }
 
 function checkBash(command, policy, deps) {
-  const whole = String(command ?? '');
+  const whole = String(command ?? '').replace(/\r\n?/g, '\n');
   const { rest: text, bodies } = takeHeredocs(whole);
   if (text.length > 20000) return 'the command is too long to check';
   if (/uploader|:3100\b|\/api\/uploader|\/api\/youtube|youtube_token|handover\.key/i.test(text)) return 'anything about the uploader or YouTube is not yours to touch: your job ends at the draft';
