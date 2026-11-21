@@ -55,3 +55,14 @@ test('a result counts only when the uploader signed it for exactly this send', (
   assert.equal(applyResult(direct, signed(), KEY), false);
   assert.equal(direct.youtube.video_id, 'directPublish1');
 });
+
+test('the slot the uploader reports is kept on the draft while it is unfinished, so the dashboard keeps it off its own calendar', () => {
+  const KEY = 'k'.repeat(40);
+  const sent = { package_id: 'cb-1', submission_id: 'sub1', sha256: 'f'.repeat(64), youtube_channel_id: channel.youtube_channel_id, state: 'sent' };
+  const result = { package_id: 'cb-1', submission_id: 'sub1', sha256: 'f'.repeat(64), state: 'uploading', video_id: null, publish_at: '2026-11-21T19:00:00.000Z', public_at: null, reason: null, youtube_channel_id: channel.youtube_channel_id, updated_at: '2026-11-21T16:00:00.000Z' };
+  result.mac = sign(KEY, 'result', result);
+  const m = { uploader: { ...sent } };
+  assert.equal(applyResult(m, result, KEY), true);
+  assert.equal(m.uploader.state, 'uploading');
+  assert.equal(m.uploader.publish_at, '2026-11-21T19:00:00.000Z');
+});

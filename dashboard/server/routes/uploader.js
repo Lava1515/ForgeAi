@@ -135,7 +135,8 @@ export function applyResult(meta, rawResult, key) {
   if (meta.uploader.state === 'public') return false;
   if (meta.uploader.checked_at && Date.parse(result.updated_at) < Date.parse(meta.uploader.checked_at)) return false;
   const before = JSON.stringify([meta.uploader, meta.youtube]);
-  meta.uploader = { ...meta.uploader, state: result.state, reason: result.reason, checked_at: result.updated_at };
+  // publish_at: the slot the uploader gave it (null once it holds none), so the dashboard keeps that slot off its own calendar while the video is unfinished.
+  meta.uploader = { ...meta.uploader, state: result.state, reason: result.reason, checked_at: result.updated_at, publish_at: result.publish_at };
   if (result.video_id && result.publish_at && ['scheduled', 'public'].includes(result.state)) {
     meta.youtube = {
       ...meta.youtube, video_id: result.video_id, url: `https://www.youtube.com/shorts/${result.video_id}`, privacy: result.state === 'public' ? 'public' : 'private',
@@ -209,6 +210,7 @@ export async function uploaderSendHandler(req, res) {
     if (applyResult(meta, readResult(share, meta.uploader?.package_id), key)) fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
     if (!meta.video_file) return res.status(400).json({ error: 'This draft has no video.' });
     if (meta.youtube?.video_id) return res.status(409).json({ error: 'This video is already on YouTube.' });
+    if (meta.upload_attempt) return res.status(409).json({ error: 'An upload of this video from the dashboard was cut off. Settle it in the Publish box ("It is on YouTube" or "It is not there, upload again") before sending it to the uploader.' });
     const open = unanswered(meta.uploader, share);
     if (open === 'waiting') return res.status(409).json({ error: 'This video is in the uploader folder, waiting to be taken. Is the uploader running?', sent: meta.uploader });
     if (!canSendAgain(meta.uploader) && open !== 'resend') return res.status(409).json({ error: 'This video was already sent to the uploader.', sent: meta.uploader });

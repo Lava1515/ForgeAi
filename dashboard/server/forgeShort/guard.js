@@ -20,7 +20,7 @@ const inside = (base, p) => p === base || p.startsWith(`${base}/`);
 const strictlyInside = (base, p) => p.startsWith(`${base}/`);
 
 /** The machine-readable policy file the server writes next to the job record. */
-export function buildPolicy({ jobId, draftId, jobDir, repoRoot, sessionId, rootPid = null, channel = 'default', home = '' }) {
+export function buildPolicy({ jobId, draftId, jobDir, repoRoot, sessionId, rootPid = null, channel = 'default', home = '', skillZones = [] }) {
   const root = low(repoRoot);
   return {
     jobId, draftId, sessionId, rootPid, channel,
@@ -28,6 +28,9 @@ export function buildPolicy({ jobId, draftId, jobDir, repoRoot, sessionId, rootP
     // Folders any command may name (reads, and tool arguments such as an input folder). Everything else in the repo is read-only for
     // `ls`/`cat`-type commands and refused for programs that could write there.
     inputZones: ['blender_worker/codebuilt', '.claude/skills', 'licenses', 'data/trends', 'output/drafts', 'output/agent-jobs'].map((z) => `${root}/${z}`),
+    // The owner's craft skills (forgeShort/craftSkills.js): outside the repository, READ-ONLY. They can be read and listed; nothing can be written there
+    // (Write and Edit are refused outside the job folder, and a shell command that changes a path is refused unless it is inside the job folder).
+    skillZones: skillZones.map(low),
     // Never readable by the author: logins, tokens, the hand-over key, the uploader.
     secretZones: ['.env', 'data/claude', 'data/agy', 'data/tokens', 'data/uploader', 'data/youtube_token.json', 'uploader', 'output/uploader-share'].map((z) => `${root}/${z}`),
     systemZones: ['c:/program files', 'c:/program files (x86)', 'c:/windows', 'c:/programdata',
@@ -58,7 +61,7 @@ const secret = (p, policy) => !p || zone(policy.secretZones, p) || /\/\.env(?:\.
 function readable(p, policy) {
   if (!p || p.startsWith('unix:') || p.startsWith('//')) return false;
   if (secret(p, policy)) return false;
-  return inside(policy.repoRoot, p) || zone(policy.systemZones, p);
+  return inside(policy.repoRoot, p) || zone(policy.systemZones, p) || zone(policy.skillZones ?? [], p);
 }
 /** May a program be handed this path as an argument (it might write there)? Job folder, the read-only inputs, and the system programs. */
 function usable(p, policy) {

@@ -193,3 +193,52 @@ test('review: a heredoc with Windows line ends is still read as a program, not a
   assert.equal(bash("cat > src/test.py <<'EOF'\r\nnet = 10\r\nreg = 1\r\nEOF"), null);
   assert.match(bash("cat > src/test.py <<'EOF'\r\nimport socket\r\nEOF"), /network/);
 });
+
+// ---- the owner's Blender craft skills (outside the repository): readable, never writable --------------------------------------------------
+const SKILLS = 'C:/Users/Lava/.claude/skills';
+const craftPolicy = buildPolicy({ jobId: 'fs-1121-bee', draftId: 'hm-1121-bee', jobDir: JOB, repoRoot: ROOT, sessionId: 's', rootPid: 100, home: 'C:/Users/Lava', skillZones: [SKILLS] });
+const askCraft = (tool_name, tool_input, d = deps()) => decide({ tool_name, tool_input }, craftPolicy, d);
+
+test('the craft skills can be read and listed, and nothing can be written there', () => {
+  const file = `${SKILLS}/blender-materials/SKILL.md`;
+  assert.equal(askCraft('Read', { file_path: file }), null);
+  assert.equal(askCraft('Read', { file_path: file.replace(/\//g, '\\') }), null); // Windows slashes
+  assert.equal(askCraft('Glob', { path: SKILLS, pattern: '*/SKILL.md' }), null);
+  assert.equal(askCraft('Grep', { path: `${SKILLS}/lookdev`, pattern: 'roughness' }), null);
+  assert.equal(askCraft('Bash', { command: `cat ${file} | head -80` }), null);
+  assert.equal(askCraft('Bash', { command: `ls ${SKILLS}/blender-lighting` }), null);
+  // Writing, editing, deleting, moving, copying in, redirecting in, handing the folder to a program, changing into it: all refused.
+  assert.match(askCraft('Write', { file_path: file, content: 'x' }), /only inside your job folder/);
+  assert.match(askCraft('Write', { file_path: `${SKILLS}/new-skill/SKILL.md`, content: 'x' }), /only inside your job folder/);
+  assert.match(askCraft('Edit', { file_path: file, old_string: 'a', new_string: 'b' }), /only inside your job folder/);
+  assert.match(askCraft('Write', { file_path: `${JOB}/../../../../Users/Lava/.claude/skills/lookdev/SKILL.md`, content: 'x' }), /only inside your job folder/);
+  for (const cmd of [`echo x > ${file}`, `echo x >> ${file}`, `rm ${file}`, `rm -rf ${SKILLS}/lookdev`, `mv ${file} ${JOB}/x.md`, `cp ${JOB}/a.md ${SKILLS}/lookdev/SKILL.md`,
+    `sed -i s/a/b/ ${file}`, `tee ${file}`, `touch ${SKILLS}/x`, `mkdir ${SKILLS}/new`, `cd ${SKILLS}`, `python ${JOB}/src/x.py ${SKILLS}`, `${BLENDER} -b -o ${SKILLS}/render_ -f 1`]) {
+    assert.match(askCraft('Bash', { command: cmd }), /./, cmd);
+  }
+  // The rest of the owner's folders stay closed: the permissions file, the login, other users' files.
+  for (const p of ['C:/Users/Lava/.claude/settings.json', 'C:/Users/Lava/.claude.json', 'C:/Users/Lava/.claude/.credentials.json', 'C:/Users/Other/.claude/skills/lookdev/SKILL.md', 'C:/Users/Lava/.claude/skills/../settings.json']) {
+    assert.match(askCraft('Read', { file_path: p }), /not allowed/, p);
+  }
+  // Without the zone (the repository's own policy) the same read is refused: nothing outside the repository is open by default.
+  assert.match(decide({ tool_name: 'Read', tool_input: { file_path: file } }, policy, deps()), /not allowed/);
+});
+
+test('the prompt names each craft skill file, says to read them, and asks for full literal paths', async () => {
+  const { buildPrompt } = await import('../forgeShort/cli.js');
+  const { craftSkillFiles, skillZonesOf, CRAFT_SKILLS } = await import('../forgeShort/craftSkills.js');
+  const job = { id: 'fs-1121-bee', draftId: 'hm-1121-bee', sentence: 'What if bees vanished?', options: { model: 'sonnet', route: 'auto', length: 30, voice: 'auto', channel: 'default' } };
+  const have = new Set([`${SKILLS}/blender-materials/SKILL.md`, `${SKILLS}/lookdev/SKILL.md`, 'D:/second/blender-lighting/SKILL.md']);
+  const files = craftSkillFiles({ roots: [SKILLS, 'D:/second'], exists: (f) => have.has(f) });
+  assert.deepEqual(files.map((f) => f.name), ['blender-materials', 'blender-lighting', 'lookdev']);
+  assert.deepEqual(skillZonesOf(files).sort(), ['C:/Users/Lava/.claude/skills', 'D:/second']);
+  assert.equal(CRAFT_SKILLS.length, 10);
+  const prompt = buildPrompt({ job, root: ROOT, craftSkills: files });
+  for (const f of files) assert.ok(prompt.includes(`- ${f.name}: ${f.file}`), f.name);
+  assert.match(prompt, /Skill tool cannot load them, so read them with the Read tool/);
+  assert.match(prompt, /no shell variables or ~ in a path/);
+  assert.match(prompt, /no `cd` out of your job folder/);
+  assert.match(prompt, /no `sh`/);
+  // Nothing found on this machine: the prompt does not promise files that are not there.
+  assert.doesNotMatch(buildPrompt({ job, root: ROOT, craftSkills: [] }), /Craft skills\./);
+});
