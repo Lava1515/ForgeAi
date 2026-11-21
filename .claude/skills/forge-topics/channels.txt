@@ -1,0 +1,16 @@
+# Public YouTube channels producing faceless 3D / explainer / what-if / teardown shorts
+# Format: <handle>: <one line explaining why it is in the list>
+zackdfilms: Pioneer of faceless 3D explainer and human-body what-if shorts; sets the visual and pacing benchmark.
+AiTelly: 3D animations of engineering accidents, mechanisms, and everyday teardowns.
+JaredOwen: Detailed 3D mechanical breakdown and engineering animations of complex objects.
+Animagraffs: 3D cutaways and mechanical teardowns of machines, tools, and industrial systems.
+CaptainGizmo: 3D shorts breaking down everyday mechanical and household devices.
+AtomicMarvel: 3D physics simulations and extreme what-if scenarios.
+MetaBallStudios: 3D scale comparisons and journey-style scale flips with running numbers.
+TheInfographicsShow: Animated comparison, teardown, and what-if shorts with high-volume audience testing.
+MinuteEarth: Science curiosity and everyday natural phenomena touching daily life.
+ActionLabShorts: Everyday science, material teardown and what-if physics demonstrations.
+BranchEducation: 3D micro-technology and engineering teardowns of consumer electronics.
+WhatIfScienceShow: What-if hypothetical science and planetary scale scenarios.
+HalfAsInteresting: Odd maps, transit anomalies, and bizarre border quirks.
+RealLifeLore: Geography, weird borders, logistics, and map-based journeys.

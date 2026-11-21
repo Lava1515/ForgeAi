@@ -34,7 +34,7 @@ export function createYouTube({ clientId, clientSecret, redirectUri, fetchFn = f
     configured: Boolean(clientId && clientSecret),
     connectUrl(state) {
       const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-      url.search = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: FULL_SCOPE, access_type: 'offline', prompt: 'consent', state });
+      url.search = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: FULL_SCOPE, access_type: 'offline', prompt: 'consent select_account', state });
       return url.toString();
     },
     /** After Google's redirect: -> { refresh_token, scope, channel: { id, title } } */
