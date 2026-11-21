@@ -26,6 +26,8 @@ export function defaultForgeShort() {
     jobsDir: process.env.FORGEAI_AGENT_JOBS_DIR || path.join(root, 'output', 'agent-jobs'),
     draftsDir: process.env.FORGEAI_DRAFTS_DIR || path.join(root, 'output', 'drafts'),
     channelIds: () => { try { return [...new Set(['default', ...getAllChannels().map((c) => c.id).filter(Boolean)])]; } catch { return ['default']; } },
+    // id -> the channel's name, so the page never has to show an id
+    channelNames: () => { try { return Object.fromEntries(getAllChannels().filter((c) => c?.id).map((c) => [c.id, String(c.name || c.id)])); } catch { return {}; } },
   });
   return shared;
 }

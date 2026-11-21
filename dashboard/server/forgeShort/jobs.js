@@ -45,7 +45,7 @@ export class ForgeShortError extends Error { constructor(status, message) { supe
 
 export function createForgeShort({
   root, jobsDir, draftsDir, now = () => Date.now(), spawnImpl = spawn, commandFor = cliCommand, envFor = cliEnv, killTreeFn = killTree,
-  channelIds = () => ['default'], craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
+  channelIds = () => ['default'], channelNames = () => ({}), craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
 } = {}) {
   const repo = path.resolve(root).replace(/\\/g, '/');
   const queueDir = path.join(jobsDir, QUEUE_DIRNAME);
@@ -98,7 +98,7 @@ export function createForgeShort({
   function options() {
     return {
       routes: ROUTES, lengths: LENGTHS, models: Object.keys(MODELS), defaultModel: 'sonnet', defaultLength: 30, maxSentence: SENTENCE_MAX,
-      voices: [{ id: 'auto', who: 'Auto (the skill chooses)' }, ...voices()], channels: channelIds(),
+      voices: [{ id: 'auto', who: 'Auto (the skill chooses)' }, ...voices()], channels: channelIds(), channelNames: channelNames(),
     };
   }
 
@@ -282,6 +282,7 @@ export function createForgeShort({
       const stage = deriveStage({ jobDir, draftsDir, draftId: job.draftId, length: job.options.length });
       v.stage = stage;
     }
+    if (job.state === 'done') v.title = readPublish(jobDir)?.title ?? null; // the list names a finished video by its title
     if (detail) {
       v.tail = logTail(job).map((l) => { const e = parsed(l); return e ? lineOf(e) : l.slice(0, 300); }).filter(Boolean).slice(-TAIL_LINES);
       v.lastMessage = job.lastMessage ?? null;
