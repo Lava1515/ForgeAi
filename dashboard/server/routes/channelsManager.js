@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BASE_VOICEOVER_RULES, BASE_VIDEO_RULES, researchChannelPsychologyRules, sanitizeVoiceoverPsychologyRules } from './psychologyResearch.js';
 import { growthPromptRules } from '../growth/profiles.js';
+import { cleanSlots, channelSlots } from './publishSlots.js';
 export { sanitizeVoiceoverPsychologyRules };
 
 const __filename = fileURLToPath(import.meta.url);
@@ -371,6 +372,7 @@ export function sanitizeChannel(channel) {
     ...copy,
     video_types: Array.isArray(copy.video_types) ? (() => { try { return cleanChannelVideoTypes(copy.video_types); } catch { return []; } })() : [...CHANNEL_VIDEO_TYPES],
     auto_release: cleanAutoRelease(copy.auto_release),
+    slots: channelSlots(copy),
     has_api_key: hasKey,
     connected,
     bound_account: boundAccount,
@@ -434,6 +436,7 @@ export async function createChannel(data = {}, ask = undefined) {
     video_types: cleanChannelVideoTypes(data.video_types),
     auto_release: cleanAutoRelease(data.auto_release),
     max_daily_posts: cleanMaxPosts(data.max_daily_posts),
+    ...(data.slots !== undefined ? { slots: cleanSlots(data.slots) } : {}),
     description: String(data.description || '').trim(),
     youtube_channel_id: String(data.youtube_channel_id || '').trim(),
     api_key: String(data.api_key || '').trim(),
@@ -526,6 +529,7 @@ export async function updateChannel(id, updates = {}, ask = undefined) {
     video_types: cleanChannelVideoTypes(Object.hasOwn(updates, 'video_types') ? updates.video_types : existing.video_types),
     auto_release: cleanAutoRelease(Object.hasOwn(updates, 'auto_release') ? updates.auto_release : existing.auto_release),
     max_daily_posts: cleanMaxPosts(updates.max_daily_posts ?? existing.max_daily_posts),
+    ...(Object.hasOwn(updates, 'slots') ? { slots: cleanSlots(updates.slots) } : {}),
     api_key: apiKey,
     client_secret: clientSecret,
     voiceover_psychology_rules: voRules,
@@ -584,6 +588,21 @@ export function saveChannelToken(channelId, tokenData) {
   if (getActiveChannelId() === channelId) {
     safeWriteJson(LEGACY_TOKEN_FILE, tokenData);
   }
+}
+
+/**
+ * Remembers which YouTube channel a ForgeAi channel is, but only when none is set yet (the sign-in tells us).
+ * An id that is already there is never replaced by this: the owner typed it, and the sign-in is checked against it.
+ */
+export function setChannelYoutubeChannelId(channelId, youtubeChannelId) {
+  if (!isSafeId(channelId) || !/^UC[A-Za-z0-9_-]{22}$/.test(String(youtubeChannelId))) return false;
+  const channels = getAllChannels();
+  const ch = channels.find((c) => c.id === channelId);
+  if (!ch || String(ch.youtube_channel_id || '').trim()) return false;
+  ch.youtube_channel_id = youtubeChannelId;
+  ch.updated_at = new Date().toISOString();
+  safeWriteJson(CHANNELS_FILE, channels);
+  return true;
 }
 
 export function getChannelToken(channelId) {

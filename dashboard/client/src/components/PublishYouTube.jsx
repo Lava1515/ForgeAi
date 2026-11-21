@@ -3,6 +3,13 @@ import { Youtube, ExternalLink, RefreshCw, Sparkles, AlertTriangle, Send } from 
 import * as api from '../services/api.js';
 import { formatTags } from '../utils/format.js';
 
+// Tells every open Publish box that a channel's calendar changed (a video was scheduled or cancelled), so each shows the new next free slot.
+const CHANGED = 'forgeai:publish-changed';
+const WHEN = [
+  { id: 'slot', label: 'Next free slot' },
+  { id: 'time', label: 'Pick a time' },
+  { id: 'now', label: 'Now' },
+];
 const PRIVACY = [
   { id: 'public', label: 'Public' },
   { id: 'unlisted', label: 'Unlisted' },
@@ -15,6 +22,9 @@ const parseTags = (text) => text.split(/[\s,]+/).map((t) => t.replace(/^#+/, '')
 // A schedule that is still waiting: YouTube's own (private + publishAt) or an older local one (unlisted + publish_at).
 const isScheduled = (y) => Boolean(y?.publish_at) && (y.privacy === 'private' || y.privacy === 'unlisted');
 const whenText = (iso) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+// The exact moment, with the weekday and the time zone, for the line the owner reads before and after pressing the button.
+const exactText = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+const channelLabel = (c) => `${c.name} - ${c.connected ? (c.mismatch ? 'wrong account signed in' : `signed in as ${c.youtube_name || 'YouTube'}`) : 'not signed in'}`;
 // The separate uploader's words for a sent video.
 const UPLOADER_STATE = { sent: 'waiting for the uploader to take it', queued: 'in the uploader queue, waiting for its slot', uploading: 'being handed to YouTube', failed: 'failed in the uploader; open the uploader page', unclear: 'the upload was cut off; open the uploader page and check YouTube Studio', kept: 'on YouTube (you confirmed it on the uploader page after a cut-off upload)', cancelled: 'schedule cancelled in the uploader', gone: 'no longer on YouTube' };
 const canSendAgain = (sent) => !sent || sent.state === 'refused' || sent.state === 'removed';
@@ -24,13 +34,16 @@ export default function PublishYouTube({ product, onPublished }) {
   const tagsId = useId();
   const titleId = useId();
   const whenId = useId();
-  const [status, setStatus] = useState(null);
+  const channelSelectId = useId();
+  const [info, setInfo] = useState(null); // { draft_channel, channels: [...], configured } from the server
+  const [channelId, setChannelId] = useState('');
+  const [whenMode, setWhenMode] = useState('slot'); // 'slot' | 'time' | 'now'
   const [privacy, setPrivacy] = useState('public');
   const [madeForKids, setMadeForKids] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [published, setPublished] = useState(product.youtube);
-  const [when, setWhen] = useState(''); // datetime-local value, empty = publish now
+  const [when, setWhen] = useState(''); // datetime-local value for "Pick a time"
   const [title, setTitle] = useState(product.title || '');
   const [tags, setTags] = useState(formatTags(product.tags));
   const [suggesting, setSuggesting] = useState(false);
@@ -39,9 +52,18 @@ export default function PublishYouTube({ product, onPublished }) {
   const [sending, setSending] = useState(false);
   const draftKey = product.folder_name || product.id;
 
+  // The channels this draft can go to and each one's next free slot. Read again whenever any box changes a calendar.
+  const loadInfo = () => api.getPublishInfo(draftKey)
+    .then((i) => { setInfo(i); setChannelId((current) => (i.channels.some((c) => c.id === current) ? current : i.draft_channel || '')); })
+    .catch((err) => setError(err.message));
   useEffect(() => {
-    api.getYoutubeStatus().then(setStatus).catch((err) => setError(err.message));
-  }, []);
+    loadInfo();
+    window.addEventListener(CHANGED, loadInfo);
+    return () => window.removeEventListener(CHANGED, loadInfo);
+  }, [draftKey]);
+  const chosen = info?.channels?.find((c) => c.id === channelId) || null;
+  const publishAtIso = whenMode === 'slot' ? chosen?.next_slot : whenMode === 'time' && when ? new Date(when).toISOString() : undefined;
+  const canPublish = Boolean(info?.configured && chosen?.connected && !chosen.mismatch && (whenMode === 'now' || publishAtIso));
 
   // The uploader answers through its results folder; ask again every 30 s while a sent video is still on its way.
   useEffect(() => {
@@ -72,11 +94,15 @@ export default function PublishYouTube({ product, onPublished }) {
     setError('');
     setOverLimit(null);
     try {
-      setPublished(await api.publishToYoutube(product.folder_name || product.id, { privacy, madeForKids, tags: parseTags(tags), title: title.trim(), publishAt: when ? new Date(when).toISOString() : undefined, overLimit: confirmOverLimit || undefined }));
+      setPublished(await api.publishToYoutube(draftKey, { channelId, when: whenMode, publishAt: publishAtIso, privacy: whenMode === 'now' ? privacy : undefined, madeForKids, tags: parseTags(tags), title: title.trim(), overLimit: confirmOverLimit || undefined }));
       onPublished?.();
+      window.dispatchEvent(new Event(CHANGED));
     } catch (err) {
       if (err.data?.code === 'daily_limit') setOverLimit({ max: err.data.max, day: err.data.day, message: err.message });
-      else setError(err.message);
+      else {
+        setError(err.message);
+        if (['slot_taken', 'wrong_account', 'not_connected'].includes(err.data?.code)) loadInfo(); // show the slot or sign-in as it is now
+      }
     } finally {
       setBusy(false);
     }
@@ -86,8 +112,9 @@ export default function PublishYouTube({ product, onPublished }) {
     setBusy(true);
     setError('');
     try {
-      setPublished(await api.cancelYoutubeSchedule(product.folder_name || product.id));
+      setPublished(await api.cancelYoutubeSchedule(draftKey));
       onPublished?.();
+      window.dispatchEvent(new Event(CHANGED));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -99,7 +126,7 @@ export default function PublishYouTube({ product, onPublished }) {
     setSuggesting(true);
     setError('');
     try {
-      setTags(formatTags((await api.suggestYoutubeTags(product.folder_name || product.id)).tags));
+      setTags(formatTags((await api.suggestYoutubeTags(draftKey)).tags));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -113,14 +140,15 @@ export default function PublishYouTube({ product, onPublished }) {
         <span className="text-xs font-medium text-ink-200 flex items-center gap-1.5">
           <Youtube className="w-4 h-4 text-red-500" /> Publish to YouTube
         </span>
-        {status?.connected && <span className="text-xs font-mono text-ink-400">{status.channel || 'channel connected'}</span>}
+        {chosen?.connected && <span className="text-xs font-mono text-ink-400">{chosen.youtube_name || 'channel connected'}</span>}
       </div>
 
       {published && isScheduled(published) ? (
         <div className="space-y-2">
           <a href={published.url} target="_blank" rel="noreferrer" className="text-sm text-ember-400 hover:underline inline-flex items-center gap-1.5 min-h-[36px] py-1">
-            {new Date(published.publish_at).getTime() > Date.now() ? `Scheduled for ${whenText(published.publish_at)}` : `Scheduled time passed (${whenText(published.publish_at)}); waiting for YouTube`} <ExternalLink className="w-3.5 h-3.5" />
+            {new Date(published.publish_at).getTime() > Date.now() ? `Goes public ${exactText(published.publish_at)}` : `Scheduled time passed (${whenText(published.publish_at)}); waiting for YouTube`} <ExternalLink className="w-3.5 h-3.5" />
           </a>
+          {published.channel_name && <p className="text-xs text-ink-400">On the channel {published.channel_name}.</p>}
           {published.publish_mode === 'uploader' ? (
             <p className="text-xs text-ink-400">Handed to YouTube by the uploader. To stop it, press Cancel on the uploader page.</p>
           ) : (
@@ -134,7 +162,7 @@ export default function PublishYouTube({ product, onPublished }) {
         </div>
       ) : published ? (
         <a href={published.url} target="_blank" rel="noreferrer" className="text-sm text-ember-400 hover:underline inline-flex items-center gap-1.5 min-h-[36px] py-1">
-          {published.privacy === 'public' ? 'Published' : `Uploaded (${published.privacy})`} <ExternalLink className="w-3.5 h-3.5" />
+          {published.privacy === 'public' ? `Published${published.channel_name ? ` on ${published.channel_name}` : ''}` : `Uploaded (${published.privacy})${published.channel_name ? ` on ${published.channel_name}` : ''}`} <ExternalLink className="w-3.5 h-3.5" />
         </a>
       ) : uploader?.sent && !canSendAgain(uploader.sent) ? (
         <div data-cy="uploader-sent" className="space-y-1">
@@ -190,76 +218,78 @@ export default function PublishYouTube({ product, onPublished }) {
           </div>
 
 
-          <div data-cy="send-to-uploader" className="space-y-1.5 rounded-lg border border-ink-800 p-3">
-            <button
-              type="button"
-              onClick={sendToUploader}
-              disabled={sending || busy || !uploader?.share_ok || !uploader?.channel?.youtube_channel_id}
-              className="btn-ember inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[36px] rounded-lg text-sm font-medium transition disabled:opacity-50"
-            >
-              {sending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              <span>{sending ? 'Sending...' : 'Send to uploader'}</span>
-            </button>
-            <p className="text-xs text-ink-400">
-              {!uploader ? 'Checking the uploader folder...'
-                : !uploader.share_ok ? 'The uploader folder is not reachable, so nothing can be sent.'
-                : !uploader.channel?.youtube_channel_id ? `Add the YouTube Channel ID to the channel "${uploader.channel?.name || 'of this draft'}" (channel settings, YouTube tab) before sending.`
-                : `Goes to ${uploader.channel.name}. The uploader publishes it at that channel's next free slot.`}
-            </p>
-            {uploader?.sent?.state === 'refused' && <p className="text-xs text-rose-300">The uploader refused it: {uploader.sent.reason}. Fix it and send again.</p>}
-            {uploader?.sent?.state === 'removed' && <p className="text-xs text-ink-400">It was removed from the uploader queue. You can send it again.</p>}
-          </div>
-
-          <details className="rounded-lg border border-ink-800 p-3">
-            <summary className="cursor-pointer text-xs font-medium text-ink-300">Publish directly from ForgeAi instead</summary>
-            <div className="mt-3 space-y-3">
-              {!status && error ? (
-                <p className="text-xs text-ink-400">Couldn't check the YouTube connection. Reopen this page to try again.</p>
-              ) : !status ? (
-                <p className="text-xs text-ink-400 flex items-center gap-2 py-1">
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-ink-500" />
-                  Checking connection...
-                </p>
-              ) : !status.configured ? (
-                <p className="text-xs text-ink-400">Add YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET to .env and restart the dashboard.</p>
-              ) : !status.connected ? (
-                <a href={api.youtubeConnectUrl} className="chip inline-flex items-center gap-2 min-h-[32px] h-8 text-xs">
-                  <Youtube className="w-4 h-4" /> Connect YouTube
-                </a>
-              ) : (
-                <>
-                <div className="flex items-center gap-2" role="radiogroup" aria-label="Visibility">
-                  {PRIVACY.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={privacy === p.id}
-                      disabled={busy || Boolean(when)}
-                      onClick={() => setPrivacy(p.id)}
-                      className={`chip min-h-[32px] h-8 text-xs ${privacy === p.id ? 'chip-active' : ''}`}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
+          <div data-cy="publish-direct" className="space-y-3 rounded-lg border border-ink-800 p-3">
+            {!info && !error ? (
+              <p className="text-xs text-ink-400 flex items-center gap-2 py-1"><RefreshCw className="w-3.5 h-3.5 animate-spin text-ink-500" /> Checking the channels...</p>
+            ) : !info ? (
+              <p className="text-xs text-ink-400">Couldn't read the channels. Reopen this page to try again.</p>
+            ) : !info.configured ? (
+              <p className="text-xs text-ink-400">Add YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET to .env and restart the dashboard.</p>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <label htmlFor={channelSelectId} className="text-xs font-medium text-ink-300">Publish to</label>
+                  <select
+                    id={channelSelectId}
+                    value={channelId}
+                    disabled={busy}
+                    onChange={(e) => setChannelId(e.target.value)}
+                    className="w-full bg-ink-950 border border-ink-800 rounded-lg px-3 py-2 text-xs text-ink-200 focus:outline-none focus:border-ember-500/60"
+                  >
+                    {info.channels.map((c) => <option key={c.id} value={c.id}>{channelLabel(c)}</option>)}
+                  </select>
+                  {chosen && !chosen.connected && (
+                    <p className="text-xs text-ink-300">
+                      This channel is not signed in.{' '}
+                      <a href={api.youtubeConnectUrlFor(chosen.id)} className="underline text-ember-400">Connect YouTube for {chosen.name}</a>
+                      . Google asks which account to use{chosen.youtube_channel_id ? `; choose the one that owns ${chosen.youtube_channel_id}` : ''}.
+                    </p>
+                  )}
+                  {chosen?.mismatch && (
+                    <p className="text-xs text-rose-300">
+                      The sign-in saved for {chosen.name} is a different YouTube channel than {chosen.youtube_channel_id}. Nothing can be sent until you{' '}
+                      <a href={api.youtubeConnectUrlFor(chosen.id)} className="underline">connect it again</a> with the right account.
+                    </p>
+                  )}
+                  <p className="text-xs text-ink-400">The video goes to this one channel only, with this channel's own sign-in.</p>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor={whenId} className="text-xs font-medium text-ink-300">Publish at (optional)</label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      id={whenId}
-                      type="datetime-local"
-                      value={when}
-                      disabled={busy}
-                      onChange={(e) => setWhen(e.target.value)}
-                      className="bg-ink-950 border border-ink-800 rounded-lg px-3 py-2 text-xs text-ink-200 focus:outline-none focus:border-ember-500/60"
-                    />
-                    {when && <button type="button" onClick={() => setWhen('')} disabled={busy} className="chip min-h-[32px] h-8 text-xs">Clear</button>}
+                  <span className="text-xs font-medium text-ink-300">When</span>
+                  <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="When to publish">
+                    {WHEN.map((w) => (
+                      <button key={w.id} type="button" role="radio" aria-checked={whenMode === w.id} disabled={busy} onClick={() => setWhenMode(w.id)} className={`chip min-h-[32px] h-8 text-xs ${whenMode === w.id ? 'chip-active' : ''}`}>
+                        {w.label}
+                      </button>
+                    ))}
                   </div>
-                  <p className="text-xs text-ink-400">Leave empty to use the visibility above. A time (within 60 days) uploads it private and YouTube makes it public then.</p>
+                  {whenMode === 'slot' && (
+                    <p data-cy="slot-line" className="text-xs text-ink-200">
+                      {!chosen?.connected ? 'Sign in this channel to see its next free slot.'
+                        : chosen.next_slot ? <>Goes public <strong>{exactText(chosen.next_slot)}</strong> (slots {chosen.slots.join(', ')}; at most {chosen.daily_limit} a day, 4 hours apart).</>
+                        : 'No free slot in the next 58 days for this channel.'}
+                    </p>
+                  )}
+                  {whenMode === 'time' && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <input id={whenId} type="datetime-local" aria-label="Publish at" value={when} disabled={busy} onChange={(e) => setWhen(e.target.value)} className="bg-ink-950 border border-ink-800 rounded-lg px-3 py-2 text-xs text-ink-200 focus:outline-none focus:border-ember-500/60" />
+                        {when && <button type="button" onClick={() => setWhen('')} disabled={busy} className="chip min-h-[32px] h-8 text-xs">Clear</button>}
+                      </div>
+                      <p className="text-xs text-ink-400">{when ? <>Goes public <strong>{exactText(new Date(when).toISOString())}</strong>.</> : 'Any time in the next 60 days. It is uploaded private and YouTube makes it public then.'}</p>
+                    </div>
+                  )}
+                  {whenMode === 'now' && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2" role="radiogroup" aria-label="Visibility">
+                        {PRIVACY.map((p) => (
+                          <button key={p.id} type="button" role="radio" aria-checked={privacy === p.id} disabled={busy} onClick={() => setPrivacy(p.id)} className={`chip min-h-[32px] h-8 text-xs ${privacy === p.id ? 'chip-active' : ''}`}>{p.label}</button>
+                        ))}
+                      </div>
+                      <p className="text-xs text-ink-400">{privacy === 'public' ? 'Goes public as soon as the upload finishes.' : `Uploaded ${privacy}; nothing goes public.`}</p>
+                    </div>
+                  )}
                 </div>
-
 
                 <label className="flex items-center gap-3 p-2.5 rounded-lg border border-transparent hover:border-ink-800 hover:bg-ink-900/60 transition-colors cursor-pointer text-xs text-ink-200 select-none">
                   <input
@@ -281,16 +311,36 @@ export default function PublishYouTube({ product, onPublished }) {
                 <button
                   type="button"
                   onClick={() => publish()}
-                  disabled={busy}
-                  className="btn-ember inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[36px] rounded-lg text-sm font-medium transition"
+                  disabled={busy || !canPublish}
+                  className="btn-ember inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[36px] rounded-lg text-sm font-medium transition disabled:opacity-50"
                 >
                   {busy ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Youtube className="w-4 h-4" />}
-                  <span>{busy ? 'Uploading...' : when ? 'Schedule' : 'Publish'}</span>
+                  <span>{busy ? 'Uploading...' : whenMode === 'now' ? 'Publish now' : publishAtIso ? `Schedule for ${whenText(publishAtIso)}` : 'Schedule'}</span>
                 </button>
-                </>
-              )}
-            </div>
-          </details>
+              </>
+            )}
+          </div>
+
+          <div data-cy="send-to-uploader" className="space-y-1.5 rounded-lg border border-ink-800 border-dashed p-3">
+            <button
+              type="button"
+              onClick={sendToUploader}
+              disabled={sending || busy || !uploader?.share_ok || !uploader?.channel?.youtube_channel_id}
+              className="chip inline-flex items-center justify-center gap-2 px-3 min-h-[32px] rounded-lg text-xs font-medium transition disabled:opacity-50"
+            >
+              {sending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              <span>{sending ? 'Sending...' : 'Send to uploader'}</span>
+            </button>
+            <p className="text-xs text-ink-400">
+              Old way: the separate uploader is being retired; use the controls above.{' '}
+              {!uploader ? 'Checking the uploader folder...'
+                : !uploader.share_ok ? 'The uploader folder is not reachable, so nothing can be sent.'
+                : !uploader.channel?.youtube_channel_id ? `Add the YouTube Channel ID to the channel "${uploader.channel?.name || 'of this draft'}" (channel settings, YouTube tab) before sending.`
+                : `Goes to ${uploader.channel.name}. The uploader publishes it at that channel's next free slot.`}
+            </p>
+            {uploader?.sent?.state === 'refused' && <p className="text-xs text-rose-300">The uploader refused it: {uploader.sent.reason}. Fix it and send again.</p>}
+            {uploader?.sent?.state === 'removed' && <p className="text-xs text-ink-400">It was removed from the uploader queue. You can send it again.</p>}
+          </div>
         </div>
       )}
 
@@ -303,10 +353,10 @@ export default function PublishYouTube({ product, onPublished }) {
               <AlertTriangle className="h-4 w-4" /> Daily limit reached
             </p>
             <p className="text-xs text-ink-200">{overLimit.message}</p>
-            <p className="text-xs text-ink-300">This channel's limit is {overLimit.max} a day. Do you still want to {when ? 'schedule' : 'publish'} this video?</p>
+            <p className="text-xs text-ink-300">This channel's limit is {overLimit.max} a day. Do you still want to {whenMode === 'now' ? 'publish' : 'schedule'} this video?</p>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setOverLimit(null)} className="chip min-h-[32px] h-8 text-xs">Cancel</button>
-              <button type="button" onClick={() => publish(true)} className="btn-ember min-h-[32px] rounded-lg px-3 text-xs font-medium">Yes, {when ? 'schedule' : 'publish'} anyway</button>
+              <button type="button" onClick={() => publish(true)} className="btn-ember min-h-[32px] rounded-lg px-3 text-xs font-medium">Yes, {whenMode === 'now' ? 'publish' : 'schedule'} anyway</button>
             </div>
           </div>
         </div>

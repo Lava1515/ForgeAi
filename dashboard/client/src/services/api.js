@@ -177,14 +177,27 @@ export function subscribeEvents(onEvent, onError, { replay = false } = {}) {
 }
 
 export const youtubeConnectUrl = `${BASE_URL}/api/youtube/connect`;
+// Signs in one named ForgeAi channel; Google asks which account to use.
+export const youtubeConnectUrlFor = (channelId) => `${BASE_URL}/api/youtube/connect?channel=${encodeURIComponent(channelId)}`;
 
 export async function getYoutubeStatus() {
   return request('/api/youtube/status');
 }
 
 // publishAt (ISO): uploaded private with YouTube's own schedule (status.publishAt); YouTube makes it public at that time.
-export async function publishToYoutube(draftId, { privacy, madeForKids, tags, title, publishAt, overLimit }) {
-  return request(`/api/youtube/publish/${encodeURIComponent(draftId)}`, { method: 'POST', body: JSON.stringify({ privacy, madeForKids, tags, title, publishAt, overLimit }) });
+// when: 'slot' (publishAt is the free slot the owner saw), 'time' (a time he picked) or 'now'. channelId: the ForgeAi channel it goes to.
+export async function publishToYoutube(draftId, { privacy, madeForKids, tags, title, publishAt, overLimit, channelId, when }) {
+  return request(`/api/youtube/publish/${encodeURIComponent(draftId)}`, { method: 'POST', body: JSON.stringify({ privacy, madeForKids, tags, title, publishAt, overLimit, channelId, when }) });
+}
+
+// The channels a draft can go to (signed in or not, next free slot of each).
+export async function getPublishInfo(draftId) {
+  return request(`/api/youtube/publish-info/${encodeURIComponent(draftId)}`);
+}
+
+// The Scheduled list: per channel what waits and what went public lately, and the finished videos not yet published.
+export async function getYoutubeSchedule() {
+  return request('/api/youtube/schedule');
 }
 
 // Clears a schedule; the video stays private (or unlisted for older schedules) on YouTube.

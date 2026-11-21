@@ -26,6 +26,8 @@ const PRESET_GENRES = [
   { id: 'science', label: 'Science & Anomalies', icon: '🔬' },
   { id: 'general', label: 'General / Variety', icon: '🎭' },
 ];
+// Slot times of a channel (local time): the Publish box's "Next free slot" uses them.
+const slotsToText = (slots) => (Array.isArray(slots) && slots.length ? slots : ['15:00', '21:00']).join(', ');
 const CHANNEL_VIDEO_TYPES = [
   { id: 'factual', label: 'Factual' },
   { id: 'whatif', label: 'What if' },
@@ -58,6 +60,7 @@ export default function ChannelModal({
   const [madeForKids, setMadeForKids] = useState(channel?.made_for_kids == null ? '' : String(channel.made_for_kids));
   const [style, setStyle] = useState(channel?.style || '');
   const [maxDailyPosts, setMaxDailyPosts] = useState(channel?.max_daily_posts || 2);
+  const [slotsText, setSlotsText] = useState(slotsToText(channel?.slots));
   const [videoTypes, setVideoTypes] = useState(Array.isArray(channel?.video_types) ? channel.video_types : CHANNEL_VIDEO_TYPES.map(({ id }) => id));
   const [autoReleaseEnabled, setAutoReleaseEnabled] = useState(channel?.auto_release?.enabled === true);
   const [autoReleaseDailyCap, setAutoReleaseDailyCap] = useState(channel?.auto_release?.daily_cap == null ? '' : String(channel.auto_release.daily_cap));
@@ -111,6 +114,7 @@ export default function ChannelModal({
       setMadeForKids(channel.made_for_kids == null ? '' : String(channel.made_for_kids));
       setStyle(channel.style || '');
       setMaxDailyPosts(channel.max_daily_posts || 2);
+      setSlotsText(slotsToText(channel.slots));
       setVideoTypes(Array.isArray(channel.video_types) ? channel.video_types : CHANNEL_VIDEO_TYPES.map(({ id }) => id));
       setAutoReleaseEnabled(channel.auto_release?.enabled === true);
       setAutoReleaseDailyCap(channel.auto_release?.daily_cap == null ? '' : String(channel.auto_release.daily_cap));
@@ -141,6 +145,7 @@ export default function ChannelModal({
       setMadeForKids('');
       setStyle('');
       setMaxDailyPosts(2);
+      setSlotsText(slotsToText());
       setVideoTypes(CHANNEL_VIDEO_TYPES.map(({ id }) => id));
       setAutoReleaseEnabled(false);
       setAutoReleaseDailyCap('');
@@ -246,6 +251,7 @@ export default function ChannelModal({
       kids_clip_seconds: channel?.kids_clip_seconds ?? null,
       style: style === 'viral_v1' ? 'viral_v1' : '',
       max_daily_posts: Number(maxDailyPosts) || 2,
+      slots: slotsText.split(/[\s,;]+/).filter(Boolean),
       video_types: videoTypes,
       auto_release: { enabled: autoReleaseEnabled, daily_cap: autoReleaseDailyCap.trim() ? Number(autoReleaseDailyCap) : null },
       growth_profile_prompts: growthProfilePrompts,
@@ -518,6 +524,18 @@ export default function ChannelModal({
                     className="w-full px-3.5 py-2.5 bg-ink-950 border border-ink-800 rounded-xl text-sm text-ink-100 focus:outline-none focus:border-ember-500/70 transition shadow-inner"
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-medium text-ink-300 mb-1.5" htmlFor="channel-slots">Publish slots (your local time)</label>
+                  <input
+                    id="channel-slots"
+                    type="text"
+                    value={slotsText}
+                    onChange={(e) => setSlotsText(e.target.value)}
+                    placeholder="15:00, 21:00"
+                    className="w-full px-3.5 py-2.5 bg-ink-950 border border-ink-800 rounded-xl text-sm font-mono text-ink-100 focus:outline-none focus:border-ember-500/70 transition shadow-inner"
+                  />
+                  <p className="text-[11px] text-ink-400 mt-1">"Next free slot" in the Publish box uses these. At least 4 hours apart, up to 6.</p>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -711,8 +729,17 @@ export default function ChannelModal({
                   </p>
                 ) : (
                   <p className="text-ink-500 text-[11px]">
-                    No YouTube account bound. Connect via the Channels menu or Channel Stats tab.
+                    No YouTube account bound for this channel.
                   </p>
+                )}
+                {channel?.id && (
+                  <a
+                    href={api.youtubeConnectUrlFor(channel.id)}
+                    className="chip inline-flex items-center gap-1.5 min-h-[32px] h-8 text-xs"
+                    title="Google asks which account to use; choose the one that owns this channel"
+                  >
+                    <Tv className="w-3.5 h-3.5 text-ember-400" /> {boundAccountName ? 'Reconnect YouTube for this channel' : 'Connect YouTube for this channel'}
+                  </a>
                 )}
                 <p className="text-[10px] text-ink-500 italic pt-1 border-t border-ink-800/60">
                   Note: Google account email requires openid email scope and owner re-authorisation; not requested here.

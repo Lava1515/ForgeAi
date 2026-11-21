@@ -54,6 +54,8 @@ const {
   youtubeSuggestTagsHandler,
   youtubeCancelScheduleHandler,
   youtubeDraftsHandler,
+  youtubePublishInfoHandler,
+  youtubeScheduleHandler,
 } = youtubeRoutes;
 
 const releaseLogHandler = (req, res, next) => {
@@ -241,6 +243,8 @@ export function createApp() {
   app.post('/api/youtube/tags/:draftId', youtubeSuggestTagsHandler);
   app.post('/api/youtube/schedule/:draftId/cancel', youtubeCancelScheduleHandler);
   app.get('/api/youtube/drafts', youtubeDraftsHandler);
+  app.get('/api/youtube/publish-info/:draftId', youtubePublishInfoHandler);
+  app.get('/api/youtube/schedule', youtubeScheduleHandler);
   app.get('/api/youtube/release-log', releaseLogHandler);
   // Hand-over to the separate uploader (uploader/): only the owner's Send button calls the first one.
   app.post('/api/uploader/send/:draftId', uploaderSendHandler);
