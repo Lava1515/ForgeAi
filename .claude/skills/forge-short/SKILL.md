@@ -74,9 +74,11 @@ viewers leave. Numbers as words in the voice text, digits on screen. No "subscri
 
 ## 4. Voice
 
-Three voices the owner accepted are in `voices/` here. Default: `woman`. Use `man-maker` for teardowns and
-how-it-works, `man-young` for journeys and big-number videos, unless the sentence names one. Vary across a day's
-videos. Write `voice/request.json` (`{"voice": "woman", "sentences": [...]}`) and run:
+The voices the owner accepted are the folders in `voices/` here; he adds and deletes them on the dashboard's Voices
+page, so list the folder and read each `voice.json` (`who` says what the voice is like). Use the voice your task
+names. On Auto: `woman` by default, `man-maker` for teardowns and how-it-works, `man-young` for journeys and
+big-number videos; when one of these is gone, or another voice's `who` fits the video better, pick the best fit.
+Vary across a day's videos. Write `voice/request.json` (`{"voice": "woman", "sentences": [...]}`) and run:
 
 ```
 MSYS_NO_PATHCONV=1 docker exec forgeai-narrative python3 /forgeai/.claude/skills/forge-short/tools/voice.py /forgeai/output/agent-jobs/<job id>/voice/request.json

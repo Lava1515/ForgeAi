@@ -1,14 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import MobileNav from './components/MobileNav.jsx';
-import Library from './components/Library.jsx';
+import Library, { SectionHost } from './components/Library.jsx';
 import Insights from './components/Insights.jsx';
 import NewVideo from './components/episode/NewVideo.jsx';
 import Voices from './components/Voices.jsx';
+import VoiceLab from './components/VoiceLab.jsx';
 import GlobalLoggerDrawer from './components/GlobalLoggerDrawer.jsx';
 import ChannelModal from './components/ChannelModal.jsx';
 import Banner from './ui/Banner.jsx';
-import { isNavId, navHostOf, resolveNavHash, DEFAULT_TAB } from './nav.js';
+import { isNavId, navHostOf, navSectionsOf, resolveNavHash, DEFAULT_TAB } from './nav.js';
 import { channelListFrom } from './components/channelList.js';
 import * as api from './services/api.js';
 import usePersisted from './usePersisted.js';
@@ -523,7 +524,13 @@ export default function App() {
 
             {host === 'voices' && (
               <div data-host-root="voices" className="fade-page">
-                <Voices />
+                <SectionHost
+                  label="Voices section"
+                  sections={navSectionsOf('voices')}
+                  active={activeTab}
+                  onSelect={setActiveTab}
+                  panels={{ voices: <VoiceLab />, speakers: <Voices /> }}
+                />
               </div>
             )}
           </div>

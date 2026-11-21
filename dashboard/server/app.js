@@ -44,6 +44,7 @@ import { mountJobArtifacts } from './routes/jobArtifacts.js';
 import { mountJobProgress } from './routes/jobProgress.js';
 import { researchCandidatesHandler } from './routes/videoResearch.js';
 import { mountForgeShort } from './routes/forgeShort.js';
+import { mountVoiceLab } from './routes/voiceLab.js';
 
 const {
   youtubeStatusHandler,
@@ -224,6 +225,7 @@ export function createApp() {
   app.get('/api/voices', getVoicesHandler);
   app.get('/api/voices/:id', getSingleVoiceHandler);
   app.get('/api/voices/:id/sample', getVoiceSampleHandler);
+  mountVoiceLab(app); // the Voices page's builder: describe a voice, hear it, keep or delete it (kept voices are the skill's voices/ folder)
 
   // Videos and drafts
   app.get('/api/products', getProductsHandler);
