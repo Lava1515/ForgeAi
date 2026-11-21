@@ -1,0 +1,50 @@
+// Stands in for the Claude CLI in the "Make a short" tests. It never calls a model. It reads the prompt from stdin, and writes the files a real
+// session would write into its working directory (the job folder), with short delays. Its behaviour comes from words in the sentence:
+//   (none)     a normal run to a finished draft          limit   stops on the account limit ("resets 9pm"), finishes when resumed
+//   crash      exits 1 with a plain error line           nodraft exits 0 without making the draft
+//   slow       writes a little, then waits (and starts a child process) until it is killed
+//   inbox      also writes into the uploader's inbox (the tripwire must notice)
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const cwd = process.cwd();
+const jobId = path.basename(cwd);
+const draftId = `hm-${jobId.slice(3)}`;
+const argv = process.argv.slice(2);
+const sid = argv[argv.indexOf('--session-id') + 1] || argv[argv.indexOf('--resume') + 1];
+const resuming = argv.includes('--resume');
+const step = Number(process.env.FAKE_STEP_MS || 40);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const emit = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
+const write = (rel, data = 'x') => { fs.mkdirSync(path.dirname(path.join(cwd, rel)), { recursive: true }); fs.writeFileSync(path.join(cwd, rel), data); };
+
+let prompt = '';
+for await (const chunk of process.stdin) prompt += chunk;
+const sentence = /Sentence: "([^"]*)"/.exec(prompt)?.[1] ?? '';
+fs.appendFileSync(path.join(cwd, 'stub-calls.jsonl'), `${JSON.stringify({ argv, cwd, temp: process.env.TEMP, key: process.env.ANTHROPIC_API_KEY ?? null, home: process.env.HOME, pid: process.pid, prompt })}\n`);
+
+emit({ type: 'system', subtype: 'init', session_id: sid, tools: ['Skill', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash', 'WebFetch', 'WebSearch'] });
+const say = (text) => emit({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+const done = (text) => { emit({ type: 'result', subtype: 'success', is_error: false, result: text, session_id: sid }); process.exit(0); };
+const stop = (text, code = 1) => { emit({ type: 'result', subtype: 'error', is_error: true, result: text, session_id: sid }); process.exit(code); };
+
+if (/crash/.test(sentence)) { await sleep(step); process.stdout.write('boom: something broke\n'); process.exit(1); }
+if (/slow/.test(sentence)) {
+  const kid = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });
+  write('child.pid', String(kid.pid)); write('self.pid', String(process.pid));
+  say('waiting for a long time');
+  await sleep(120000); process.exit(0);
+}
+
+say('Loading the skill forge-short');
+await sleep(step); write('MAKING-OF.md', '# Making of\n## Fact table\n- a fact\n');
+await sleep(step); write('voice/timing.json', '{}');
+if (/limit/.test(sentence) && !resuming) { await sleep(step); write('test1/sheet_a.jpg'); stop("You've hit your session limit · resets 9pm (Asia/Tokyo)"); }
+await sleep(step); write('test1/sheet_a.jpg');
+await sleep(step); for (let i = 0; i < 100; i += 1) write(`frames/f_${String(i).padStart(4, '0')}.jpg`, '');
+await sleep(step); write('final.mp4', 'not really a video'); write('final_sheet.jpg', 'not really a picture');
+write('publish.json', JSON.stringify({ title: 'If bees vanished', description: 'First sentence. Second sentence.', tags: ['bees', 'what if'] }));
+if (/inbox/.test(sentence)) { const inbox = path.join(process.env.UPLOADER_SHARE, 'inbox', 'cb-surprise'); fs.mkdirSync(inbox, { recursive: true }); }
+if (!/nodraft/.test(sentence)) { await sleep(step); fs.mkdirSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`), { recursive: true }); fs.writeFileSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`, 'metadata.json'), '{}'); }
+done(`Draft cb-${draftId}. Weakest: the ending is flat.`);

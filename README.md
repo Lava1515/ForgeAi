@@ -23,7 +23,8 @@ Or step by step:
 | Folder | What it holds |
 |---|---|
 | `dashboard/server` | The dashboard server. `app.js` lists every route. `episode/codebuilt` and `episode/engines/codebuilt` are the video pipeline. |
-| `dashboard/client` | The dashboard pages: New Video, Library (videos, drafts), Voices, Insights (channel, growth). |
+| `dashboard/client` | The dashboard pages: New Video (the "Make a short" box on top, the old pipeline controls below it), Library (videos, drafts), Voices, Insights (channel, growth). |
+| `dashboard/server/forgeShort` | "Make a short": a one-at-a-time queue that runs the skill `.claude/skills/forge-short` in a headless Claude CLI session, and the guard that fences that session (what is and is not enforced: `docs/forge-short-fence.md`). Jobs: `output/agent-jobs/_forge-short-queue/`. It never uploads. |
 | `blender_worker/codebuilt` | The Blender kit the generated scene code imports. Mounted read-only into the job container. |
 | `narrative_factory` | The voice service (Qwen3-TTS, word timings) and `codebuilt/post`, which turns frames into the final video. |
 | `tools/codebuilt` | Sources of the job container images. |

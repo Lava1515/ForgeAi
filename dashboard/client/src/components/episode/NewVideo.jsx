@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import PageHeader from '../../ui/PageHeader.jsx';
 import CodebuiltStart from './CodebuiltStart.jsx';
+import MakeShort from './MakeShort.jsx';
 import * as api from '../../services/api.js';
 
 export default function NewVideo() {
@@ -23,6 +24,7 @@ export default function NewVideo() {
         title="New Video"
         subtitle="Start a code-built short. It is saved as a draft; nothing is published."
       />
+      <MakeShort />
       <CodebuiltStart authorModeAvailable={authorModeAvailable} />
     </div>
   );
