@@ -472,7 +472,7 @@ async function cachedHash(file) {
   return hashCache.get(key);
 }
 
-// The same video file already uploaded to (or waiting at the uploader for) this YouTube channel -> that draft's id, else null.
+// The same video file already uploaded to this YouTube channel -> that draft's id, else null.
 // Older records carry no hash: their file is hashed once.
 export async function findDuplicateUpload({ drafts, sha256, youtubeChannelId, selfId }) {
   for (const { draftId, folder, meta } of drafts) {
@@ -486,7 +486,6 @@ export async function findDuplicateUpload({ drafts, sha256, youtubeChannelId, se
       if (hash === sha256) return draftId;
     }
     if (meta.upload_attempt?.sha256 === sha256 && meta.upload_attempt.youtube_channel_id === youtubeChannelId) return draftId; // cut off: it may be on YouTube
-    if (meta.uploader?.sha256 === sha256 && meta.uploader.youtube_channel_id === youtubeChannelId && !['refused', 'removed', 'cancelled', 'gone'].includes(meta.uploader.state)) return draftId;
   }
   return null;
 }
@@ -496,9 +495,7 @@ const inFlight = new Map();
 // What a channel's calendar holds: its drafts' records plus the uploads running right now (never the draft asking).
 function takenFor(channelId, selfId = null, drafts = allDrafts(), now = Date.now()) {
   const running = [...inFlight].filter(([id, v]) => v.channelId === channelId && id !== selfId).map(([, v]) => v.at);
-  const channel = getChannelById(channelId);
-  const plan = { slots: channelSlots(channel), limit: dailyLimitOf(channel), now }; // places what waits at the old uploader
-  return [...takenTimes(drafts.filter((d) => d.draftId !== selfId), channelId, plan), ...running];
+  return [...takenTimes(drafts.filter((d) => d.draftId !== selfId), channelId), ...running];
 }
 function dailyLimitOf(channel) { return Number(channel?.max_daily_posts) || DEFAULT_MAX_DAILY_POSTS; }
 
@@ -564,8 +561,6 @@ export async function youtubePublishHandler(req, res) {
   if (!meta) return res.status(404).json({ error: `Draft "${draftId}" not found` });
   if (!meta.video_file) return res.status(400).json({ error: 'This draft has no video to publish.' });
   if (meta.youtube?.video_id && !meta.youtube.removed_at && req.body?.force !== true) return res.status(409).json({ error: 'Already published to YouTube. Set force to true to upload this draft again.', youtube: meta.youtube });
-  // A draft handed to the separate uploader goes out there, not here too.
-  if (meta.uploader && !['refused', 'removed'].includes(meta.uploader.state)) return res.status(409).json({ error: 'This video is still marked as waiting at the old uploader, which is switched off. Ask for the mark to be cleared, then publish it here.' });
   // The same fallback chain buildSnippet uses; an empty typed title falls back to the draft's own.
   const requestedTitle = (typeof req.body?.title === 'string' && clean(req.body.title)) || meta.listing_copy?.title || meta.product?.title || meta.social?.caption;
   const titleError = uploadTitleError(requestedTitle, draftId);
@@ -631,11 +626,9 @@ export async function youtubePublishHandler(req, res) {
     if (err.code === 'signin_expired') return answerSignInExpired(res, channel.id);
     if (err.code === 'cut_off') { console.error(`YouTube publish ${draftId} cut off:`, err.message); return res.status(502).json({ code: 'upload_cut_off', error: CUT_OFF_WORDS, cut_off: cutOffOf(draftId, meta) }); }
     console.error(`YouTube publish ${draftId} failed:`, err.message);
-    // Daily upload cap hit: park it in the Drafts tab to publish once the limit resets.
+    // YouTube's own daily upload cap: nothing went up; the draft stays in the Library as it was.
     if (/uploadLimitExceeded/.test(err.message)) {
-      meta.future_upload_at = new Date().toISOString();
-      fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
-      return res.status(429).json({ error: 'YouTube upload limit reached. Saved to Drafts; publish it from there once the limit resets (about 24h).', drafted: true });
+      return res.status(429).json({ code: 'upload_limit', error: 'YouTube upload limit reached for this channel. Nothing was uploaded; try again once the limit resets (about 24 hours).' });
     }
     sendGeneric5xx(req, res, 502, err);
   } finally {
@@ -899,11 +892,11 @@ export function scheduleBoard(drafts, now = Date.now(), recentDays = 14) {
 }
 
 // GET /api/youtube/schedule
-// `ready`: the newest finished videos nobody has published (or handed to the uploader) yet, so a week can be filled from one page.
+// `ready`: the newest finished videos nobody has published yet, so a week can be filled from one page.
 export function youtubeScheduleHandler(req, res) {
   const drafts = allDrafts();
   const ready = drafts
-    .filter(({ meta }) => meta.video_file && (!meta.youtube?.video_id || meta.youtube.removed_at) && !(meta.uploader && !['refused', 'removed'].includes(meta.uploader.state)))
+    .filter(({ meta }) => meta.video_file && (!meta.youtube?.video_id || meta.youtube.removed_at))
     .sort((a, b) => String(b.meta.created_at).localeCompare(String(a.meta.created_at)))
     .slice(0, 20)
     .map((d) => ({ ...queueItem(d), channel_id: d.meta.channel_id || 'default' }));
@@ -939,10 +932,3 @@ export function shortsQueueHandler(req, res) {
   });
 }
 
-// Drafts tab: future uploads (marked by hand or parked by the upload limit), not published yet, oldest first.
-export function youtubeDraftsHandler(req, res) {
-  const queued = allDrafts()
-    .filter(({ meta }) => meta.future_upload_at && meta.video_file && !meta.youtube)
-    .sort((a, b) => a.meta.future_upload_at.localeCompare(b.meta.future_upload_at));
-  return res.json(queued.map(queueItem));
-}

@@ -67,27 +67,6 @@ test('slot settings: cleaned, default when missing or broken, and at least 4 hou
   assert.equal(localDay(at(23, 59)), '2026-11-21');
 });
 
-test('videos waiting at the old uploader hold slots: with their time, or one next free slot each in send order', () => {
-  const iso = (ms) => new Date(ms).toISOString();
-  const plan = { slots: SLOTS, limit: 2, now: at(10) };
-  const up = (state, sent, extra = {}) => ({ draftId: `u${sent}`, meta: { channel_id: 'a', uploader: { state, sent_at: iso(at(9, sent)), ...extra } } });
-  const dashboard = { draftId: 'dash', meta: { channel_id: 'a', youtube: { video_id: 'v1', privacy: 'private', publish_at: iso(at(15)), publish_mode: 'youtube' } } };
-  // One dashboard schedule (15:00) and two videos waiting at the uploader with no time yet: the uploader will give them 21:00, then 15:00 tomorrow.
-  const drafts = [dashboard, up('queued', 2), up('sent', 1)];
-  assert.deepEqual(takenTimes(drafts, 'a', plan).sort(), [at(15), at(21), at(15, 0, 22)]);
-  assert.equal(nextFreeSlot({ slots: SLOTS, limit: 2, now: at(10), taken: takenTimes(drafts, 'a', plan) }), at(21, 0, 22)); // never a slot the uploader will take
-  assert.match(slotProblem({ ...plan, at: at(21), taken: takenTimes(drafts, 'a', plan) }), /already has 2 video|within 4 hours/);
-  assert.deepEqual(takenTimes([dashboard], 'a', plan), [at(15)]); // no uploader video: nothing else is held
-  // With a time known, that time is held (an upload in progress, or a cut-off one), and the video waiting without one goes after it.
-  const timed = [up('uploading', 1, { publish_at: iso(at(21)) }), up('queued', 2)];
-  assert.deepEqual(takenTimes(timed, 'a', plan).sort(), [at(15), at(21)]);
-  // Finished or dead states hold nothing; a scheduled one is counted once, through its own YouTube record.
-  const dead = ['refused', 'removed', 'cancelled', 'gone', 'failed'].map((s, i) => up(s, i));
-  const scheduled = { draftId: 's', meta: { channel_id: 'a', uploader: { state: 'scheduled', publish_at: iso(at(21)) }, youtube: { video_id: 'v2', privacy: 'private', publish_at: iso(at(21)) } } };
-  assert.deepEqual(takenTimes([...dead, scheduled], 'a', plan), [at(21)]);
-  assert.deepEqual(takenTimes([up('queued', 1)], 'b', plan), []); // another channel's calendar
-});
-
 test('a cut-off upload keeps its slot; a video removed on YouTube frees it', () => {
   const iso = (ms) => new Date(ms).toISOString();
   const cut = { draftId: 'c', meta: { channel_id: 'a', upload_attempt: { state: 'cut_off', started_at: iso(at(9)), publish_at: iso(at(15)), privacy: 'private' } } };

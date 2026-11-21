@@ -30,9 +30,9 @@ not marked blocked can be taken by the fleet.
 3. **Tests** only for real damage (the job fence, music level, video length) and for bugs that actually happened.
 4. **No paid API keys.** AI calls go through the Claude and agy command-line tools.
 5. A job may write only inside its own folder under `output/agent-jobs`.
-6. **Publishing (owner, 2026-11-20).** A video goes out only through the uploader (`uploader/`, a separate small
-   server; the owner presses "Send to uploader" on a draft). An agent never sends a video to it, never uploads and
-   never changes its slots, limits or pause. Until the uploader is proven, the dashboard's Publish button stays for
-   the owner. Auto release inside the dashboard stays OFF and is not switched on by anyone; the uploader replaces it.
+6. **Publishing (owner, 2026-11-21).** A video goes out only when the owner presses Publish or Schedule on a draft
+   in the dashboard: it is uploaded private with a publish time and YouTube makes it public. An agent never uploads,
+   publishes or schedules a video, and never changes a channel's slots or daily limit. Auto release inside the
+   dashboard stays OFF and is not switched on by anyone. The separate uploader is gone (retired 2026-11-21).
 7. The dashboard is local only: there is no admin token and no review step before publishing (owner, 2026-11-14).
    Do not add either back.

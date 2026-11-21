@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import MobileNav from './components/MobileNav.jsx';
 import Library, { SectionHost } from './components/Library.jsx';
@@ -49,47 +49,7 @@ export default function App() {
   const [isRunning, setIsRunning] = usePersisted('app.isRunning', false);
   const [error, setError] = useState(null);
   const [actionError, setActionError] = useState(null); // status polling clears `error`, so a failed action keeps its own
-  const [fallbackNotice, setFallbackNotice] = useState(null);
-  const dismissedFallbacksRef = useRef(new Set());
-  const fallbackTimerRef = useRef(null);
-  const fallbackNoticeRef = useRef(null);
-  fallbackNoticeRef.current = fallbackNotice;
-
-  const dismissFallbackNotice = () => {
-    const currentFb = fallbackNoticeRef.current;
-    if (currentFb?.timestamp) {
-      dismissedFallbacksRef.current.add(currentFb.timestamp);
-    }
-    setFallbackNotice(null);
-    fallbackNoticeRef.current = null;
-    if (fallbackTimerRef.current) {
-      clearTimeout(fallbackTimerRef.current);
-      fallbackTimerRef.current = null;
-    }
-    api.dismissGeminiFallback().catch(() => {});
-  };
-
-  const triggerFallbackNotice = (fb) => {
-    if (!fb?.timestamp || dismissedFallbacksRef.current.has(fb.timestamp)) return;
-    setFallbackNotice(fb);
-    fallbackNoticeRef.current = fb;
-    if (fallbackTimerRef.current) {
-      clearTimeout(fallbackTimerRef.current);
-    }
-    // Auto-dismiss once fallback has had time to succeed (and moved to log drawer);
-    // real failures will trigger error banner / activeError without being hidden.
-    fallbackTimerRef.current = setTimeout(() => {
-      dismissFallbackNotice();
-    }, 8000);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
-    };
-  }, []);
-
-  // Multi-Account YouTube Channels & Psychology Rules
+  // The channels and the one that is open
   const [channels, setChannels] = useState([]);
   const [activeChannel, setActiveChannel] = useState(null);
   const [isChannelModalOpen, setIsChannelModalOpen] = useState(false);
@@ -101,14 +61,6 @@ export default function App() {
       const data = await api.getStatus();
       setStatus(data);
       setError(null);
-
-      if (data?.last_gemini_fallback?.timestamp) {
-        const fb = data.last_gemini_fallback;
-        const age = Date.now() - new Date(fb.timestamp).getTime();
-        if (age < 30 * 1000 && !dismissedFallbacksRef.current.has(fb.timestamp)) {
-          triggerFallbackNotice(fb);
-        }
-      }
 
       // Reconcile running pipelines with active runs from server
       if (Array.isArray(data?.active_runs)) {
@@ -275,7 +227,6 @@ export default function App() {
         setCurrentStage(event.stage);
         if (event.stage === 'completed') {
           setIsRunning(false);
-          dismissFallbackNotice();
           upsertTask(runId, {
             status: 'completed',
             currentStage: 'completed',
@@ -291,10 +242,6 @@ export default function App() {
           });
         } else {
           setIsRunning(true);
-          // Auto-dismiss fallback notice once subsequent stage begins execution successfully
-          if (fallbackNoticeRef.current && event.stage !== 'stage1_research') {
-            dismissFallbackNotice();
-          }
           upsertTask(runId, {
             status: 'running',
             currentStage: event.stage,
@@ -326,29 +273,9 @@ export default function App() {
           };
           appendLog(logEntry);
         }
-      } else if (event.type === 'gemini_fallback') {
-        const fb = {
-          from_model: event.from_model,
-          to_model: event.to_model,
-          message: event.message || `Gemini HTTP 503 high demand: switched from ${event.from_model} to ${event.to_model}.`,
-          timestamp: event.timestamp || now,
-        };
-        triggerFallbackNotice(fb);
-        if (!isReplayedOldLog) {
-          appendLog({
-            id: `fb-${Date.now()}`,
-            run_id: runId || 'gemini',
-            taskTitle: 'Gemini Fallback',
-            source: 'GEMINI',
-            level: 'warn',
-            message: fb.message,
-            timestamp: now,
-          });
-        }
       } else if (event.type === 'complete') {
         setIsRunning(false);
         setCurrentStage('completed');
-        dismissFallbackNotice();
         upsertTask(runId, {
           status: 'completed',
           currentStage: 'completed',
@@ -419,10 +346,6 @@ export default function App() {
     setActionError(null);
   };
 
-  const handleDismissFallback = () => {
-    dismissFallbackNotice();
-  };
-
   const activeError = actionError || error;
   const openLogger = () => setIsLoggerOpen(true);
 
@@ -466,25 +389,6 @@ export default function App() {
         {/* Main Content Area */}
         <main className="flex-1 overflow-y-auto min-w-0 transition-all duration-300">
           <div className="max-w-6xl mx-auto min-w-0 px-3 py-4 sm:px-5 md:px-8 md:py-8 space-y-5 md:space-y-6">
-            {fallbackNotice && (
-              <Banner
-                tone="warn"
-                title="Gemini High Demand (HTTP 503):"
-                action={
-                  <button
-                    type="button"
-                    onClick={handleDismissFallback}
-                    className="h-8 min-h-[32px] px-3 text-xs font-medium rounded-lg border transition-colors bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border-amber-500/30 inline-flex items-center justify-center cursor-pointer"
-                    aria-label="Dismiss warning"
-                  >
-                    Dismiss
-                  </button>
-                }
-              >
-                {fallbackNotice.message || `Switched from ${fallbackNotice.from_model} to fallback model ${fallbackNotice.to_model}.`}
-              </Banner>
-            )}
-
             {activeError && (
               <Banner
                 tone="error"

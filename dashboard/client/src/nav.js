@@ -8,7 +8,6 @@ export const NAV_ITEMS = [
     id: 'products', label: 'Library', icon: Layers, sections: [
       { id: 'products', label: 'Videos' },
       { id: 'scheduled', label: 'Scheduled' },
-      { id: 'drafts', label: 'Drafts' },
     ],
   },
   {

@@ -3,9 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   X,
   Tv,
-  Sparkles,
   Key,
-  Brain,
   Video,
   Mic,
   Save,
@@ -52,8 +50,6 @@ export default function ChannelModal({
   const [clientId, setClientId] = useState(channel?.client_id || '');
   const [clientSecret, setClientSecret] = useState(channel?.client_secret || '');
   
-  const [voiceoverRules, setVoiceoverRules] = useState(channel?.voiceover_psychology_rules || '');
-  const [videoRules, setVideoRules] = useState(channel?.video_psychology_rules || '');
   const [engine, setEngine] = useState(channel?.engine || 'classic');
   const [audioMode, setAudioMode] = useState(channel?.audio_mode || '');
   const [captions, setCaptions] = useState(channel?.captions == null ? '' : String(channel.captions));
@@ -62,11 +58,8 @@ export default function ChannelModal({
   const [maxDailyPosts, setMaxDailyPosts] = useState(channel?.max_daily_posts || 2);
   const [slotsText, setSlotsText] = useState(slotsToText(channel?.slots));
   const [videoTypes, setVideoTypes] = useState(Array.isArray(channel?.video_types) ? channel.video_types : CHANNEL_VIDEO_TYPES.map(({ id }) => id));
-  const [autoReleaseEnabled, setAutoReleaseEnabled] = useState(channel?.auto_release?.enabled === true);
-  const [autoReleaseDailyCap, setAutoReleaseDailyCap] = useState(channel?.auto_release?.daily_cap == null ? '' : String(channel.auto_release.daily_cap));
   const [growthProfilePrompts, setGrowthProfilePrompts] = useState(channel?.growth_profile_prompts === true);
   const [growthTopicPicking, setGrowthTopicPicking] = useState(channel?.growth_topic_picking === true);
-  const [researchSummary, setResearchSummary] = useState('');
 
   const [niche, setNiche] = useState(channel?.profile?.niche || '');
   const [language, setLanguage] = useState(channel?.profile?.language || 'en');
@@ -76,8 +69,7 @@ export default function ChannelModal({
       : (channel?.profile?.avoid || '')
   );
 
-  const [activeTab, setActiveTab] = useState('general'); // 'general' | 'keys' | 'psychology'
-  const [isResearching, setIsResearching] = useState(false);
+  const [activeTab, setActiveTab] = useState('general'); // 'general' | 'keys'
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -106,8 +98,6 @@ export default function ChannelModal({
       setApiKey(channel.api_key || '');
       setClientId(channel.client_id || '');
       setClientSecret(channel.client_secret || '');
-      setVoiceoverRules(channel.voiceover_psychology_rules || '');
-      setVideoRules(channel.video_psychology_rules || '');
       setEngine(channel.engine || 'classic');
       setAudioMode(channel.audio_mode || '');
       setCaptions(channel.captions == null ? '' : String(channel.captions));
@@ -116,11 +106,8 @@ export default function ChannelModal({
       setMaxDailyPosts(channel.max_daily_posts || 2);
       setSlotsText(slotsToText(channel.slots));
       setVideoTypes(Array.isArray(channel.video_types) ? channel.video_types : CHANNEL_VIDEO_TYPES.map(({ id }) => id));
-      setAutoReleaseEnabled(channel.auto_release?.enabled === true);
-      setAutoReleaseDailyCap(channel.auto_release?.daily_cap == null ? '' : String(channel.auto_release.daily_cap));
       setGrowthProfilePrompts(channel.growth_profile_prompts === true);
       setGrowthTopicPicking(channel.growth_topic_picking === true);
-      setResearchSummary('');
       setNiche(channel.profile?.niche || '');
       setLanguage(channel.profile?.language || 'en');
       setAvoid(
@@ -137,8 +124,6 @@ export default function ChannelModal({
       setApiKey('');
       setClientId('');
       setClientSecret('');
-      setVoiceoverRules('');
-      setVideoRules('');
       setEngine('classic');
       setAudioMode('');
       setCaptions('');
@@ -147,11 +132,8 @@ export default function ChannelModal({
       setMaxDailyPosts(2);
       setSlotsText(slotsToText());
       setVideoTypes(CHANNEL_VIDEO_TYPES.map(({ id }) => id));
-      setAutoReleaseEnabled(false);
-      setAutoReleaseDailyCap('');
       setGrowthProfilePrompts(false);
       setGrowthTopicPicking(false);
-      setResearchSummary('');
       setNiche('');
       setLanguage('en');
       setAvoid('');
@@ -163,33 +145,6 @@ export default function ChannelModal({
   }, [channel]);
 
   const effectiveGenre = genre === 'custom' ? (customGenre.trim() || 'general') : genre;
-
-  const handleResearchRules = async () => {
-    if (!effectiveGenre) {
-      setError('Please choose or enter a genre before researching psychology rules.');
-      return;
-    }
-    setError('');
-    setIsResearching(true);
-    try {
-      const result = await api.researchChannelRules({
-        genre: effectiveGenre,
-        name: name.trim() || undefined,
-        description: description.trim() || undefined
-      });
-      if (result) {
-        setVoiceoverRules(result.voiceover_rules || result.voiceover_psychology_rules || '');
-        setVideoRules(result.video_rules || result.video_psychology_rules || '');
-        setResearchSummary(result.summary || `AI generated psychological retention strategy for ${effectiveGenre}`);
-        setSuccessMsg('Psychology rules dynamically researched and updated!');
-        setActiveTab('psychology');
-      }
-    } catch (err) {
-      setError(`Failed to research rules: ${err.message}`);
-    } finally {
-      setIsResearching(false);
-    }
-  };
 
   const handleGetApiKey = (e) => {
     e?.preventDefault?.();
@@ -212,11 +167,6 @@ export default function ChannelModal({
     setIsSaving(true);
     setError('');
 
-    if (autoReleaseDailyCap.trim() && (!Number.isSafeInteger(Number(autoReleaseDailyCap)) || Number(autoReleaseDailyCap) <= 0)) {
-      setError('Daily cap must be a positive whole number, or leave it empty.');
-      setIsSaving(false);
-      return;
-    }
     const trimmedNiche = niche.trim().slice(0, 200);
     const trimmedLanguage = language.trim() || 'en';
     const avoidPhrases = avoid
@@ -253,15 +203,12 @@ export default function ChannelModal({
       max_daily_posts: Number(maxDailyPosts) || 2,
       slots: slotsText.split(/[\s,;]+/).filter(Boolean),
       video_types: videoTypes,
-      auto_release: { enabled: autoReleaseEnabled, daily_cap: autoReleaseDailyCap.trim() ? Number(autoReleaseDailyCap) : null },
       growth_profile_prompts: growthProfilePrompts,
       growth_topic_picking: growthTopicPicking,
       youtube_channel_id: youtubeChannelId.trim(),
       api_key: apiKey.trim(),
       client_id: clientId.trim(),
       ...(clientSecret.trim() ? { client_secret: clientSecret.trim() } : {}),
-      voiceover_psychology_rules: voiceoverRules,
-      video_psychology_rules: videoRules,
       profile
     };
 
@@ -323,7 +270,7 @@ export default function ChannelModal({
                 {isEditing ? `Edit Channel: ${channel.name}` : 'Register New YouTube Channel'}
               </h2>
               <p className="text-xs text-ink-400">
-                Configure channel genre, local API credentials, and dynamic AI psychology rules.
+                Channel name, video types, publish slots and the YouTube sign-in.
               </p>
             </div>
           </div>
@@ -349,18 +296,6 @@ export default function ChannelModal({
             }`}
           >
             <Tv className="w-3.5 h-3.5" /> Channel Info & Genre
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('psychology')}
-            className={`py-3 text-xs font-semibold flex items-center gap-2 border-b-2 transition ${
-              activeTab === 'psychology'
-                ? 'border-ember-500 text-ember-400'
-                : 'border-transparent text-ink-400 hover:text-ink-200'
-            }`}
-          >
-            <Brain className="w-3.5 h-3.5" /> Retention Psychology Rules
           </button>
 
           <button
@@ -492,27 +427,6 @@ export default function ChannelModal({
                   </div>
                   <p className="text-[11px] text-ink-400 mt-1">A channel can handle more than one type.</p>
                 </fieldset>
-                <fieldset className="sm:col-span-3 rounded-xl border border-ink-800 p-3">
-                  <legend className="px-1 text-xs font-medium text-ink-300">Auto release</legend>
-                  <label className="flex items-center gap-2 text-sm text-ink-200">
-                    <input type="checkbox" checked={autoReleaseEnabled} onChange={(e) => setAutoReleaseEnabled(e.target.checked)} className="accent-ember-500" />
-                    Enable auto release for this channel
-                  </label>
-                  <div className="mt-3 max-w-xs">
-                    <label className="block text-xs font-medium text-ink-300 mb-1.5" htmlFor="auto-release-daily-cap">Daily release cap</label>
-                    <input
-                      id="auto-release-daily-cap"
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={autoReleaseDailyCap}
-                      onChange={(e) => setAutoReleaseDailyCap(e.target.value)}
-                      placeholder="No cap set"
-                      className="w-full px-3.5 py-2.5 bg-ink-950 border border-ink-800 rounded-xl text-sm text-ink-100 placeholder-ink-600 focus:outline-none focus:border-ember-500/70 transition shadow-inner"
-                    />
-                    <p className="text-[11px] text-ink-400 mt-1">Auto release stays off by default. A positive whole-number cap is required before any release.</p>
-                  </div>
-                </fieldset>
                 <div>
                   <label className="block text-xs font-medium text-ink-300 mb-1.5">Max videos going public per day</label>
                   <input
@@ -598,101 +512,10 @@ export default function ChannelModal({
                 )}
               </div>
 
-              {/* Research CTA banner inside General tab */}
-              <div className="p-4 bg-ink-950/80 border border-ember-500/30 rounded-xl flex items-center justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-ink-100 mb-0.5">
-                    <Sparkles className="w-3.5 h-3.5 text-ember-400" />
-                    AI Retention Psychology Engineering
-                  </div>
-                  <p className="text-[11px] text-ink-400">
-                    Dynamically formulate psychological vocal and video withholding rules for "{effectiveGenre}".
-                  </p>
-                </div>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={handleResearchRules}
-                  disabled={isResearching}
-                  loading={isResearching}
-                  icon={Sparkles}
-                >
-                  Research Rules with AI
-                </Button>
-              </div>
             </div>
           )}
 
-          {/* TAB 2: Retention Psychology Rules */}
-          {activeTab === 'psychology' && (
-            <div className="space-y-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-xs font-semibold text-ink-100 flex items-center gap-1.5">
-                    <Brain className="w-4 h-4 text-ember-400" /> Dynamic Psychology Directives
-                  </h3>
-                  <p className="text-[11px] text-ink-400 mt-0.5">
-                    Tailored rules applied during script generation, voice-over synthesis, and video framing.
-                  </p>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleResearchRules}
-                  disabled={isResearching}
-                  loading={isResearching}
-                  icon={Sparkles}
-                >
-                  Regenerate via AI
-                </Button>
-              </div>
-
-              {researchSummary && (
-                <div className="p-3 bg-ember-500/10 border border-ember-500/20 rounded-xl text-xs text-ember-300">
-                  <span className="font-semibold text-ink-100">Retention Strategy: </span>
-                  {researchSummary}
-                </div>
-              )}
-
-              {/* Voiceover Rules Box */}
-              <div>
-                <label className="block text-xs font-medium text-ink-300 mb-1.5 flex items-center gap-1.5">
-                  <Mic className="w-3.5 h-3.5 text-ember-400" />
-                  Voiceover Psychology & Vocal Retention Directives
-                </label>
-                <textarea
-                  value={voiceoverRules}
-                  onChange={(e) => setVoiceoverRules(e.target.value)}
-                  rows={6}
-                  placeholder="Psychological vocal rules: orienting reflex, conspiratorial drops, micro-cliffhangers, cadence contrasts..."
-                  className="w-full font-mono text-xs px-3.5 py-2.5 bg-ink-950 border border-ink-800 rounded-xl text-ink-200 placeholder-ink-600 focus:outline-none focus:border-ember-500/70 transition leading-relaxed shadow-inner"
-                />
-                <p className="text-[11px] text-ink-500 mt-1">
-                  Injected into the narrator prompt and story-arc director to guide tone, cadence, and volume drops.
-                </p>
-              </div>
-
-              {/* Video Rules Box */}
-              <div>
-                <label className="block text-xs font-medium text-ink-300 mb-1.5 flex items-center gap-1.5">
-                  <Video className="w-3.5 h-3.5 text-emerald-400" />
-                  Video Visual Psychology & Anticipation Withholding Rules
-                </label>
-                <textarea
-                  value={videoRules}
-                  onChange={(e) => setVideoRules(e.target.value)}
-                  rows={6}
-                  placeholder="Visual psychology rules: anticipation withholding (e.g. keeping soap on a window to force the viewer to wait for cleaning), pattern interrupts, dopamine delay..."
-                  className="w-full font-mono text-xs px-3.5 py-2.5 bg-ink-950 border border-ink-800 rounded-xl text-ink-200 placeholder-ink-600 focus:outline-none focus:border-ember-500/70 transition leading-relaxed shadow-inner"
-                />
-                <p className="text-[11px] text-ink-500 mt-1">
-                  Injected into Gemini visual scene director and ComfyUI generation prompts.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 3: API Keys & YouTube Credentials */}
+          {/* API keys and YouTube sign-in */}
           {activeTab === 'keys' && (
             <div className="space-y-5">
               <div className="p-3.5 bg-ink-950/60 border border-ink-800 rounded-xl text-xs text-ink-400 space-y-1">

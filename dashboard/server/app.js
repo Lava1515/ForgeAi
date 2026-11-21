@@ -53,7 +53,6 @@ const {
   youtubePublishHandler,
   youtubeSuggestTagsHandler,
   youtubeCancelScheduleHandler,
-  youtubeDraftsHandler,
   youtubePublishInfoHandler,
   youtubeScheduleHandler,
   youtubeCutOffHandler,
@@ -244,7 +243,6 @@ export function createApp() {
   app.post('/api/youtube/publish/:draftId', youtubePublishHandler);
   app.post('/api/youtube/tags/:draftId', youtubeSuggestTagsHandler);
   app.post('/api/youtube/schedule/:draftId/cancel', youtubeCancelScheduleHandler);
-  app.get('/api/youtube/drafts', youtubeDraftsHandler);
   app.get('/api/youtube/publish-info/:draftId', youtubePublishInfoHandler);
   app.get('/api/youtube/schedule', youtubeScheduleHandler);
   app.post('/api/youtube/cutoff/:draftId', youtubeCutOffHandler);

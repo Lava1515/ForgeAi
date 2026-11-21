@@ -1,7 +1,6 @@
 import React from 'react';
 import { navSectionsOf } from '../nav.js';
 import ProductsCatalog from './ProductsCatalog.jsx';
-import Drafts from './Drafts.jsx';
 import Scheduled from './Scheduled.jsx';
 
 // Segmented control over one host's sections. Only the active section is mounted, except `kept` panels: they stay mounted and are hidden while inactive.
@@ -40,7 +39,6 @@ export default function Library({ section, onSection, channelSwitchCount }) {
       panels={{
         products: <ProductsCatalog key={channelSwitchCount} />,
         scheduled: <Scheduled />,
-        drafts: <Drafts />,
       }}
     />
   );

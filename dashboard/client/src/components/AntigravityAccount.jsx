@@ -3,7 +3,7 @@ import { Bot, LogIn, RefreshCw, AlertTriangle, CheckCircle2, ChevronDown } from 
 import * as api from '../services/api.js';
 
 // The Google account Antigravity CLI (agy) must be logged in as. The server only runs agy when its login matches this
-// exact account; otherwise every Gemini call goes to the API keys.
+// exact account; otherwise Gemini calls stop (there are no API keys).
 export default function AntigravityAccount({ variant = 'sidebar' }) {
   const [status, setStatus] = useState(null);
   const [email, setEmail] = useState('');
@@ -72,7 +72,7 @@ export default function AntigravityAccount({ variant = 'sidebar' }) {
 
   // Tooltip hover message:
   const hoverTitle = quotaExceeded
-    ? `Out of tokens: ${quotaReason || 'Individual quota reached'}. Using Gemini API fallback.`
+    ? `Out of tokens: ${quotaReason || 'Individual quota reached'}. Gemini calls wait until it resets.`
     : ready
     ? `Antigravity CLI on ${account}`
     : reason || (configured ? 'Antigravity CLI blocked' : 'Antigravity CLI off');
@@ -205,7 +205,7 @@ export default function AntigravityAccount({ variant = 'sidebar' }) {
 
         {/* Plain-words explanation */}
         <p className="text-xs text-ink-300 leading-relaxed">
-          When connected, Gemini calls route through your Google account via the Antigravity CLI. When disconnected or out of tokens, calls fall back to Gemini API keys.
+          Gemini calls go through your Google account with the Antigravity CLI. When it is disconnected or out of quota, those calls stop until it is back.
         </p>
 
         {/* Quota Exceeded Alert Card */}
@@ -219,7 +219,7 @@ export default function AntigravityAccount({ variant = 'sidebar' }) {
               {quotaReason || 'Individual quota reached on this account.'}
             </p>
             <p className="text-[11px] text-ink-400 pt-0.5">
-              Generations will automatically use Gemini API keys until quota resets.
+              Gemini calls wait until the quota resets.
             </p>
           </div>
         )}
@@ -229,7 +229,7 @@ export default function AntigravityAccount({ variant = 'sidebar' }) {
           <div className="p-3 rounded-xl bg-rose-950/30 border border-rose-500/30 text-xs text-rose-200 flex items-start gap-2 animate-in">
             <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
             <p className="leading-relaxed">
-              {reason || 'Antigravity CLI is not logged in'}. Using API keys fallback.
+              {reason || 'Antigravity CLI is not logged in'}. Gemini calls stop until you log in.
             </p>
           </div>
         )}
@@ -292,7 +292,7 @@ export default function AntigravityAccount({ variant = 'sidebar' }) {
           <p className="text-[11px] text-ink-400">
             Target account:{' '}
             <span className="text-ink-200 font-mono">
-              {configured || 'nobody (API keys fallback)'}
+              {configured || 'nobody'}
             </span>
           </p>
         </form>
@@ -318,7 +318,7 @@ export default function AntigravityAccount({ variant = 'sidebar' }) {
               type="button"
               onClick={() => save('')}
               className="btn btn-danger min-h-[36px] h-9 px-3.5 text-xs font-medium rounded-lg shrink-0 transition-colors active:scale-[0.98]"
-              title="Disconnect Antigravity CLI and use API keys only"
+              title="Disconnect the Antigravity CLI"
             >
               Turn off
             </button>

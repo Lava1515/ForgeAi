@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Terminal, RefreshCw, Cpu } from 'lucide-react';
-import * as api from '../services/api.js';
+import React from 'react';
+import { Terminal, RefreshCw } from 'lucide-react';
 import { NAV_ITEMS, navHostOf } from '../nav.js';
 import { stageProgress } from '../runProgress.js';
 import ChannelSwitcher from './ChannelSwitcher.jsx';
@@ -8,35 +7,13 @@ import PipelineControls from './PipelineControls.jsx';
 import AntigravityAccount from './AntigravityAccount.jsx';
 import ClaudeAccount from './ClaudeAccount.jsx';
 
-// Polls while the tab is visible; same cadence the old Header used for the factory beacon.
-function usePoll(fn, ms) {
-  useEffect(() => {
-    let alive = true;
-    const tick = () => { if (!document.hidden) fn(() => alive); };
-    tick();
-    const id = setInterval(tick, ms);
-    return () => { alive = false; clearInterval(id); };
-  }, []);
-}
-
 export default function Sidebar({
   activeTab, setActiveTab, status, isRunning, tasks = [], currentStage,
   channels, activeChannel, onSwitchChannel, onOpenChannelModal,
   isLoggerOpen, onToggleLogger, onOpenLogger, logCount = 0, onControlAction, onRefresh,
 }) {
-  const [service, setService] = useState(null);
-  const [draftCount, setDraftCount] = useState(0);
-
-  usePoll((alive) => api.getNarrativeServiceStatus()
-    .then((s) => alive() && setService(s))
-    .catch(() => alive() && setService({ status: 'offline' })), 15000);
-  usePoll((alive) => api.getYoutubeDrafts()
-    .then((d) => alive() && setDraftCount(Array.isArray(d) ? d.length : 0))
-    .catch(() => {}), 60000);
-
   const running = tasks.find((t) => t.status === 'running');
   const pct = running ? stageProgress(running.currentStage || currentStage) : null;
-  const online = service?.status === 'online';
 
   return (
     // Only the groups scroll: an overflow container would clip the channel dropdown, which opens sideways in rail mode.
@@ -60,9 +37,6 @@ export default function Sidebar({
           >
             <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-ember-400' : 'text-ink-500'}`} aria-hidden="true" />
             <span className="hidden lg:inline flex-1 text-left truncate">{label}</span>
-            {id === 'products' && draftCount > 0 && (
-              <span className="hidden lg:inline font-mono text-xs tabular-nums px-1.5 rounded-full bg-ember-500/15 text-ember-300">{draftCount}</span>
-            )}
           </button>
         );
       })}
@@ -86,13 +60,7 @@ export default function Sidebar({
         <AntigravityAccount />
         <ClaudeAccount />
 
-        <div className="flex items-center justify-center lg:justify-between gap-2 px-1" title={`Narrative Engine: ${service?.status || 'checking'}`}>
-          <span className="flex items-center gap-1.5">
-            <Cpu className={`w-3.5 h-3.5 ${online ? 'text-emerald-400' : 'text-ink-600'}`} aria-hidden="true" />
-            <span className={`hidden lg:inline font-mono text-xs ${online ? 'text-ink-300' : 'text-ink-500'}`}>
-              {service ? (online ? (service.nvenc_accelerated ? 'NVENC ON' : 'Online') : 'Offline') : '…'}
-            </span>
-          </span>
+        <div className="hidden lg:flex items-center justify-end px-1">
           <button type="button" onClick={onRefresh} className="hidden lg:flex h-8 w-8 items-center justify-center rounded-lg text-ink-400 hover:text-ink-100 hover:bg-ink-850" aria-label="Refresh dashboard data" title="Refresh dashboard data">
             <RefreshCw className="w-3.5 h-3.5" />
           </button>

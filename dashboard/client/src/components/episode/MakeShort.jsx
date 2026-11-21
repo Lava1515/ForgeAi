@@ -7,8 +7,15 @@ import * as api from '../../services/api.js';
 import Panel from '../../ui/Panel.jsx';
 import Button from '../../ui/Button.jsx';
 import Banner from '../../ui/Banner.jsx';
-import { Badge } from '../../ui/Badge.jsx';
-import { clock } from './JobProgress.jsx';
+import { Badge } from '../../ui/Badge.jsx';
+
+/** mm:ss, or h:mm:ss from an hour on. */
+function clock(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const r = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
+}
+
 
 export const ROUTE_LABELS = Object.freeze({ auto: 'Auto', 'what-if': 'What if', teardown: 'Teardown', journey: 'Journey', history: 'History', maps: 'Maps' });
 export const MODEL_LABELS = Object.freeze({ sonnet: 'Sonnet', opus: 'Opus', fable: 'Fable' });
