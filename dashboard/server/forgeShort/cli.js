@@ -74,7 +74,7 @@ First load the skill "forge-short" with the Skill tool, then follow it exactly, 
 
 Request
 - Sentence: ${sentence ? JSON.stringify(sentence) : 'none. Pick the topic yourself, as the skill says.'}
-- Route: ${word(o.route) ?? 'Auto: choose as the skill says'}${o.route === 'unreal' ? ' (read unreal.md in the skill folder first, as the skill says; it overrides parts of the skill)' : ''}
+- Route: ${word(o.route) ?? 'Auto: choose as the skill says'}${o.route === 'unreal' ? ` (first read ${R}/.claude/skills/forge-short/unreal.md, as the skill says; it overrides parts of the skill)` : ''}
 - Length: ${o.length} seconds
 - Voice: ${word(o.voice) ?? 'Auto: choose as the skill says'}
 - Channel: ${o.channel}
