@@ -1,0 +1,178 @@
+[
+ {
+  "id": "dark_pulse",
+  "file": "dark_pulse.ogg",
+  "what": "dark electronic underscore, driving synth bass pulse, tense, cinematic, slowly building",
+  "bpm": 120,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 11,
+  "rms_db": -17.3
+ },
+ {
+  "id": "wonder_synth",
+  "file": "wonder_synth.ogg",
+  "what": "sense of wonder, shimmering synth arpeggio, warm analog pads, uplifting, light pulse",
+  "bpm": 110,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 12,
+  "rms_db": -18.0
+ },
+ {
+  "id": "epic_rise",
+  "file": "epic_rise.ogg",
+  "what": "epic cinematic trailer build, big taiko drums, brass swells, rising strings, powerful",
+  "bpm": 128,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 13,
+  "rms_db": -16.8
+ },
+ {
+  "id": "playful",
+  "file": "playful.ogg",
+  "what": "playful quirky underscore, pizzicato strings, marimba, light percussion, funny, bouncy",
+  "bpm": 118,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 14,
+  "rms_db": -17.6
+ },
+ {
+  "id": "tension_strings",
+  "file": "tension_strings.ogg",
+  "what": "cinematic tension bed, low strings ostinato, deep sub pulse, sparse percussion hits, building",
+  "bpm": 112,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 15,
+  "rms_db": -19.7
+ },
+ {
+  "id": "space_ambient",
+  "file": "space_ambient.ogg",
+  "what": "deep space ambient, slow evolving synth pads, sub drone, distant shimmer, mysterious, no drums",
+  "bpm": 80,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 16,
+  "rms_db": -18.3
+ },
+ {
+  "id": "hard_drive",
+  "file": "hard_drive.ogg",
+  "what": "energetic hard electronic beat, heavy 808 bass, fast hi-hats, cowbell melody, aggressive, catchy",
+  "bpm": 140,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 17,
+  "rms_db": -17.0
+ },
+ {
+  "id": "curious_beat",
+  "file": "curious_beat.ogg",
+  "what": "curious mellow beat, soft electric piano, light drums, warm bass, relaxed groove",
+  "bpm": 92,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 18,
+  "rms_db": -21.6
+ },
+ {
+  "id": "dark_pulse_2",
+  "file": "dark_pulse_2.ogg",
+  "what": "dark electronic underscore, driving synth bass pulse, tense, cinematic, slowly building",
+  "bpm": 120,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 111,
+  "rms_db": -18.2
+ },
+ {
+  "id": "wonder_synth_2",
+  "file": "wonder_synth_2.ogg",
+  "what": "sense of wonder, shimmering synth arpeggio, warm analog pads, uplifting, light pulse",
+  "bpm": 110,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 112,
+  "rms_db": -20.2
+ },
+ {
+  "id": "epic_rise_2",
+  "file": "epic_rise_2.ogg",
+  "what": "epic cinematic trailer build, big taiko drums, brass swells, rising strings, powerful",
+  "bpm": 128,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 113,
+  "rms_db": -16.9
+ },
+ {
+  "id": "playful_2",
+  "file": "playful_2.ogg",
+  "what": "playful quirky underscore, pizzicato strings, marimba, light percussion, funny, bouncy",
+  "bpm": 118,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 114,
+  "rms_db": -18.5
+ },
+ {
+  "id": "tension_strings_2",
+  "file": "tension_strings_2.ogg",
+  "what": "cinematic tension bed, low strings ostinato, deep sub pulse, sparse percussion hits, building",
+  "bpm": 112,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 115,
+  "rms_db": -20.8
+ },
+ {
+  "id": "space_ambient_2",
+  "file": "space_ambient_2.ogg",
+  "what": "deep space ambient, slow evolving synth pads, sub drone, distant shimmer, mysterious, no drums",
+  "bpm": 80,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 116,
+  "rms_db": -20.0
+ },
+ {
+  "id": "hard_drive_2",
+  "file": "hard_drive_2.ogg",
+  "what": "energetic hard electronic beat, heavy 808 bass, fast hi-hats, cowbell melody, aggressive, catchy",
+  "bpm": 140,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 117,
+  "rms_db": -17.6
+ },
+ {
+  "id": "curious_beat_2",
+  "file": "curious_beat_2.ogg",
+  "what": "curious mellow beat, soft electric piano, light drums, warm bass, relaxed groove",
+  "bpm": 92,
+  "seconds": 40.0,
+  "licence": "ours: generated here with ACE-Step 1.5 (MIT code and weights, commercial use allowed), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+  "made": "2026-11-23",
+  "seed": 118,
+  "rms_db": -18.1
+ }
+]
