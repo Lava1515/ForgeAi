@@ -1,14 +1,18 @@
-{"voice": "man-young", "sentences": [
- "Every second, you shrink by half.",
- "Two seconds in, your coffee mug is a tower.",
- "Now crumbs are boulders.",
- "An ant walks up. It's bigger than you.",
- "Fall off the table? You'd float down like dust.",
- "But one drop of water could swallow you whole.",
- "Now a human hair is a tree trunk.",
- "Bacteria drift past like whales.",
- "Then the lights go out. You're smaller than light itself.",
- "That giant spiral tower? Your own DNA.",
- "Half a minute, and you're smaller than an atom.",
- "All because..."
-]}
+{
+ "voice": "man-young",
+ "sentences": [
+  "Every second, you shrink by half.",
+  "Two seconds in, your coffee mug is a tower.",
+  "Now crumbs are boulders.",
+  "An ant walks up. It's bigger than you.",
+  "Fall off the table? You'd float down like dust.",
+  "But one drop of water could swallow you whole.",
+  "Now a human hair is a tree trunk.",
+  "Bacteria drift past like whales.",
+  "Then the lights go out. You're smaller than light itself.",
+  "That giant spiral tower? Your own DNA.",
+  "Half a minute, and you're smaller than an atom.",
+  "And you never reach zero."
+ ],
+ "note": "The video that was made from this example ended on 'All because...'. The owner did not like an unfinished last line (2026-11-23), so the example now ends on a payoff; the last shot still returns to frame 0."
+}

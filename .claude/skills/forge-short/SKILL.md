@@ -144,9 +144,17 @@ Two texts never overlap. Bahnschrift lacks some symbols (check marks, arrows): w
 
 ## 7. Sound
 
-Made in code (numpy + scipy, as `audio.py` does), no samples: a quiet bed, room or outdoor air, and an effect on
-every picture event (30 s: 12 or more; 60 s: 25 or more). Measure: the bed sits 18 dB under the voice (owner rule);
-the loudest effect about level with the voice average. Write the numbers in the making-of.
+Real sounds, not synthesized tones (owner, 2026-11-23: the made-in-code beds "do not sound good"). Use the kit in
+this folder through `tools/sfx.py` (host python; read its top comment), the way `example-shrink/audio.py` does:
+- **Music:** one bed from `music/` (`sfx.beds()` lists them with what they sound like; ours, made with ACE-Step).
+  Pick the one that fits the video, not the one the last drafts used; start it at a different `start` second.
+- **Effects:** recorded CC0 sounds from `sfx/` (`sfx.kinds()` lists each kind and what it is for). One on every cut
+  and one or two on what each shot shows (30 s: 25 or more; 60 s: 45 or more). Use `sfx.pick(kind, n)` with a
+  changing n so the same recording is not heard twice in a row.
+- Synthesize a sound in code only when the kit has nothing for it, and keep it short. No sine-tone beds or drones.
+- Nothing is downloaded: the kit is the only outside sound. Write `sfx.used()` into `licence-notes.json`.
+- Measure: the bed sits 18 dB under the voice while the voice speaks (owner rule); the loudest effect about level
+  with the voice average. Write the numbers in the making-of. You cannot hear: say so.
 
 ## 8. Look, judge, fix (do not skip)
 

@@ -39,9 +39,14 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - **Length.** This route is made for about 30 s. If 60 s is asked for: 150 to 170 words and 16 to 22 sets, the same
   rule of a new set or scale every 2 to 3 seconds.
 - **No explaining voice.** 75 to 90 words for 28 to 34 s. Short lines, one picture each. No "because", no lesson.
-- **Loop.** The last line is unfinished ("All because...", "And..."), and the last shot ends exactly on frame 0's
-  camera, pose and counter value.
+- **The ending answers the question (owner, 2026-11-23: "in the end it says 'and...' and doesn't answer any
+  question").** The last spoken line is the payoff: what finally happens to "you", in one short sentence a viewer
+  would repeat ("You never reach zero. You just keep falling in."). Never end on an unfinished line ("And...",
+  "All because..."), and do not end on a question.
+- **Loop with the picture, not the words.** After the payoff line, the last shot returns to frame 0's camera, pose
+  and counter value in about one second, so the video restarts cleanly.
 - **Voice:** on Auto pick by `who` in `voices/`; vary across a day's videos.
+- **Sound:** as SKILL.md section 7 says: a real music bed and recorded effects from the kit, a hit on every cut.
 
 ## How to build it (worked in all five)
 - "You" is a library person: `library.model(col, "person_adult_f_01", height=1.0)` and `library.pose_person(...)`
@@ -77,4 +82,5 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - Is the extreme thing visible in frame 0, with the counter already moving?
 - Would a viewer who saw only seconds 0 to 3 know what is happening to "you"?
 - Is every beat bigger than the one before?
+- Does the last spoken line say what finally happens? Would a viewer feel the question was answered?
 - Does the last frame match frame 0?

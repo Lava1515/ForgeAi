@@ -561,6 +561,26 @@
         "briaai/RMBG-1.4",
         "bria-rmbg"
       ]
+    },
+    {
+      "id": "sfx-kit:freesound-cc0",
+      "kind": "asset",
+      "use": "recorded sound effects for hand-built shorts: 70 files in .claude/skills/forge-short/sfx/, each listed in sfx/catalog.json with its creator and its own page",
+      "licence": "CC0-1.0 (each sound, confirmed on its own Freesound page)",
+      "allowed": true,
+      "source": ".claude/skills/forge-short/sfx/catalog.json (source_page of each item, freesound.org)",
+      "checked": "2026-11-23",
+      "checked_how": "approved by Fable (claude-pro · claude-fable-5-2, 2026-11-23) with the three checks. Necessary: yes, the owner asked on 2026-11-23 for open-source sound effects because the synthesized beds sound bad. Not malware: yes, audio data only; each file was decoded with ffmpeg 9.0.2 and re-written as FLAC from the decoded samples, so no original container or metadata is kept; no code is run from them. Licence allows monetized videos: yes, CC0-1.0 needs no credit; Openverse was used only as the search index, and each item's own Freesound page was fetched and had to link only creativecommons.org/publicdomain/zero. Five items Openverse listed as CC0 were refused because their own page said BY or BY-NC; three more were dropped by hand (a wrong kind, a TV heard in the background, a spoken word). Limit: the uploader's right to dedicate the sound is taken on Freesound's word; nobody listened to the files."
+    },
+    {
+      "id": "music-beds:ace-step",
+      "kind": "asset",
+      "use": "16 instrumental music beds for hand-built shorts in .claude/skills/forge-short/music/, listed in music/catalog.json",
+      "licence": "ours: generated on this PC with ACE-Step 1.5 (MIT code and weights; the model card allows commercial use of generated music), pinned commit ca1e85fe9430179831e6bc6be790c332190a3866",
+      "allowed": true,
+      "source": "output/agent-jobs/sfx-kit-1123/gen_music.py",
+      "checked": "2026-11-23",
+      "checked_how": "made offline from the install already approved on 2026-11-19 (see ACE-Step/ACE-Step-1.5 in this register); nothing new was installed or downloaded; captions and seeds are in music/catalog.json"
     }
   ]
 }
