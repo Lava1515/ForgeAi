@@ -1,0 +1,127 @@
+"""Captions, the height counter and grade, drawn on the rendered frames. python overlay.py <frames dir> <out dir> [a,b]"""
+import sys, os, json, math
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import timeline as TL
+
+SRC, DST = sys.argv[1], sys.argv[2]
+W, H = 1080, 1920
+ANCH = {}
+for n in os.listdir(SRC):
+    if n.startswith("anchors") and n.endswith(".json"):
+        ANCH.update(json.load(open(os.path.join(SRC, n))))
+BLK = "C:/Windows/Fonts/ariblk.ttf"
+BAHN = "C:/Windows/Fonts/bahnschrift.ttf"
+_fonts = {}
+
+
+def font(path, size):
+    k = (path, size)
+    if k not in _fonts:
+        _fonts[k] = ImageFont.truetype(path, size)
+    return _fonts[k]
+
+
+KEY = set("half tower boulders ant bigger dust swallow hair trunk bacteria whales out light dna atom".split())
+SIZE_OF = ["A SODA CAN", "YOUR THUMB", "A GRAIN OF RICE", "AN ANT", "A GRAIN OF SAND", "A DUST MITE", "ONE SKIN CELL", "A VIRUS",
+           "SMALLER THAN LIGHT", "THE WIDTH OF DNA", "AN ATOM", ""]
+
+CHUNKS, cur = [], []
+for k, raw, a, b in TL.WORDS:
+    cur.append((k, raw, a, b))
+    if len(cur) == 3 or raw[-1] in ".,?!":
+        CHUNKS.append(cur)
+        cur = []
+if cur:
+    CHUNKS.append(cur)
+SPANS = []
+for i, ch in enumerate(CHUNKS):
+    end = CHUNKS[i + 1][0][2] if i + 1 < len(CHUNKS) else ch[-1][3] + 0.8
+    SPANS.append((ch[0][2] - 0.04, min(end - 0.045, ch[-1][3] + 0.35), ch))
+
+yy, xx = np.mgrid[0:H, 0:W]
+VIG = 1.0 - 0.30 * np.clip((((xx - W / 2) / (W * 0.78)) ** 2 + ((yy - H / 2) / (H * 0.74)) ** 2), 0, 1) ** 1.4
+VIG = VIG[..., None].astype(np.float32)
+
+
+def outlined(d, xy, text, f, fill, stroke=8, anchor="mm"):
+    d.text(xy, text, font=f, fill=fill, stroke_width=stroke, stroke_fill=(0, 0, 0), anchor=anchor)
+
+
+def pop(u):
+    return 1.0 + 0.18 * math.exp(-u * 14) * math.cos(u * 22) if u >= 0 else 0.0
+
+
+def draw(f):
+    t = f / TL.FPS
+    sh = TL.shot_at(t)
+    im = Image.open(os.path.join(SRC, f"f_{f:04d}.jpg")).convert("RGB")
+    if im.size != (W, H):
+        im = im.resize((W, H), Image.LANCZOS)
+    a = np.asarray(im).astype(np.float32)
+    g = a.mean(axis=2, keepdims=True)
+    a = g + (a - g) * 1.12
+    glow = np.asarray(im.filter(ImageFilter.GaussianBlur(24))).astype(np.float32)
+    a = a + 0.16 * np.clip(glow - 140, 0, 255)
+    since = t - sh["a"]
+    flash = 0.5 * math.exp(-since * 16) if sh["i"] > 0 else 0.0     # a short flash on every cut
+    a = np.clip(a * VIG * (1 + flash) + 255 * flash * 0.25, 0, 255)
+    im = Image.fromarray(a.astype(np.uint8))
+    d = ImageDraw.Draw(im, "RGBA")
+
+    # counter: your height, always running
+    h = TL.height_at(t)
+    txt = TL.height_text(h)
+    x0, y0 = 54, 176
+    fl, fc, fs = font(BAHN, 40), font(BAHN, 104), font(BAHN, 44)
+    sub = SIZE_OF[sh["i"]]
+    bw = max(430, int(d.textlength(sub, font=fs)) + 60)
+    d.rounded_rectangle((x0, y0, x0 + bw, y0 + (236 if sub else 176)), radius=28, fill=(10, 10, 14, 190))
+    d.text((x0 + 30, y0 + 34), "YOUR HEIGHT", font=fl, fill=(200, 200, 205), anchor="lm")
+    kk = 1.0 + 0.10 * math.exp(-since * 12)
+    d.text((x0 + 30, y0 + 112), txt, font=font(BAHN, int(104 * kk)), fill=(255, 221, 51), anchor="lm")
+    if sub:
+        d.text((x0 + 30, y0 + 198), sub, font=fs, fill=(120, 235, 255), anchor="lm")
+
+    # "YOU" when you are hard to find
+    rec = ANCH.get(str(f), {}).get("you")
+    if rec and rec[2] and sh["i"] == 10 and since > 0.9:
+        px, py = rec[0] * W, rec[1] * H
+        if 60 < px < W - 60 and 420 < py < H * 0.62:
+            d.line((px + 20, py - 20, px + 110, py - 110), fill=(255, 255, 255, 235), width=6)
+            d.ellipse((px - 14, py - 14, px + 14, py + 14), outline=(255, 221, 51, 255), width=5)
+            outlined(d, (px + 170, py - 140), "YOU", font(BLK, 64), (255, 221, 51), 7)
+
+    # captions
+    for a0, b0, ch in SPANS:
+        if a0 <= t < b0:
+            size = 100
+            words = [raw.upper() for _, raw, _, _ in ch]
+            while True:
+                fcap = font(BLK, size)
+                sp = d.textlength(" ", font=fcap)
+                widths = [d.textlength(w, font=fcap) for w in words]
+                total = sum(widths) + sp * (len(words) - 1)
+                if total <= W - 110 or size <= 50:
+                    break
+                size -= 6
+            x, y = W / 2 - total / 2, int(H * 0.70)
+            for (key, raw, wa, wb), wtxt, ww in zip(ch, words, widths):
+                spoken = t >= wa - 0.03
+                colr = (255, 221, 51) if (key in KEY and spoken) else (255, 255, 255)
+                outlined(d, (x + ww / 2, y), wtxt, fcap, colr, 9)
+                x += ww + sp
+    im.save(os.path.join(DST, f"o_{f:04d}.jpg"), quality=93)
+
+
+if __name__ == "__main__":
+    os.makedirs(DST, exist_ok=True)
+    have = sorted(int(n[2:6]) for n in os.listdir(SRC) if n.startswith("f_"))
+    if len(sys.argv) > 3:
+        a, b = (int(x) for x in sys.argv[3].split(","))
+        have = [f for f in have if a <= f < b]
+    for f in have:
+        draw(f)
+    print("overlay", len(have))

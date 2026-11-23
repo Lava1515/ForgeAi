@@ -557,10 +557,30 @@ for f in frames:
         v = world_to_camera_view(scene, cam, Vector(p))
         rec[name] = [round(v.x, 4), round(1 - v.y, 4), v.z > 0]
     anchors[str(f)] = rec
-    scene.render.filepath = os.path.join(OUT, f"f_{f:04d}.jpg")
-    bpy.ops.render.render(write_still=True)
-    if f % 50 == 0:
-        json.dump(anchors, open(anch_path, "w"))
-        print("FRAME", f, flush=True)
 json.dump(anchors, open(anch_path, "w"))
+
+if FRAMES:
+    # A few loose test frames: one still each.
+    for f in frames:
+        pose(f / TL.FPS)
+        scene.render.filepath = os.path.join(OUT, f"f_{f:04d}.jpg")
+        bpy.ops.render.render(write_still=True)
+else:
+    # A range: ONE animation render. Blender keeps the scene on the card between frames, which measured about
+    # twice as fast as a still per frame with the same picture (2026-11-21, 976 frames compared). pose(t) runs
+    # before every frame. A frame already on disk is skipped, so a stopped range resumes by running it again.
+    def _pose_frame(sc, *_):
+        pose(sc.frame_current / TL.FPS)
+
+    def _progress(sc, *_):
+        if sc.frame_current % 50 == 0:
+            print("FRAME", sc.frame_current, flush=True)
+
+    bpy.app.handlers.frame_change_pre.append(_pose_frame)
+    bpy.app.handlers.render_post.append(_progress)
+    scene.frame_start, scene.frame_end = frames[0], frames[-1]
+    scene.render.filepath = os.path.join(OUT, "f_")
+    scene.render.use_file_extension = True
+    scene.render.use_overwrite = False
+    bpy.ops.render.render(animation=True)
 print("DONE", len(frames))

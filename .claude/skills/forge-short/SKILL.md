@@ -1,6 +1,6 @@
 ---
 name: forge-short
-description: Make one finished vertical short (30 or 60 s) by hand from a single sentence, the way the owner's "perfect" shorts were made, and leave it in the ForgeAi drafts library with title, tags and subtitles. One author does everything in one session - idea, facts, script, voice, Blender scene, text, sound, encode, self-review. Use for "make a short about ...", "make a what-if / teardown / history / map / journey video", "make today's videos". It never uploads.
+description: Make one finished vertical short (30 or 60 s) by hand from a single sentence, the way the owner's "perfect" shorts were made, and leave it in the ForgeAi drafts library with title, tags and subtitles. One author does everything in one session - idea, facts, script, voice, Blender scene, text, sound, encode, self-review. Use for "make a short about ...", "make a what-if / unreal what-if / teardown / history / map / journey video", "make today's videos". It never uploads.
 ---
 
 # forge-short: one author, one finished short
@@ -42,9 +42,19 @@ and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where
 | journey | One visible move, a running number, a scale flip at the end | the last number is hard to believe | `codebuilt-journey` |
 | history | A true moment with a sourced date, place and number | one object or place can carry it | `codebuilt-history`, `historical-worlds` |
 | maps | Where a place is, how big it really is, an odd border | the map itself surprises | `codebuilt-maps` |
+| unreal | An imagined what-if about "you": one impossible act, a counter that runs, it only grows, it loops | the act fits one line and each beat can be bigger than the last | read `.claude/skills/forge-short/unreal.md` first; it overrides parts of sections 1, 2, 3 and 5 |
+
+Route "unreal" (owner, 2026-11-23): when your task names the route unreal, read
+`.claude/skills/forge-short/unreal.md` before anything else. When the route is Auto and the sentence is an impossible
+"what if you ..." with a number that can run, choose unreal and read it too. A route your task names (what-if,
+teardown, ...) is never replaced by unreal.
 
 Teardown and what-if came out strongest; maps and history looked flat. On a map route, put the map on a physical
 thing in a small lit set (a table map, a globe on a desk) and give the land real surface, or choose another route.
+
+A what-if may start from something imaginary or impossible (owner, 2026-11-21): "what if the Moon vanished", "what
+if people could breathe underwater", "what if it rained upward". Everyday what-ifs stay welcome; mix the two. Only
+the starting change may be invented. What follows from it is worked out from real science (see section 2).
 
 If the sentence gives no topic: look at what the audience already asked for and watched (`data/trends/`, comments
 when there are any), then search the web for the question people type. Do not ask a model for "viral ideas".
@@ -64,6 +74,11 @@ The idea must pass all of these, or pick another:
 Before any frame: a fact table in `MAKING-OF.md` with every number and every "this would happen", each with a source
 link you opened. Round carefully ("about"). Say "would likely" where sources do. Leave out what you cannot source,
 however popular. Your own arithmetic is shown. What is drawn out of scale is listed under honest limits.
+
+For a what-if with an imaginary start: the start needs no source, and the script says plainly that it is imagined
+("imagine", "what if"). Every real number still gets a source. Each consequence is either sourced or reasoned from a
+sourced fact, marked "reasoned" in the table, and said as "would" or "would likely", never as something that
+happened. Do not present an invented thing as real.
 
 ## 3. Script
 
@@ -149,9 +164,17 @@ the loudest effect about level with the voice average. Write the numbers in the 
   used, wait a minute and check again.
 - 1080x1920, 30 fps, 16 samples. EEVEE ray tracing only when the card is free (it cost 2.3 s a frame alone and up to
   70 s a frame on a shared card; off is 0.5 to 1.5 s).
-- Render in ranges that can resume, two or three Blender processes side by side, each to its own folder. A
-  background shell job stops after 30 minutes while Blender keeps running: check your own process ids before
+- Render each range as ONE animation, the way `example-bees/build_and_render.py` ends: `pose(t)` in a
+  `frame_change_pre` handler, then `bpy.ops.render.render(animation=True)`, `use_overwrite = False` so a stopped
+  range resumes when you run it again. Do not call `render(write_still=True)` once per frame for the final render:
+  Blender then prepares the whole scene again for every frame. Measured 2026-11-21 on a 976-frame short: 14.5
+  minutes instead of 27, the same picture. Stills are for loose test frames (`--frames`).
+- Three Blender processes side by side, each with its own third of the frames (`--range a,b`). Three is the limit
+  on this PC: each one takes about 5 GB of RAM and 3 GB on the 12 GB card. Use two when another author is rendering.
+  A background shell job stops after 30 minutes while Blender keeps running: check your own process ids before
   starting again.
+- `pose(t)` must give the same result in every process. Never use Python's `hash()` of a string for a delay or an
+  order: it changes on every start, so the three processes disagree. Use the item's index or `random.Random(seed)`.
 - Encode in the voice container:
   `ffmpeg -y -framerate 30 -i <final_frames>/o_%04d.jpg -i <audio>/mix.wav -c:v libx264 -preset medium -crf 21 -maxrate 12M -bufsize 24M -pix_fmt yuv420p -af "loudnorm=I=-14:TP=-1.5:LRA=11" -ar 48000 -c:a aac -b:a 192k -movflags +faststart -shortest <job>/final.mp4`
 - Check with ffprobe: both streams, the length within 5 s of the target. Make `final_sheet.jpg` (20 frames for 30 s,

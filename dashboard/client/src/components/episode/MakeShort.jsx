@@ -17,7 +17,7 @@ function clock(ms) {
 }
 
 
-export const ROUTE_LABELS = Object.freeze({ auto: 'Auto', 'what-if': 'What if', teardown: 'Teardown', journey: 'Journey', history: 'History', maps: 'Maps' });
+export const ROUTE_LABELS = Object.freeze({ auto: 'Auto', unreal: 'Unreal what-if', 'what-if': 'What if', teardown: 'Teardown', journey: 'Journey', history: 'History', maps: 'Maps' });
 export const MODEL_LABELS = Object.freeze({ sonnet: 'Sonnet', opus: 'Opus', fable: 'Fable' });
 const FIELD = 'rounded-lg bg-ink-900 border border-ink-700 px-3 py-2 text-sm text-ink-100';
 
