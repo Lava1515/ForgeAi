@@ -7,7 +7,7 @@ import { binPath, claudeEnv, LIMIT_TEXT } from '../routes/claudeCli.js';
 import { shellArgs } from '../episode/codebuilt/lookCall.js';
 
 export const MODELS = Object.freeze({ sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', fable: 'claude-fable-5-2' });
-export const ROUTES = Object.freeze(['auto', 'what-if', 'teardown', 'journey', 'history', 'maps']);
+export const ROUTES = Object.freeze(['auto', 'unreal', 'what-if', 'teardown', 'journey', 'history', 'maps']);
 export const LENGTHS = Object.freeze([30, 60]);
 // The tools the session is offered. No Task/Agent (no subagents), no Monitor/Cron/ScheduleWakeup/SendMessage, no worktree tools.
 export const TOOLS = Object.freeze(['Skill', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash', 'WebFetch', 'WebSearch']);
@@ -74,7 +74,7 @@ First load the skill "forge-short" with the Skill tool, then follow it exactly, 
 
 Request
 - Sentence: ${sentence ? JSON.stringify(sentence) : 'none. Pick the topic yourself, as the skill says.'}
-- Route: ${word(o.route) ?? 'Auto: choose as the skill says'}
+- Route: ${word(o.route) ?? 'Auto: choose as the skill says'}${o.route === 'unreal' ? ' (read unreal.md in the skill folder first, as the skill says; it overrides parts of the skill)' : ''}
 - Length: ${o.length} seconds
 - Voice: ${word(o.voice) ?? 'Auto: choose as the skill says'}
 - Channel: ${o.channel}
