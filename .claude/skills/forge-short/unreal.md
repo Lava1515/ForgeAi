@@ -8,7 +8,7 @@ Why this shape: on a what-if channel we read, the best short had about 57 times 
 winners shared three things: "you" or the human body is the subject, one extreme act, and a number that runs on
 screen. Far-away events with nobody in them, and sensible household advice, did worst.
 
-Read `example-shrink/` in this folder (`timeline.py`, `build_and_render.py`, `overlay.py`, `audio.py`,
+Read `.claude/skills/forge-short/example-shrink/` (`timeline.py`, `build_and_render.py`, `overlay.py`, `audio.py`,
 `final_sheet.jpg`): "What if you shrank by half every second?". Copy its structure, not its sets, look or story.
 
 This file overrides SKILL.md where they differ. Everything it does not mention stays as SKILL.md says (job folder,
@@ -36,6 +36,8 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - **Dark and neon is allowed** for the unreal parts. Keep the person readable with a rim light.
 - **The counter** is big, top left, always on. If it cannot honestly run in real time, make it a story clock that
   spins up at the cuts, and say so in the making-of. In the loop shot it counts back to frame 0's value.
+- **Length.** This route is made for about 30 s. If 60 s is asked for: 150 to 170 words and 16 to 22 sets, the same
+  rule of a new set or scale every 2 to 3 seconds.
 - **No explaining voice.** 75 to 90 words for 28 to 34 s. Short lines, one picture each. No "because", no lesson.
 - **Loop.** The last line is unfinished ("All because...", "And..."), and the last shot ends exactly on frame 0's
   camera, pose and counter value.
