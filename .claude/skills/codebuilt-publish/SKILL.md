@@ -15,6 +15,8 @@ The title and tags are written after the video is built, from the topic, the pre
 - Say what the video actually shows and answers. No "you won't believe", no all-caps, no emoji, no `#Shorts`, no hashtags.
 - Not a template: do not start with "The truth about", "X explained", "Did you know". Each title is its own sentence.
 - Fiction or what-if: say it is a what-if ("What if the Moon were twice as close").
+- Route "unreal" (forge-short, ForgeIf): the title rule in `.claude/skills/forge-short/unreal.md` wins over this
+  section (a short question that holds back the answer, one emoji).
 
 ## Tags
 

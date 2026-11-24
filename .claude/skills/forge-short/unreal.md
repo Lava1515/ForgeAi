@@ -14,7 +14,23 @@ Read `.claude/skills/forge-short/example-shrink/` (`timeline.py`, `build_and_ren
 This file overrides SKILL.md where they differ. Everything it does not mention stays as SKILL.md says (job folder,
 voice step, text rules, sound levels, render, encode, draft, making-of, last message, never upload).
 
+What our own channel showed (audit 2026-11-24, `output/agent-jobs/viral-audit-1124/REPORT.md`): on ForgeIf the
+household and calm-space what-ifs (trash, kitchen scale, the Moon, the Sun) and every video near 60 s got 4 to 12
+views. Zack D. Films' best Shorts are 29 to 41 s, about the viewer's body, danger or a weird trick, and the title holds
+back the answer. The rules below marked (2026-11-24) come from that.
+
 ## The idea must pass all of these
+0. **It happens to "your" body, and frame 0 shows the change on the body (2026-11-24).** The impossible thing
+   changes "your" body or senses, or puts "you" in danger, so a viewer would wince, gasp or laugh in the first two
+   seconds. Good shapes: your body changes (see-through skin, a heart ten times faster, growing without stopping),
+   you lose or gain a sense or a power, you touch or fall into something impossible. Out: eating or swallowing
+   things, household advice, objects with no person, far-away events that only happen to the planet. Body topics
+   stay clean: no blood, open wounds or organs spilling out (gore is still forbidden), and nothing a viewer could copy
+   to hurt themselves.
+   The library people are surface meshes with no inside and no face rig. Anything inside the body (a glowing heart,
+   bones, veins) you build yourself from simple stylized shapes placed inside a semi-transparent or X-ray copy of
+   the person; it reads as a cartoon diagram, not anatomy. If you cannot build the inside convincingly, pick a topic
+   that shows on the outside (size, speed, glow, surface).
 1. "You" (or the human body) is the subject, on screen in every shot.
 2. One impossible act, said in one line: "what if you shrank by half every second", "what if your speed doubled
    every second", "what if every jump took you twice as high".
@@ -30,14 +46,29 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   never present an invented thing as real. No fact table. In the making-of, list every real-world number the video
   shows or says and whether you checked it; do not state a real number you are unsure of.
 - **Frame 0 already shows the extreme thing.** Not the calm before it: not a person standing in a park, not a normal
-  room. No title card, no fade-in. The voice starts within 0.15 s.
+  room. No title card, no fade-in. The voice starts within 0.15 s. Keep a bigger beat for the end: frame 0 is strange,
+  the last beat is stranger.
+- **Hook text from frame 0 (2026-11-24).** The what-if question, 3 to 7 words, big, in the upper middle, on screen for
+  the first 2 to 2.5 s ("WHAT IF YOUR SKIN WENT CLEAR?"). On-screen text may be all caps; the title may not. It works
+  on mute and tells a swiping viewer what this is.
+- **Close on the body and the reaction (2026-11-24).** At least 3 shots are close: the hands, the skin, the part that
+  changes, or the head and shoulders. The library faces cannot change expression, so the reaction is in the body and
+  the camera. `library.pose_person` swings whole arms and legs forward or back (`arms`, `legs`, radians; no elbows),
+  holds the arms out (`arms_down=0`) or down, and turns the head left or right (`head_yaw`): arms thrown forward or
+  up, arms out for balance, head snapping round. Recoil, tilt and tumble come from rotating the pivot empty. The
+  camera pushes in at the worst moments. A wide shot with a small figure may set the scale, at most twice.
 - **Not one small place.** 8 to 12 sets for 30 s, a new set or scale every 2 to 3 seconds. The first two shots must
   not look alike (colour, framing or pose must change).
 - **Dark and neon is allowed** for the unreal parts. Keep the person readable with a rim light.
 - **The counter** is big, top left, always on. If it cannot honestly run in real time, make it a story clock that
   spins up at the cuts, and say so in the making-of. In the loop shot it counts back to frame 0's value.
-- **Length.** This route is made for about 30 s. If 60 s is asked for: 150 to 170 words and 16 to 22 sets, the same
-  rule of a new set or scale every 2 to 3 seconds.
+- **Length.** This route is made for 28 to 34 s; every ForgeIf video near 60 s died (2026-11-24). If 60 s is asked
+  for: 150 to 170 words and 16 to 22 sets, the same rule of a new set or scale every 2 to 3 seconds, and say in the
+  making-of that 30 s is the tested length.
+- **Title (2026-11-24; overrides `codebuilt-publish` for this route).** A what-if question of 4 to 8 words with one
+  emoji at the end that fits the feeling: "What If Your Skin Turned See-Through? 😳". Never the answer or a second
+  clause after the question ("...? You Wouldn't Notice" is out), no hashtags, no all-caps words. Each title its own
+  sentence. The video must pay off what the title promises.
 - **No explaining voice.** 75 to 90 words for 28 to 34 s. Short lines, one picture each. No "because", no lesson.
 - **The ending answers the question (owner, 2026-11-23: "in the end it says 'and...' and doesn't answer any
   question").** The last spoken line is the payoff: what finally happens to "you", in one short sentence a viewer
@@ -79,6 +110,9 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - One voice take on the card at a time: two together both stall for half an hour.
 
 ## Judge round, extra questions
+- Does frame 0 show the change on "your" body? Is the hook text on screen from frame 0?
+- Are at least 3 shots close on the hands, the head and shoulders, or the changing body part, and does the pose react?
+- Does the title hold back the answer?
 - Is the extreme thing visible in frame 0, with the counter already moving?
 - Would a viewer who saw only seconds 0 to 3 know what is happening to "you"?
 - Is every beat bigger than the one before?
