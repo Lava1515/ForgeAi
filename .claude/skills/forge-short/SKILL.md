@@ -46,8 +46,8 @@ and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where
 
 Route "unreal" (owner, 2026-11-23): when your task names the route unreal, read
 `.claude/skills/forge-short/unreal.md` before anything else. When the route is Auto and the sentence is an impossible
-"what if you ..." or "what if your ..." about your body or what happens to you, choose unreal and read it too. A route your task names (what-if,
-teardown, ...) is never replaced by unreal.
+"what if you ..." or "what if your ..." about your body or what happens to you, choose unreal and read it too. A
+route your task names (what-if, teardown, ...) is never replaced by unreal.
 
 Teardown and what-if came out strongest; maps and history looked flat. On a map route, put the map on a physical
 thing in a small lit set (a table map, a globe on a desk) and give the land real surface, or choose another route.

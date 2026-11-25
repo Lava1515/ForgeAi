@@ -61,8 +61,9 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 
 ## What changes against SKILL.md
 - **Imagined is fine (replaces section 2).** The whole scenario may be impossible. The title and the hook text say
-  "what if"; the voice does not repeat it (see "The script"). Never present an invented thing as real. No fact table. In the making-of, list every real-world number the video
-  shows or says and whether you checked it; do not state a real number you are unsure of.
+  "what if"; the voice does not repeat it (see "The script"). Never present an invented thing as real. No fact
+  table. In the making-of, list every real-world number the video shows or says and whether you checked it; do not
+  state a real number you are unsure of.
 - **Frame 0 already shows the extreme thing.** Not the calm before it: not a person standing in a park, not a normal
   room. No title card, no fade-in. The voice starts within 0.15 s. Keep a bigger beat for the end: frame 0 is strange,
   the last beat is stranger.
