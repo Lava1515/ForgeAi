@@ -45,9 +45,9 @@ come from that.
    ends you. A video where nothing bad happens ("Nothing breaks. Nothing hurts.", "You just drift, forever") is out.
    Say the cost plainly in words, show it with stylized pictures; still no blood or wounds on screen.
 1. "You" (or the human body) is the subject, on screen in every shot.
-2. One impossible change, said in one line: "what if your bones were made of steel", "what if you had eyes in your
-   palms", "what if your skin became a magnet". A change that repeats every second ("what if you shrank by half every
-   second") is allowed but is no longer the default: one change followed through to its cost works better.
+2. One impossible change, said in one line, like the three example topics in "The script" below (those three are
+   already made: pick a new one). A change that repeats every second ("what if you shrank by half every second") is
+   allowed but is no longer the default: one change followed through to its cost works better.
 3. A counter only where one fits (2026-11-25): when the idea has a quantity that climbs (your weight, the metal on you,
    your height), show it; otherwise leave it out. Never pick or bend an idea just to have a counter.
 4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start. It never
@@ -95,8 +95,8 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - **The ending answers the question (owner, 2026-11-23: "in the end it says 'and...' and doesn't answer any
   question").** The last spoken line is the payoff: what it finally costs "you", grim or funny, 3 to 10 words, said
   as fact, a line a viewer would repeat ("Your bones would survive anything. You wouldn't.", "And every high five
-  would feel like a punch in the eye."). Never end on an unfinished line ("And...", "All because..."), never on a
-  question, never on "nothing happens".
+  would feel like a punch in the eye."). Never end on a line that trails off unfinished ("And...", "All
+  because..."); a full sentence that starts with "And" is fine. Never end on a question or on "nothing happens".
 - **Loop with the picture, not the words.** After the payoff line, the last shot returns to frame 0's camera, pose
   and counter value (if there is one) in about one second, so the video restarts cleanly.
 - **Voice:** on Auto pick by `who` in `voices/`; vary across a day's videos.
@@ -123,7 +123,8 @@ Write it in one of three shapes. Pick the one that fits the idea, and vary the s
 Rules for every shape:
 - The first spoken words are the premise ("If your...", "Put a...", "You wake up..."). The voice does not say "What
   if": the title and the hook text already ask it, and the voice saves those two seconds.
-- The first sentence holds the change and the hopeful promise and is said within about 4 s.
+- The first sentence names the change and is said within about 4 s; the hopeful promise (the gift) follows by about
+  8 s, before the first "but".
 - The middle is a chain of consequences joined by "but", "so", "meaning", "because", "now"; each consequence is
   something the picture can show. Most sentences are 10 to 25 words; a few short ones for hits ("Make a fist, and
   you're blind.") are fine. A list of three-word scene captions ("Your couch rots. The roof caves in.") is out.
@@ -173,6 +174,6 @@ Rules for every shape:
 - Does the voice start on the premise, not on "What if"? Are most sentences 10 to 25 words, not scene captions?
 - Does it cost "you" something, said plainly by the last line?
 - Would a viewer who saw only seconds 0 to 3 know what is happening to "you"?
-- Is every beat bigger than the one before?
+- After the hopeful start, is every beat worse, stranger or more dangerous than the one before?
 - Does the last spoken line say what finally happens? Would a viewer feel the question was answered?
 - Does the last frame match frame 0?
