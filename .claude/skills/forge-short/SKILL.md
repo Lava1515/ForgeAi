@@ -42,11 +42,11 @@ and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where
 | journey | One visible move, a running number, a scale flip at the end | the last number is hard to believe | `codebuilt-journey` |
 | history | A true moment with a sourced date, place and number | one object or place can carry it | `codebuilt-history`, `historical-worlds` |
 | maps | Where a place is, how big it really is, an odd border | the map itself surprises | `codebuilt-maps` |
-| unreal | An imagined what-if about "you": one impossible act, a counter that runs, it only grows, it loops | the act fits one line and each beat can be bigger than the last | read `.claude/skills/forge-short/unreal.md` first; it overrides parts of sections 1, 2, 3 and 5 |
+| unreal | An imagined what-if about "you": one impossible change, it looks like a gift and then costs you, it only gets worse, it loops | the change fits one line and each beat can be worse than the last | read `.claude/skills/forge-short/unreal.md` first; it overrides parts of sections 1, 2, 3 and 5 |
 
 Route "unreal" (owner, 2026-11-23): when your task names the route unreal, read
 `.claude/skills/forge-short/unreal.md` before anything else. When the route is Auto and the sentence is an impossible
-"what if you ..." with a number that can run, choose unreal and read it too. A route your task names (what-if,
+"what if you ..." or "what if your ..." about your body or what happens to you, choose unreal and read it too. A route your task names (what-if,
 teardown, ...) is never replaced by unreal.
 
 Teardown and what-if came out strongest; maps and history looked flat. On a map route, put the map on a physical

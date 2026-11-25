@@ -6,18 +6,28 @@ unrealistic, that people want, that starts strong and just goes on."
 
 Why this shape: on a what-if channel we read, the best short had about 57 times the channel's median views. The
 winners shared three things: "you" or the human body is the subject, one extreme act, and a number that runs on
-screen. Far-away events with nobody in them, and sensible household advice, did worst.
+screen. Far-away events with nobody in them, and sensible household advice, did worst. (2026-11-25: the running
+number turned out to be optional; see rule 3.)
 
 Read `.claude/skills/forge-short/example-shrink/` (`timeline.py`, `build_and_render.py`, `overlay.py`, `audio.py`,
-`final_sheet.jpg`): "What if you shrank by half every second?". Copy its structure, not its sets, look or story.
+`final_sheet.jpg`): "What if you shrank by half every second?". Copy how it builds, times and renders, not its sets,
+look or story. Its narration is the old fragment style ("Every second, half."): do not copy that; write the script
+as the section "The script" below says.
 
 This file overrides SKILL.md where they differ. Everything it does not mention stays as SKILL.md says (job folder,
 voice step, text rules, sound levels, render, encode, draft, making-of, last message, never upload).
 
-What our own channel showed (audit 2026-11-24, `output/agent-jobs/viral-audit-1124/REPORT.md`): on ForgeIf the
-household and calm-space what-ifs (trash, kitchen scale, the Moon, the Sun) and every video near 60 s got 4 to 12
-views. Zack D. Films' best Shorts are 29 to 41 s, about the viewer's body, danger or a weird trick, and the title holds
-back the answer. The rules below marked (2026-11-24) come from that.
+What our own channel showed (audit 2026-11-24, `output/agent-jobs/viral-audit-1124/REPORT.md`; numbers corrected
+2026-11-25): on ForgeIf the 30 s unreal shorts reached 1,160 to 1,825 views, the 56 to 60 s household and space
+what-ifs 360 to 1,230, and none got past the first test audience. Zack D. Films' best Shorts are 29 to 41 s, about the
+viewer's body, danger or a weird trick, and the title holds back the answer. The rules below marked (2026-11-24) come
+from that.
+
+Script study (2026-11-25, `output/agent-jobs/zack-scripts-1125/SCRIPT-RECIPE.md`, 18 of his scripts with 3.8M to 32M
+views): his narration runs at the same speed as ours, but his sentences are 15 to 37 words long and carry reasons
+("but", "so", "meaning"), while ours were 3 to 5 word fragments listing pictures. None of the 18 uses a running
+counter. Our videos also never cost "you" anything ("Nothing breaks. Nothing hurts."). The rules marked (2026-11-25)
+come from that.
 
 ## The idea must pass all of these
 0. **It happens to "your" body, and frame 0 shows the change on the body (2026-11-24).** The impossible thing
@@ -31,19 +41,27 @@ back the answer. The rules below marked (2026-11-24) come from that.
    bones, veins) you build yourself from simple stylized shapes placed inside a semi-transparent or X-ray copy of
    the person; it reads as a cartoon diagram, not anatomy. If you cannot build the inside convincingly, pick a topic
    that shows on the outside (size, speed, glow, surface).
+   **It costs "you" something (2026-11-25).** The change first looks like a gift, then it hurts, traps, breaks or
+   ends you. A video where nothing bad happens ("Nothing breaks. Nothing hurts.", "You just drift, forever") is out.
+   Say the cost plainly in words, show it with stylized pictures; still no blood or wounds on screen.
 1. "You" (or the human body) is the subject, on screen in every shot.
-2. One impossible act, said in one line: "what if you shrank by half every second", "what if your speed doubled
-   every second", "what if every jump took you twice as high".
-3. A counter that can run from the first frame to the last (height, speed, depth, years).
-4. Every beat is bigger, stranger or more dangerous than the one before. It never goes back down until the loop.
+2. One impossible change, said in one line: "what if your bones were made of steel", "what if you had eyes in your
+   palms", "what if your skin became a magnet". A change that repeats every second ("what if you shrank by half every
+   second") is allowed but is no longer the default: one change followed through to its cost works better.
+3. A counter only where one fits (2026-11-25): when the idea has a quantity that climbs (your weight, the metal on you,
+   your height), show it; otherwise leave it out. Never pick or bend an idea just to have a counter.
+4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start. It never
+   goes back down until the loop.
 5. It works on mute.
 6. Not a title already in `output/drafts/*/metadata.json`, and not another channel's title or script.
 
-Still forbidden: gore, weapons as the subject, politics, real living people, brands, medical advice.
+Still forbidden: gore, weapons as the subject, politics, real living people, brands, medical advice. SKILL.md's
+"Calm words for danger" does not apply to the imagined harm to "you" in this route: the cost may be said plainly
+("You wouldn't.", "you're blind"), as long as nothing is shown bloody and nothing could be copied.
 
 ## What changes against SKILL.md
-- **Imagined is fine (replaces section 2).** The whole scenario may be impossible. Say "what if" or "imagine" once and
-  never present an invented thing as real. No fact table. In the making-of, list every real-world number the video
+- **Imagined is fine (replaces section 2).** The whole scenario may be impossible. The title and the hook text say
+  "what if"; the voice does not repeat it (see "The script"). Never present an invented thing as real. No fact table. In the making-of, list every real-world number the video
   shows or says and whether you checked it; do not state a real number you are unsure of.
 - **Frame 0 already shows the extreme thing.** Not the calm before it: not a person standing in a park, not a normal
   room. No title card, no fade-in. The voice starts within 0.15 s. Keep a bigger beat for the end: frame 0 is strange,
@@ -57,27 +75,63 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   holds the arms out (`arms_down=0`) or down, and turns the head left or right (`head_yaw`): arms thrown forward or
   up, arms out for balance, head snapping round. Recoil, tilt and tumble come from rotating the pivot empty. The
   camera pushes in at the worst moments. A wide shot with a small figure may set the scale, at most twice.
+  A point-of-view shot (2026-11-25), looking down at "your" own hands, arms or feet as they change, gets round the
+  fixed faces and puts the viewer inside the body; use at least one when the change shows on the hands or skin.
 - **Not one small place.** 8 to 12 sets for 30 s, a new set or scale every 2 to 3 seconds. The first two shots must
   not look alike (colour, framing or pose must change).
 - **Dark and neon is allowed** for the unreal parts. Keep the person readable with a rim light.
-- **The counter** is big, top left, always on. If it cannot honestly run in real time, make it a story clock that
-  spins up at the cuts, and say so in the making-of. In the loop shot it counts back to frame 0's value.
-- **Length.** This route is made for 28 to 34 s; every ForgeIf video near 60 s died (2026-11-24). If 60 s is asked
-  for: 150 to 170 words and 16 to 22 sets, the same rule of a new set or scale every 2 to 3 seconds, and say in the
-  making-of that 30 s is the tested length.
+- **The counter, when there is one,** is big, top left, always on. If it cannot honestly run in real time, make it a
+  story clock that spins up at the cuts, and say so in the making-of. In the loop shot it counts back to frame 0's
+  value. Without a counter, leave the top-left box out.
+- **Length.** When 30 s is asked, this route makes 30 to 37 s (80 to 95 words); the 30 s unreal shorts did best on
+  ForgeIf and Zack D. Films' best run 29 to 41 s. If 60 s is asked for: 150 to 170 words and 16 to 22 sets, the same
+  rule of a new set or scale every 2 to 3 seconds, and say in the making-of that 30 s is the tested length.
 - **Title (2026-11-24; overrides `codebuilt-publish` for this route).** A what-if question of 4 to 8 words with one
   emoji at the end that fits the feeling: "What If Your Skin Turned See-Through? 😳". Never the answer or a second
   clause after the question ("...? You Wouldn't Notice" is out), no hashtags, no all-caps words. Each title its own
   sentence. The video must pay off what the title promises.
-- **No explaining voice.** 75 to 90 words for 28 to 34 s. Short lines, one picture each. No "because", no lesson.
+- **The script** follows the section "The script" below; it replaces SKILL.md section 3 for this route.
 - **The ending answers the question (owner, 2026-11-23: "in the end it says 'and...' and doesn't answer any
-  question").** The last spoken line is the payoff: what finally happens to "you", in one short sentence a viewer
-  would repeat ("You never reach zero. You just keep falling in."). Never end on an unfinished line ("And...",
-  "All because..."), and do not end on a question.
+  question").** The last spoken line is the payoff: what it finally costs "you", grim or funny, 3 to 10 words, said
+  as fact, a line a viewer would repeat ("Your bones would survive anything. You wouldn't.", "And every high five
+  would feel like a punch in the eye."). Never end on an unfinished line ("And...", "All because..."), never on a
+  question, never on "nothing happens".
 - **Loop with the picture, not the words.** After the payoff line, the last shot returns to frame 0's camera, pose
-  and counter value in about one second, so the video restarts cleanly.
+  and counter value (if there is one) in about one second, so the video restarts cleanly.
 - **Voice:** on Auto pick by `who` in `voices/`; vary across a day's videos.
 - **Sound:** as SKILL.md section 7 says: a real music bed and recorded effects from the kit, a hit on every cut.
+
+## The script (2026-11-25; replaces SKILL.md section 3 for this route)
+Write it in one of three shapes. Pick the one that fits the idea, and vary the shape across a day's videos.
+
+1. **Twist chain.** "If <the change to you>, you'd think <the gift>." → the gift in one picture → "But <why it goes
+   wrong, with one number you can picture>, so <what that does to you>." → "And there's a worse problem." → the worse
+   cost → the payoff line. Example: "If your skeleton was swapped for solid steel, you'd think nothing could ever break
+   you. [...] But steel is about four times heavier than bone, so you'd suddenly carry at least thirty extra kilos on
+   the inside. [...] Your bones would survive anything. You wouldn't."
+2. **How it would work.** Steps that build the change, each one a picture: "Put <x> in <your body part>. To <make it
+   work>, <what else has to change>. Now you can <the gift>." → "But <the cost in daily life>", with two or three
+   short, concrete examples → the payoff line. Example: "Put a working eye in the middle of each palm. [...] Now you
+   can look around corners [...]. But your hands could never rest. Grab a cup, and that eye goes dark. [...] And every
+   high five would feel like a punch in the eye."
+3. **You wake up.** Present tense, second person: "You wake up, and <the first small strange thing>." → name the
+   change → one fun beat ("It's kind of amazing.") → "Then <it reaches the world around you>" → it gets out of control
+   → the payoff line. Example: "You wake up, and every fork in the kitchen is stuck to your arm. Your skin has turned
+   into a magnet. [...] You're the middle of a ball of scrap metal."
+
+Rules for every shape:
+- The first spoken words are the premise ("If your...", "Put a...", "You wake up..."). The voice does not say "What
+  if": the title and the hook text already ask it, and the voice saves those two seconds.
+- The first sentence holds the change and the hopeful promise and is said within about 4 s.
+- The middle is a chain of consequences joined by "but", "so", "meaning", "because", "now"; each consequence is
+  something the picture can show. Most sentences are 10 to 25 words; a few short ones for hits ("Make a fist, and
+  you're blind.") are fine. A list of three-word scene captions ("Your couch rots. The roof caves in.") is out.
+- At most one or two real numbers, each one a viewer can picture (thirty extra kilos, as heavy as a bowling ball),
+  not a run of statistics. Numbers as words in the voice text, digits on screen.
+- 80 to 95 words when 30 s is asked; the voice speaks about 2.6 to 2.8 words a second.
+- The last line is the payoff, as "The ending answers the question" says.
+- Write your own idea and lines. The three examples show the shapes only: do not reuse their topics or lines, and
+  never reuse another channel's script or topic list.
 
 ## How to build it (worked in all five)
 - "You" is a library person: `library.model(col, "person_adult_f_01", height=1.0)` and `library.pose_person(...)`
@@ -113,7 +167,10 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - Does frame 0 show the change on "your" body? Is the hook text on screen from frame 0?
 - Are at least 3 shots close on the hands, the head and shoulders, or the changing body part, and does the pose react?
 - Does the title hold back the answer?
-- Is the extreme thing visible in frame 0, with the counter already moving?
+- Is the extreme thing visible in frame 0 (with the counter already moving, if there is one)?
+- Which of the three shapes is the script? Is there a "but" where the gift turns into a cost?
+- Does the voice start on the premise, not on "What if"? Are most sentences 10 to 25 words, not scene captions?
+- Does it cost "you" something, said plainly by the last line?
 - Would a viewer who saw only seconds 0 to 3 know what is happening to "you"?
 - Is every beat bigger than the one before?
 - Does the last spoken line say what finally happens? Would a viewer feel the question was answered?
