@@ -121,6 +121,11 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - **Length.** When 30 s is asked, this route makes 30 to 37 s (80 to 95 words); the 30 s unreal shorts did best on
   ForgeIf and Zack D. Films' best run 29 to 41 s. If 60 s is asked for: 150 to 170 words and 12 to 20 sets, the same
   rule of a new set or scale every 2 to 3 seconds, and say in the making-of that 30 s is the tested length.
+  **30 s is the standard; at most one 60 to 70 s video a week, as a test (owner, 2026-11-26).** First Analytics
+  numbers on ForgeIf: the two best 30 s videos kept about 50% of viewers to the end and 71% average viewed; the
+  56 to 57 s ones kept 15% and 32%. On Auto make 30 s. When a longer one is asked for, check `output/drafts` first:
+  if a draft of 55 s or more was made in the last seven days, say so in the last message and still make what was
+  asked (the owner decides); never make a long one unasked.
 - **Title (2026-11-24; overrides `codebuilt-publish` for this route).** 4 to 8 words with one emoji at the end that
   fits the feeling. Never the answer or a second clause ("...? You Wouldn't Notice" is out), no hashtags, no all-caps
   words. Each title its own sentence. The video must pay off what the title promises.
