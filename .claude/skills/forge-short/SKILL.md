@@ -56,7 +56,11 @@ A what-if may start from something imaginary or impossible (owner, 2026-11-21): 
 if people could breathe underwater", "what if it rained upward". Everyday what-ifs stay welcome; mix the two. Only
 the starting change may be invented. What follows from it is worked out from real science (see section 2).
 
-If the sentence gives no topic: look at what the audience already asked for and watched (`data/trends/`, comments
+If the sentence gives no topic: the task names the channel and says what it is about (its name, description and niche).
+Pick a topic that fits that channel. When the route is `unreal`, take a question from `proven-questions.md` that is not
+yet in `output/drafts`: compare it with every title in `output/drafts/*/metadata.json` (`product.title` and
+`listing_copy.title`) by meaning, not only by exact words. When fewer than 5 unused questions are left, say so in your
+last message, so the list gets refilled. For any other route, or when the list has nothing that fits, look at what the audience already asked for and watched (`data/trends/`, comments
 when there are any), then search the web for the question people type. Do not ask a model for "viral ideas".
 Before you settle, list the titles in `output/drafts/*/metadata.json` (at `listing_copy.title`) and pick something not made yet, in a place
 and palette the last few drafts did not use. YouTube demonetizes channels whose videos look alike.
@@ -91,9 +95,10 @@ viewers leave. Numbers as words in the voice text, digits on screen. No "subscri
 
 The voices the owner accepted are the folders in `voices/` here; he adds and deletes them on the dashboard's Voices
 page, so list the folder and read each `voice.json` (`who` says what the voice is like). Use the voice your task
-names. On Auto: `woman` by default, `man-maker` for teardowns and how-it-works, `man-young` for journeys and
-big-number videos; when one of these is gone, or another voice's `who` fits the video better, pick the best fit.
-Vary across a day's videos. Write `voice/request.json` (`{"voice": "woman", "sentences": [...]}`) and run:
+names. On Auto: list `voices/`, read each `voice.json` `who`, and pick the voice that fits this video best. Do not rely
+on a voice by name: the owner may have deleted it. When more than one voice fits, vary across a day's videos.
+For the route `unreal`: prefer `man-young` when that folder exists (owner, 2026-11-24: he loves it on the senses
+short), and use another voice for about one video in three, so the channel does not sound like a template. Write `voice/request.json` (`{"voice": "woman", "sentences": [...]}`) and run:
 
 ```
 MSYS_NO_PATHCONV=1 docker exec forgeai-narrative python3 /forgeai/.claude/skills/forge-short/tools/voice.py /forgeai/output/agent-jobs/<job id>/voice/request.json
