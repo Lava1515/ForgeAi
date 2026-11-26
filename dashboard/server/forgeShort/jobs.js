@@ -15,11 +15,13 @@ import { MODELS, ROUTES, LENGTHS, buildPrompt, buildSettings, cliCommand, cliEnv
 import { buildPolicy } from './guard.js';
 import { craftSkillFiles, skillZonesOf } from './craftSkills.js';
 import { deriveStage, readPublish, servedFile } from './stage.js';
+import { readForgeShort, channelBrief } from './channelDefaults.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const GUARD_FILE = path.join(HERE, 'guard.js');
 export const QUEUE_DIRNAME = '_forge-short-queue';
 export const MAX_QUEUED = 20;
+export const MAX_COUNT = 5;
 export const MAX_RUN_MS = 4 * 60 * 60 * 1000;
 export const ID_RE = /^fs-\d{4}-[a-z0-9-]{1,36}$/;
 const SENTENCE_MAX = 300;
@@ -45,7 +47,7 @@ export class ForgeShortError extends Error { constructor(status, message) { supe
 
 export function createForgeShort({
   root, jobsDir, draftsDir, now = () => Date.now(), spawnImpl = spawn, commandFor = cliCommand, envFor = cliEnv, killTreeFn = killTree,
-  channelIds = () => ['default'], channelNames = () => ({}), craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
+  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
 } = {}) {
   const repo = path.resolve(root).replace(/\\/g, '/');
   const queueDir = path.join(jobsDir, QUEUE_DIRNAME);
@@ -98,9 +100,22 @@ export function createForgeShort({
   function options() {
     return {
       routes: ROUTES, lengths: LENGTHS, models: Object.keys(MODELS), defaultModel: 'sonnet', defaultLength: 30, maxSentence: SENTENCE_MAX,
-      voices: [{ id: 'auto', who: 'Auto (the skill chooses)' }, ...voices()], channels: channelIds(), channelNames: channelNames(),
+      voices: [{ id: 'auto', who: 'Auto (the skill chooses)' }, ...voices()], channels: channelIds(), channelNames: channelNames(), maxCount: MAX_COUNT,
+      channelDefaults: channelDefaults(),
     };
   }
+
+  // The channel field forge_short (see channelDefaults.js), for every channel that has one. A bad stored value counts as not set.
+  function channelDefaults() {
+    const out = {};
+    for (const id of channelIds()) {
+      let ch = null; try { ch = channelOf(id); } catch { /* channel list unreadable */ }
+      const d = readForgeShort(ch);
+      if (Object.keys(d).length) out[id] = d;
+    }
+    return out;
+  }
+  function briefOf(id) { try { return channelBrief(channelOf(id)); } catch { return null; } }
 
   function uniqueId(sentence) {
     const base = `${stamp(new Date(now()))}-${slugOf(sentence)}`;
@@ -113,25 +128,41 @@ export function createForgeShort({
     throw new ForgeShortError(409, 'Could not find a free job name; try a different sentence');
   }
 
-  function create(body = {}) {
+  // One request makes `count` jobs (count 1 to 5, only with an empty sentence). Everything is checked once, before the first job is made.
+  function createMany(body = {}) {
     load();
-    if (jobs.size && [...jobs.values()].filter((j) => j.state === 'queued').length >= MAX_QUEUED) throw new ForgeShortError(429, `${MAX_QUEUED} jobs are already waiting`);
     const sentence = cleanSentence(body.sentence);
     if (sentence.length > SENTENCE_MAX) throw new ForgeShortError(400, `The sentence is longer than ${SENTENCE_MAX} characters`);
-    const route = String(body.route ?? 'auto').toLowerCase(); const model = String(body.model ?? 'sonnet').toLowerCase();
-    const length = Number(body.length ?? 30); const voice = String(body.voice ?? 'auto'); const channel = String(body.channel ?? 'default');
+    const rawCount = body.count ?? 1;
+    if (!Number.isInteger(rawCount) || rawCount < 1 || rawCount > MAX_COUNT) throw new ForgeShortError(400, `How many must be a whole number from 1 to ${MAX_COUNT}`);
+    if (rawCount > 1 && sentence) throw new ForgeShortError(400, 'How many can be more than 1 only when the sentence is empty');
+    const waiting = [...jobs.values()].filter((j) => j.state === 'queued').length;
+    if (waiting + rawCount > MAX_QUEUED) throw new ForgeShortError(429, `${MAX_QUEUED} jobs are already waiting`);
+    const model = String(body.model ?? 'sonnet').toLowerCase(); const channel = String(body.channel ?? 'default');
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(channel) || !channelIds().includes(channel)) throw new ForgeShortError(400, 'Unknown channel');
+    // The channel's own defaults fill what the request leaves on Auto (route, voice) or leaves out (length). A voice folder deleted later counts as Auto.
+    let defaults = {}; try { defaults = readForgeShort(channelOf(channel)); } catch { /* none */ }
+    let route = String(body.route ?? 'auto').toLowerCase();
+    let voice = String(body.voice ?? 'auto');
+    let length = body.length === undefined || body.length === null ? (defaults.length ?? 30) : Number(body.length);
     if (!ROUTES.includes(route)) throw new ForgeShortError(400, 'Unknown route');
     if (!Object.hasOwn(MODELS, model)) throw new ForgeShortError(400, 'Unknown model');
     if (!LENGTHS.includes(length)) throw new ForgeShortError(400, 'Length must be 30 or 60 seconds');
     if (voice !== 'auto' && !voices().some((v) => v.id === voice)) throw new ForgeShortError(400, 'Unknown voice');
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(channel) || !channelIds().includes(channel)) throw new ForgeShortError(400, 'Unknown channel');
-    const { id, draftId } = uniqueId(sentence);
-    const job = { version: 1, id, draftId, sentence, options: { route, length, voice, model, channel }, state: 'queued', createdAt: now(), elapsedMs: 0, attempts: 0 };
-    jobs.set(id, job);
-    save(job);
+    if (route === 'auto' && defaults.route) route = defaults.route;
+    if (voice === 'auto' && defaults.voice && voices().some((v) => v.id === defaults.voice)) voice = defaults.voice;
+    const made = [];
+    for (let n = 0; n < rawCount; n += 1) {
+      const { id, draftId } = uniqueId(sentence);
+      const job = { version: 1, id, draftId, sentence, options: { route, length, voice, model, channel }, state: 'queued', createdAt: now(), elapsedMs: 0, attempts: 0 };
+      jobs.set(id, job);
+      save(job);
+      made.push(job);
+    }
     pump();
-    return view(job);
+    return made.map((j) => view(j));
   }
+  const create = (body = {}) => createMany(body)[0];
 
   // ---- running one session ----------------------------------------------------------------------------------------------------------
   const dirOf = (job) => path.join(jobsDir, job.id);
@@ -158,7 +189,7 @@ export function createForgeShort({
       const cmd = commandFor(argv);
       try { job.logFrom = fs.statSync(file(job.id, '.log')).size; } catch { job.logFrom = 0; }
       const out = fs.openSync(file(job.id, '.log'), 'a');
-      const prompt = buildPrompt({ job, root: repo, resume, continued, craftSkills: craft });
+      const prompt = buildPrompt({ job, root: repo, resume, continued, craftSkills: craft, channel: briefOf(job.options.channel) });
       try {
         child = spawnImpl(cmd.bin, cmd.args, { cwd: jobDir, env: envFor({ jobDir, jobId: job.id, root: repo, sessionId: job.sessionId }), shell: cmd.shell, windowsHide: true, stdio: ['pipe', out, out] });
       } finally { fs.closeSync(out); }
@@ -306,5 +337,5 @@ export function createForgeShort({
     return servedFile(dirOf(jobs.get(id)), kind);
   }
 
-  return { options, create, list, get, cancel, resume, stopAll, fileOf, recover: load, pump, isBusy: () => Boolean(current), queueDir, _jobs: jobs };
+  return { options, create, createMany, list, get, cancel, resume, stopAll, fileOf, recover: load, pump, isBusy: () => Boolean(current), queueDir, _jobs: jobs };
 }

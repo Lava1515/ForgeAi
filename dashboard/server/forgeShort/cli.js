@@ -55,7 +55,7 @@ const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').
 const word = (v) => (v && v !== 'auto' ? String(v) : null);
 
 /** The fixed prompt. The sentence is the only free text, quoted and cut to 300 characters. */
-export function buildPrompt({ job, root, resume = false, continued = false, craftSkills = [] }) {
+export function buildPrompt({ job, root, resume = false, continued = false, craftSkills = [], channel = null }) {
   const o = job.options;
   const R = root.replace(/\\/g, '/');
   const dir = `${R}/output/agent-jobs/${job.id}`;
@@ -68,6 +68,15 @@ ${craftSkills.map((c) => `- ${c.name}: ${c.file}`).join('\n')}
 `
     : '';
   const sentence = clean(job.sentence, 300);
+  // What the channel is about, from the channel's own public text fields (name, description, profile). Each is quoted and cut; nothing else of the channel is passed.
+  const about = channel && (channel.name || channel.description || channel.niche)
+    ? `
+- Channel name: ${JSON.stringify(clean(channel.name, 100))}${channel.description ? `
+- What the channel is about: ${JSON.stringify(clean(channel.description, 400))}` : ''}${channel.niche ? `
+- Channel niche: ${JSON.stringify(clean(channel.niche, 200))}` : ''}${channel.avoid?.length ? `
+- Channel avoid list: ${JSON.stringify(channel.avoid.slice(0, 10).map((a) => clean(a, 80)))}` : ''}
+- Pick a topic that fits this channel.`
+    : '';
   const base = `You are running unattended inside the ForgeAi dashboard's "Make a short" box. Nobody can answer questions: decide for yourself.
 
 First load the skill "forge-short" with the Skill tool, then follow it exactly, step by step, to its last message.
@@ -77,7 +86,7 @@ Request
 - Route: ${word(o.route) ?? 'Auto: choose as the skill says'}${o.route === 'unreal' ? ` (first read ${R}/.claude/skills/forge-short/unreal.md, as the skill says; it overrides parts of the skill)` : ''}
 - Length: ${o.length} seconds
 - Voice: ${word(o.voice) ?? 'Auto: choose as the skill says'}
-- Channel: ${o.channel}
+- Channel: ${o.channel}${about}
 
 Where things are. The skill writes its paths relative to the repository root, but your working directory is NOT the repository root. Use absolute paths.
 - Repository root R = ${R} (the skill's tools are R/.claude/skills/forge-short/tools/..., the Blender library R/blender_worker/codebuilt/, trends R/data/trends/, drafts R/output/drafts/, licences R/licenses/register.json)
