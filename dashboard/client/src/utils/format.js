@@ -9,5 +9,6 @@ export function timeAgo(ts) {
   return hours < 24 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
 }
 
-// ["a", "#b"] -> "#a #b"
-export const formatTags = (tags = []) => tags.map((t) => `#${String(t).replace(/^#+/, '')}`).join(' ');
+// ["a", "#b", "what if"] -> "#a #b #whatif". Words inside one tag are joined: the Publish box splits its text on
+// spaces, so "what if" used to go out as the two tags "what" and "if" (2026-11-26).
+export const formatTags = (tags = []) => tags.map((t) => String(t).replace(/[^\p{L}\p{N}_]+/gu, '')).filter(Boolean).map((t) => `#${t}`).join(' ');

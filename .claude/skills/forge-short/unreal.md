@@ -121,10 +121,19 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - **Length.** When 30 s is asked, this route makes 30 to 37 s (80 to 95 words); the 30 s unreal shorts did best on
   ForgeIf and Zack D. Films' best run 29 to 41 s. If 60 s is asked for: 150 to 170 words and 12 to 20 sets, the same
   rule of a new set or scale every 2 to 3 seconds, and say in the making-of that 30 s is the tested length.
-- **Title (2026-11-24; overrides `codebuilt-publish` for this route).** A what-if question of 4 to 8 words with one
-  emoji at the end that fits the feeling: "What If Your Skin Turned See-Through? 😳". Never the answer or a second
-  clause after the question ("...? You Wouldn't Notice" is out), no hashtags, no all-caps words. Each title its own
-  sentence. The video must pay off what the title promises.
+- **Title (2026-11-24; overrides `codebuilt-publish` for this route).** 4 to 8 words with one emoji at the end that
+  fits the feeling. Never the answer or a second clause ("...? You Wouldn't Notice" is out), no hashtags, no all-caps
+  words. Each title its own sentence. The video must pay off what the title promises.
+  **About half the titles do not start with "What If" (owner, 2026-11-26).** Every ForgeIf title used to be "What If
+  You/Your ...?", which is one template on every video. Look at the last four titles in `output/drafts`: if two or
+  more start with "What If", write this one as a statement or another question that still holds back the answer:
+  "Your Skin Is Now A Magnet 🧲", "You Can Never Blink Again 😳", "Eyes In Your Palms 👀". Otherwise a what-if
+  question is fine: "What If Your Skin Turned See-Through? 😳". The on-screen hook text still asks the what-if.
+- **Tags (2026-11-26; overrides `codebuilt-publish` for this route).** 8 to 12, each one to three words and 30
+  characters or fewer. The first three become the
+  hashtags a viewer sees above the title, so order them: `what if`, then the subject in two words (`glass body`),
+  then one wide word (`human body`, `science`). Never the title as a tag, never `shorts`, `blender`, `unreal what if`
+  or another word for how we made it.
 - **The script** follows the section "The script" below; it replaces SKILL.md section 3 for this route.
 - **The ending answers the question (owner, 2026-11-23: "in the end it says 'and...' and doesn't answer any
   question").** The last spoken line is the payoff: what it finally costs "you", grim or funny, 3 to 10 words, said
@@ -166,6 +175,11 @@ Rules for every shape:
   not a run of statistics. Numbers as words in the voice text, digits on screen.
 - 80 to 95 words when 30 s is asked; the voice speaks about 2.6 to 2.8 words a second.
 - The last line is the payoff, as "The ending answers the question" says.
+- **One reaction, named before you write (2026-11-26).** People share and like a feeling, not information; on
+  ForgeIf likes were about 1% of views and no video had a comment. Before the script, write in the making-of the one
+  thing a viewer should feel at the last line: "no way" (shock), "wow" (scale), or "that would be me" (dread or a
+  laugh). Then cut every sentence that does not build to it. A small payoff (a picture that answers "and then?")
+  lands every 5 to 8 s, not only at the end.
 - Write your own idea and lines. The three examples show the shapes only: do not reuse their topics or lines.
 - The question may be one that already worked on other channels (2026-11-26, owner approved): nobody owns a
   question. `.claude/skills/forge-short/proven-questions.md` lists tested ones; on Auto, prefer a question from that
@@ -217,7 +231,10 @@ Rules for every shape:
 - Is there a point-of-view shot of "your" hands, arms or feet when the change shows there?
 - In the last 2 s, is the cost on the body with the person at 30% of the frame height or more?
 - Against the day's other videos: is the script shape, person, set palette and ending kind different?
-- Does the title hold back the answer?
+- Does the title hold back the answer? Do two or more of the last four draft titles start with "What If", and if so,
+  does this one not?
+- Which reaction did the making-of name, and does the last line cause it? Which sentences do not build to it?
+- Are the first three tags `what if`, the subject, one wide word, with no title, `shorts` or `blender` among them?
 - Is the extreme thing visible in frame 0 (with the counter already moving, if there is one)?
 - Which of the three shapes is the script? Is there a "but" where the gift turns into a cost?
 - Does the voice start on the premise, not on "What if"? Are most sentences 10 to 25 words, not scene captions?
