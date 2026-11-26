@@ -28,7 +28,12 @@ test('start body, state words and tones; the page renders its form; no way to th
     assert.equal(m.isActive({ state: 'queued' }), true); assert.equal(m.isActive({ state: 'done' }), false);
 
     const html = renderToStaticMarkup(React.createElement(m.default));
-    for (const must of ['Make a short', 'Start', 'One sentence', 'Route', 'Length', 'Voice', 'Model', 'Channel']) assert.ok(html.includes(must), must);
+    // Owner, 2026-11-26: one button; the sentence and the other choices are behind Advanced.
+    for (const must of ['Make a short', 'Route', 'Channel', 'Advanced']) assert.ok(html.includes(must), must);
+    assert.ok(!html.includes('One sentence'), 'the sentence box is hidden until Advanced is opened');
+    assert.deepEqual(m.buildStartBody({ sentence: '', route: 'unreal', length: 'auto', voice: 'auto', model: 'sonnet', channel: 'c', thinker: 'opus' }),
+      { sentence: '', route: 'unreal', length: 'auto', voice: 'auto', model: 'sonnet', channel: 'c', thinker: 'opus' });
+    assert.equal(m.buildStartBody({ sentence: '', route: 'auto', length: 'auto', voice: 'auto', model: 'sonnet', channel: 'c', thinker: 'none' }).length, 30);
 
     // The page never calls a way out: no import of an uploader or publish call in the box or in its api calls.
     const source = fs.readFileSync(`${clientRoot}/src/components/episode/MakeShort.jsx`, 'utf8');
