@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { killTree } from '../episode/codebuilt/lookCall.js';
-import { MODELS, ROUTES, LENGTHS, buildPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
+import { MODELS, ROUTES, LENGTHS, THINKERS, PLAN_TOOLS, PLAN_FILE, buildPrompt, buildPlanPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
 import { buildPolicy } from './guard.js';
 import { craftSkillFiles, skillZonesOf } from './craftSkills.js';
 import { deriveStage, readPublish, servedFile } from './stage.js';
@@ -101,7 +101,7 @@ export function createForgeShort({
     return {
       routes: ROUTES, lengths: LENGTHS, models: Object.keys(MODELS), defaultModel: 'sonnet', defaultLength: 30, maxSentence: SENTENCE_MAX,
       voices: [{ id: 'auto', who: 'Auto (the skill chooses)' }, ...voices()], channels: channelIds(), channelNames: channelNames(), maxCount: MAX_COUNT,
-      channelDefaults: channelDefaults(),
+      channelDefaults: channelDefaults(), thinkers: THINKERS, defaultThinker: 'opus',
     };
   }
 
@@ -144,7 +144,12 @@ export function createForgeShort({
     let defaults = {}; try { defaults = readForgeShort(channelOf(channel)); } catch { /* none */ }
     let route = String(body.route ?? 'auto').toLowerCase();
     let voice = String(body.voice ?? 'auto');
-    let length = body.length === undefined || body.length === null ? (defaults.length ?? 30) : Number(body.length);
+    // Length "auto" and a thinker go together: only a planner can choose the length (owner, 2026-11-26: one button, Opus does the thinking).
+    const thinker = String(body.thinker ?? 'none').toLowerCase();
+    if (!THINKERS.includes(thinker)) throw new ForgeShortError(400, 'Unknown thinker');
+    const lengthAuto = body.length === 'auto';
+    if (lengthAuto && thinker === 'none') throw new ForgeShortError(400, 'Length Auto needs a thinker');
+    let length = lengthAuto || body.length === undefined || body.length === null ? (defaults.length ?? 30) : Number(body.length);
     if (!ROUTES.includes(route)) throw new ForgeShortError(400, 'Unknown route');
     if (!Object.hasOwn(MODELS, model)) throw new ForgeShortError(400, 'Unknown model');
     if (!LENGTHS.includes(length)) throw new ForgeShortError(400, 'Length must be 30 or 60 seconds');
@@ -154,7 +159,7 @@ export function createForgeShort({
     const made = [];
     for (let n = 0; n < rawCount; n += 1) {
       const { id, draftId } = uniqueId(sentence);
-      const job = { version: 1, id, draftId, sentence, options: { route, length, voice, model, channel }, state: 'queued', createdAt: now(), elapsedMs: 0, attempts: 0 };
+      const job = { version: 1, id, draftId, sentence, options: { route, length, voice, model, channel, ...(thinker !== 'none' ? { thinker, ...(lengthAuto ? { lengthAuto: true } : {}) } : {}) }, ...(thinker !== 'none' ? { phase: 'plan' } : {}), state: 'queued', createdAt: now(), elapsedMs: 0, attempts: 0 };
       jobs.set(id, job);
       save(job);
       made.push(job);
@@ -185,11 +190,12 @@ export function createForgeShort({
       if (!job.sessionId || continued) job.sessionId = crypto.randomUUID();
       const craft = craftSkillsFn();
       writeFence(job, null, craft);
-      const argv = forgeShortArgv({ model: job.options.model, sessionId: job.sessionId, resume, settingsFile: file(job.id, '.settings.json') });
+      const planning = job.phase === 'plan';
+      const argv = forgeShortArgv({ model: planning ? job.options.thinker : job.options.model, sessionId: job.sessionId, resume, settingsFile: file(job.id, '.settings.json'), ...(planning ? { tools: PLAN_TOOLS } : {}) });
       const cmd = commandFor(argv);
       try { job.logFrom = fs.statSync(file(job.id, '.log')).size; } catch { job.logFrom = 0; }
       const out = fs.openSync(file(job.id, '.log'), 'a');
-      const prompt = buildPrompt({ job, root: repo, resume, continued, craftSkills: craft, channel: briefOf(job.options.channel) });
+      const prompt = planning ? buildPlanPrompt({ job, root: repo, resume, continued, channel: briefOf(job.options.channel) }) : buildPrompt({ job, root: repo, resume, continued, craftSkills: craft, channel: briefOf(job.options.channel) });
       try {
         child = spawnImpl(cmd.bin, cmd.args, { cwd: jobDir, env: envFor({ jobDir, jobId: job.id, root: repo, sessionId: job.sessionId }), shell: cmd.shell, windowsHide: true, stdio: ['pipe', out, out] });
       } finally { fs.closeSync(out); }
@@ -239,6 +245,18 @@ export function createForgeShort({
     if (job.cancelRequested) { job.state = 'cancelled'; job.error = undefined; }
     else if (slot.timedOut) job.error = `Stopped after ${Math.round(maxRunMs / 3600000)} hours: the session took too long.`;
     else if (slot.spawnError) job.error = `Could not start the Claude CLI: ${String(slot.spawnError.message).slice(0, 200)}`;
+    else if (result && !result.is_error && code === 0 && job.phase === 'plan') {
+      // The planner is done: take its route and length when they are valid, then start the builder in a session of its own.
+      const plan = readJson(path.join(dirOf(job), PLAN_FILE));
+      if (plan && typeof plan === 'object') {
+        if (job.options.lengthAuto && LENGTHS.includes(plan.length)) job.options.length = plan.length;
+        if (job.options.route === 'auto' && typeof plan.route === 'string' && ROUTES.includes(plan.route) && plan.route !== 'auto') job.options.route = plan.route;
+        job.planDone = true; job.planSummary = resultText.slice(0, 1500);
+      } else job.warnings = [...(job.warnings ?? []), 'The planner ended without a readable plan; the builder chooses the topic itself.'];
+      job.phase = 'build'; job.sessionId = undefined; job.freshTried = undefined; job.endedAt = undefined;
+      save(job);
+      return start(job, { resume: false, continued: false });
+    }
     else if (result && !result.is_error && code === 0) {
       const stage = deriveStage({ jobDir: dirOf(job), draftsDir, draftId: job.draftId, length: job.options.length });
       if (stage.key === 'draft') job.state = 'done';
@@ -311,12 +329,13 @@ export function createForgeShort({
     const jobDir = dirOf(job);
     if (running || job.state === 'stopped' || job.state === 'failed' || job.state === 'done') {
       const stage = deriveStage({ jobDir, draftsDir, draftId: job.draftId, length: job.options.length });
-      v.stage = stage;
+      v.stage = job.phase === 'plan' ? { key: 'plan', label: `planning: topic, length and script (${job.options.thinker})` } : stage;
     }
     if (job.state === 'done') v.title = readPublish(jobDir)?.title ?? null; // the list names a finished video by its title
     if (detail) {
       v.tail = logTail(job).map((l) => { const e = parsed(l); return e ? lineOf(e) : l.slice(0, 300); }).filter(Boolean).slice(-TAIL_LINES);
       v.lastMessage = job.lastMessage ?? null;
+      v.planSummary = job.planSummary ?? null;
       v.publish = readPublish(jobDir);
       v.hasVideo = Boolean(servedFile(jobDir, 'video')); v.hasSheet = Boolean(servedFile(jobDir, 'sheet'));
       v.draftExists = isDir(path.join(draftsDir, `cb-${job.draftId}`));

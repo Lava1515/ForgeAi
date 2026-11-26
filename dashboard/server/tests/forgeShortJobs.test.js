@@ -279,3 +279,24 @@ test('the daily maker: off by default, once per local day (also after a restart)
   const timers = []; const late = createDailyMaker({ create: (b) => { made.push(b); return {}; }, channels: () => list, stateFile: path.join(base, 'daily', 'late.json'), now: () => at(18), setT: (fn, ms) => { timers.push({ fn, ms }); return {}; }, clearT: () => {} });
   late.start(); late.start(); assert.equal(timers.length, 1); timers[0].fn(); assert.equal(made.length, 6); assert.equal(timers.length, 2); late.stop();
 });
+
+// Owner, 2026-11-26: one button, a planner (Opus) thinks first, then the builder makes the video from the plan.
+test('with a thinker the planner runs first in its own session without Bash, its length and route are taken, then the builder runs', async () => {
+  const fsx = make();
+  assert.throws(() => fsx.create({ sentence: '', length: 'auto' }), /needs a thinker/);
+  assert.throws(() => fsx.create({ sentence: '', thinker: 'gpt' }), /Unknown thinker/);
+  const job = fsx.create({ sentence: 'bees plan', route: 'auto', length: 'auto', thinker: 'opus', model: 'sonnet' });
+  assert.equal(fsx.get(job.id).stage.key, 'plan');
+  await until(() => state(fsx, job.id) === 'done');
+  const [plan, build] = calls(job.id);
+  assert.equal(calls(job.id).length, 2);
+  assert.equal(plan.argv[plan.argv.indexOf('--model') + 1], 'opus'); assert.equal(build.argv[build.argv.indexOf('--model') + 1], 'sonnet');
+  assert.doesNotMatch(plan.argv[plan.argv.indexOf('--tools') + 1], /Bash|Edit/); assert.match(build.argv[build.argv.indexOf('--tools') + 1], /Bash/);
+  assert.notEqual(plan.argv[plan.argv.indexOf('--session-id') + 1], build.argv[build.argv.indexOf('--session-id') + 1]);
+  assert.match(build.prompt, /plan\/PLAN\.md/); assert.match(build.prompt, /Length: 60 seconds/); assert.match(build.prompt, /Route: unreal/);
+  assert.deepEqual([fsx.get(job.id).options.length, fsx.get(job.id).options.route], [60, 'unreal']);
+  // a planner that leaves no plan does not stop the video: the builder chooses for itself and the job says so
+  const bare = fsx.create({ sentence: 'noplan bees', thinker: 'opus' });
+  await until(() => state(fsx, bare.id) === 'done');
+  assert.doesNotMatch(calls(bare.id)[1].prompt, /plan\/PLAN\.md/); assert.match(fsx.get(bare.id).warnings.join(' '), /without a readable plan/);
+});

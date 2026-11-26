@@ -23,12 +23,16 @@ export const MODEL_LABELS = Object.freeze({ sonnet: 'Sonnet', opus: 'Opus', fabl
 const FIELD = 'rounded-lg bg-ink-900 border border-ink-700 px-3 py-2 text-sm text-ink-100';
 
 /** Body of POST /api/forge-short/jobs. The server checks everything again; an empty sentence is allowed (the skill then picks a topic). */
-export function buildStartBody({ sentence, route, length, voice, model, channel, count }) {
+export function buildStartBody({ sentence, route, length, voice, model, channel, count, thinker }) {
   const text = String(sentence ?? '').trim();
   const many = Math.min(5, Math.max(1, Math.floor(Number(count)) || 1));
+  const thinks = Boolean(thinker) && thinker !== 'none';
+  // Length "auto" is the planner's choice; without a planner it means the standard 30 s.
+  const len = length === 'auto' ? (thinks ? 'auto' : 30) : Number(length);
   // "How many" counts only while the sentence is empty (the server refuses it otherwise)
-  return { sentence: text, route, length: Number(length), voice, model, channel, ...(!text && many > 1 ? { count: many } : {}) };
+  return { sentence: text, route, length: len, voice, model, channel, ...(thinks ? { thinker } : {}), ...(!text && many > 1 ? { count: many } : {}) };
 }
+export const THINKER_LABELS = Object.freeze({ opus: 'Opus thinks first', fable: 'Fable thinks first', sonnet: 'Sonnet thinks first', none: 'Off (the builder decides)' });
 
 /** The form values a channel asks for (its forge_short field); a voice that is no longer in the list stays on Auto. */
 export function channelFormDefaults(options, channel) {
@@ -60,7 +64,7 @@ function Facts({ job, options }) {
   const o = job.options;
   return (
     <div className="flex flex-wrap gap-1.5">
-      <Badge>{ROUTE_LABELS[o.route] ?? o.route}</Badge><Badge>{o.length} s</Badge><Badge>voice: {o.voice === 'auto' ? 'Auto' : voiceName(options, o.voice)}</Badge><Badge>{MODEL_LABELS[o.model] ?? o.model}</Badge><Badge>for {channelName(options, o.channel)}</Badge>
+      <Badge>{ROUTE_LABELS[o.route] ?? o.route}</Badge><Badge>{o.lengthAuto && job.state === 'queued' ? 'length: Auto' : `${o.length} s`}</Badge>{o.thinker && <Badge>plan: {MODEL_LABELS[o.thinker] ?? o.thinker}</Badge>}<Badge>voice: {o.voice === 'auto' ? 'Auto' : voiceName(options, o.voice)}</Badge><Badge>{MODEL_LABELS[o.model] ?? o.model}</Badge><Badge>for {channelName(options, o.channel)}</Badge>
     </div>
   );
 }
@@ -131,7 +135,8 @@ export default function MakeShort() {
   const [jobs, setJobs] = useState([]);
   const [details, setDetails] = useState({});
   const [openIds, setOpenIds] = useState([]);
-  const [form, setForm] = useState({ sentence: '', route: 'auto', length: 30, voice: 'auto', model: 'sonnet', channel: 'default', count: 1 });
+  const [form, setForm] = useState({ sentence: '', route: 'auto', length: 'auto', voice: 'auto', model: 'sonnet', thinker: 'opus', channel: 'default', count: 1 });
+  const [advanced, setAdvanced] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -169,7 +174,8 @@ export default function MakeShort() {
   };
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   // Choosing a channel sets route, length and voice to that channel's defaults; the owner can still change them.
-  const pickChannel = (e) => { const channel = e.target.value; setForm((f) => ({ ...f, channel, ...channelFormDefaults(options, channel) })); };
+  // The length stays as it is while a planner is on: on Auto the planner chooses it inside the channel's rules.
+  const pickChannel = (e) => { const channel = e.target.value; setForm((f) => { const { length, ...rest } = channelFormDefaults(options, channel); return { ...f, channel, ...rest, ...(f.thinker === 'none' && length ? { length } : {}) }; }); };
   // The daily switch saves through the channel update API (the whole forge_short field is sent back with daily.enabled changed).
   const switchDaily = (d) => act(async () => {
     const current = options?.channelDefaults?.[d.channel] ?? {};
@@ -180,22 +186,15 @@ export default function MakeShort() {
   return (
     <Panel title="Make a short" className="space-y-4" data-make-short>
       <p className="text-xs text-ink-400">
-        Type one sentence (or leave it empty) and press Start. One Claude session makes the whole short by hand with the forge-short skill, which takes about an hour, and leaves it
-        as a draft in the Library. One job runs at a time; the others wait in line. Nothing here publishes.
+        Pick the channel and the kind of video, then press the button. {form.thinker !== 'none' ? `${MODEL_LABELS[form.thinker]} first chooses the topic and the length and writes the script from what works on the channel and what people watch now; then ${MODEL_LABELS[form.model]} builds the video.` : `${MODEL_LABELS[form.model]} chooses the topic and builds the video.`}{' '}
+        It takes about an hour and ends as a draft in the Library. One job runs at a time; the others wait in line. Nothing here publishes.
       </p>
       {error && <Banner tone="error" onDismiss={() => setError('')}>{error}</Banner>}
       <form onSubmit={start} className="space-y-3">
-        <label className="flex flex-col gap-1 text-xs text-ink-300">
-          One sentence (optional)
-          <input className={`w-full ${FIELD}`} maxLength={options?.maxSentence ?? 300} value={form.sentence} onChange={set('sentence')} placeholder="What if every bee disappeared? (empty: the skill picks a topic)" aria-label="One sentence" />
-        </label>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-end gap-3">
           {[
-            ['Route', 'route', (options?.routes ?? ['auto']).map((r) => [r, ROUTE_LABELS[r] ?? r])],
-            ['Length', 'length', (options?.lengths ?? [30, 60]).map((l) => [l, `${l} s`])],
-            ['Voice', 'voice', (options?.voices ?? [{ id: 'auto', who: 'Auto' }]).map((v) => [v.id, v.who])],
-            ['Model', 'model', (options?.models ?? ['sonnet']).map((m) => [m, MODEL_LABELS[m] ?? m])],
             ['Channel', 'channel', (options?.channels ?? ['default']).map((c) => [c, channelName(options, c)])],
+            ['Route', 'route', (options?.routes ?? ['auto']).map((r) => [r, ROUTE_LABELS[r] ?? r])],
           ].map(([label, key, items]) => (
             <label key={key} className="flex flex-col gap-1 text-xs text-ink-300 min-w-[8rem] max-w-full">
               {label}
@@ -204,7 +203,36 @@ export default function MakeShort() {
               </select>
             </label>
           ))}
+          <Button type="submit" variant="primary" icon={Play} loading={busy} disabled={!options}>{anyActive ? 'Add to the line' : 'Make a short'}</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setAdvanced((v) => !v)} aria-expanded={advanced}>{advanced ? 'Hide advanced' : 'Advanced'}</Button>
         </div>
+        {advanced && (
+          <div className="space-y-3 rounded-lg border border-ink-800 p-3" data-make-short-advanced>
+            <label className="flex flex-col gap-1 text-xs text-ink-300">
+              One sentence (optional)
+              <input className={`w-full ${FIELD}`} maxLength={options?.maxSentence ?? 300} value={form.sentence} onChange={set('sentence')} placeholder="What if every bee disappeared? (empty: the topic is chosen for you)" aria-label="One sentence" />
+            </label>
+            <div className="flex flex-wrap gap-3">
+              {[
+                ['Thinking', 'thinker', (options?.thinkers ?? ['none']).map((t) => [t, THINKER_LABELS[t] ?? t])],
+                ['Length', 'length', [['auto', 'Auto'], ...(options?.lengths ?? [30, 60]).map((l) => [l, `${l} s`])]],
+                ['Voice', 'voice', (options?.voices ?? [{ id: 'auto', who: 'Auto' }]).map((v) => [v.id, v.who])],
+                ['Model', 'model', (options?.models ?? ['sonnet']).map((m) => [m, `${MODEL_LABELS[m] ?? m} builds`])],
+              ].map(([label, key, items]) => (
+                <label key={key} className="flex flex-col gap-1 text-xs text-ink-300 min-w-[8rem] max-w-full">
+                  {label}
+                  <select className={FIELD} value={form[key]} onChange={set(key)} aria-label={label}>
+                    {items.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                  </select>
+                </label>
+              ))}
+              <label className="flex flex-col gap-1 text-xs text-ink-300 w-24">
+                How many
+                <input type="number" min={1} max={options?.maxCount ?? 5} className={FIELD} value={form.sentence.trim() ? 1 : form.count} disabled={Boolean(form.sentence.trim())} onChange={set('count')} aria-label="How many" title="Only when the sentence is empty: a different topic is chosen for each" />
+              </label>
+            </div>
+          </div>
+        )}
         {(options?.daily ?? []).map((d) => (
           <div key={d.channel} className="flex items-center gap-3 flex-wrap text-xs text-ink-300" data-make-short-daily={d.channel}>
             <span>Every day at {d.time}: {d.count} {d.count === 1 ? 'short' : 'shorts'} for {d.name}</span>
@@ -218,11 +246,6 @@ export default function MakeShort() {
             <a className="underline" href="#/voices">the Voices page</a> to use {waitingVoices === 1 ? 'it' : 'one'} here.
           </p>
         )}
-        <label className="flex flex-col gap-1 text-xs text-ink-300 w-24">
-            How many
-            <input type="number" min={1} max={options?.maxCount ?? 5} className={FIELD} value={form.sentence.trim() ? 1 : form.count} disabled={Boolean(form.sentence.trim())} onChange={set('count')} aria-label="How many" title="Only when the sentence is empty: the skill picks a different topic for each" />
-          </label>
-        <Button type="submit" variant="primary" icon={Play} loading={busy} disabled={!options}>{anyActive ? 'Add to the line' : 'Start'}</Button>
       </form>
       <div className="space-y-3" data-make-short-jobs>
         {jobs.length === 0 && <p className="text-xs text-ink-500">No shorts made from this box yet.</p>}

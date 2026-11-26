@@ -29,6 +29,12 @@ const say = (text) => emit({ type: 'assistant', message: { content: [{ type: 'te
 const done = (text) => { emit({ type: 'result', subtype: 'success', is_error: false, result: text, session_id: sid }); process.exit(0); };
 const stop = (text, code = 1) => { emit({ type: 'result', subtype: 'error', is_error: true, result: text, session_id: sid }); process.exit(code); };
 
+// The planner session (its prompt says so): it writes only the plan, then ends.
+if (/as the PLANNER/.test(prompt)) {
+  await sleep(step); write('plan/PLAN.md', '# Plan');
+  if (!/noplan/.test(sentence)) write('plan/plan.json', JSON.stringify({ topic: 'bees', route: 'unreal', length: 60, title: 'T', tags: [], narration: [] }));
+  done('Plan: bees, unreal, 60 s.');
+}
 if (/crash/.test(sentence)) { await sleep(step); process.stdout.write('boom: something broke\n'); process.exit(1); }
 if (/slow/.test(sentence)) {
   const kid = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });
