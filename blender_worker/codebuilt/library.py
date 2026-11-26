@@ -273,23 +273,23 @@ _POSES = {
                        head=(0.12, 0.0, 0.0), shrug=0.1, hands="spread"),
     "grab": dict(_arms(((-0.05, 0.92, 0.2), (0.5, 0.0, -0.8))), root=(0.0, 0.08, -0.06), lean=(0.3, 0.0, 0.0),
                  head=(-0.12, 0.0, 0.0), foot_L=(0.0, 0.1, 0.0), foot_R=(0.0, -0.12, 0.0), hands="fist"),
-    "reach": dict(hand_R=(0.12, 1.0, 0.62), pole_R=(0.4, 0.0, -0.9), hand_L=(0.95, -0.4, -0.2), pole_L=(0.5, -0.6, -0.4),
+    "reach": dict(hand_R=(0.12, 1.0, 0.62), pole_R=(0.4, 0.0, -0.9), hand_L=(0.3, -0.45, -0.7), pole_L=(0.3, -0.9, -0.2),
                   roll_R=0.0, root=(0.0, 0.1, -0.03), lean=(0.28, 0.0, 0.25), head=(-0.2, -0.1, 0.0),
                   foot_L=(0.0, -0.15, 0.0), foot_R=(0.0, 0.25, 0.0), hands="spread"),
     "crouch": dict(_arms(((0.2, 0.55, -0.55), (0.7, 0.2, -0.3))), root=(0.0, -0.1, -0.34), lean=(0.5, 0.0, 0.0),
                    head=(-0.35, 0.0, 0.0), foot_L=(0.05, 0.0, 0.0), foot_R=(-0.05, 0.0, 0.0), knee=(0.2, 1.0, 0.0),
                    hands="relaxed"),
-    "brace": dict(hand_L=(0.95, 0.15, 0.05), pole_L=(0.4, -0.5, -0.4), hand_R=(0.7, 0.5, -0.55), pole_R=(0.5, -0.3, -0.5),
+    "brace": dict(hand_L=(0.4, 0.7, -0.15), pole_L=(0.8, -0.3, -0.5), hand_R=(0.3, 0.6, -0.3), pole_R=(0.8, -0.3, -0.5),
                   root=(0.0, 0.03, -0.14), lean=(0.12, -0.22, 0.12),
                   head=(0.0, 0.0, -0.1), foot_L=(0.2, 0.05, 0.0), foot_R=(-0.2, -0.05, 0.0), knee=(0.4, 1.0, 0.0),
                   hands="spread"),
-    "stagger": dict(hand_L=(0.95, 0.2, 0.15), pole_L=(0.5, -0.4, -0.5), hand_R=(-0.1, 0.62, -0.2), pole_R=(0.7, 0.0, -0.8),
+    "stagger": dict(hand_L=(0.5, 0.55, 0.2), pole_L=(0.8, -0.2, -0.6), hand_R=(-0.1, 0.62, -0.2), pole_R=(0.7, 0.0, -0.8),
                     roll_R=0.0, root=(0.0, -0.1, -0.08), lean=(-0.2, 0.2, 0.28), head=(-0.1, -0.25, -0.2),
                     foot_L=(0.06, 0.12, 0.0), foot_R=(0.0, -0.32, 0.06), hands="spread"),
     "fall_back": dict(_arms(((0.75, 0.35, 0.7), (0.6, 0.2, -0.5)), ((0.7, 0.45, 0.55), (0.6, 0.2, -0.5))),
                       root=(0.0, -0.1, -0.12), lean=(-0.55, 0.0, 0.0), head=(-0.3, 0.0, 0.1),
                       foot_L=(0.1, 0.4, 0.28), foot_R=(-0.05, 0.12, 0.08), knee=(0.2, 1.0, 0.0), hands="spread"),
-    "look_at_hands": dict(_arms(((-0.2, 0.85, -0.05), (0.5, -0.2, -0.9))), roll_L=1.2, roll_R=1.2, root=(0.0, 0.0, -0.02),
+    "look_at_hands": dict(_arms(((-0.1, 0.8, -0.28), (0.3, -0.2, -1.0))), roll_L=1.45, roll_R=1.45, root=(0.0, 0.0, -0.02),
                           lean=(0.12, 0.0, 0.0), head=(0.5, 0.0, 0.0), hands="relaxed"),
     "clutch_chest": dict(hand_L=(-0.22, 0.2, -0.1), pole_L=(0.9, -0.2, -0.5), hand_R=(-0.18, 0.24, -0.02),
                          pole_R=(0.9, -0.2, -0.4), root=(0.0, 0.0, -0.05), lean=(0.22, 0.0, 0.0), head=(0.2, 0.0, 0.0),
@@ -552,7 +552,7 @@ def react_person(root, pose, amount=1.0, to=None, blend=0.0, face=None, face_amo
 _POV_HIDE = re.compile(r"hair|long|short|bob|afro|bun|braid|ponytail|eyebrow|eyelash|beard|mustache|hat|cap|helmet|glasses", re.I)
 
 
-def pov_hands(root, cam, look_down_deg=40.0, lens=26.0, hide_head=True):
+def pov_hands(root, cam, look_down_deg=40.0, lens=20.0, hide_head=True):
     """Point of view: put camera `cam` at the person's eyes, looking down at their own hands, arms or feet.
 
     The view turns with the root (not with the head's nod) and looks `look_down_deg` below level. Pair it with
