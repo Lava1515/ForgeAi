@@ -29,6 +29,13 @@ views): his narration runs at the same speed as ours, but his sentences are 15 t
 counter. Our videos also never cost "you" anything ("Nothing breaks. Nothing hurts."). The rules marked (2026-11-25)
 come from that.
 
+Picture study and corrected numbers (2026-11-26, `output/agent-jobs/whatif-research-1126/B-visuals/REPORT.md`; small
+samples, +-3 shots): in 5 Zack D. Films shorts 69% of the shots are close-up or closer (ours 27%), the body visibly
+reacts in 34% of the shots (ours 15%), and a full-body person fills 30 to 60% of the frame height (ours 8 to 25%). Our
+videos stood a small, blank-faced figure in the arms-out rest pose and never reacted. On 2026-11-26 our 30 s unreal
+shorts had 1,058 to 2,655 views, and a video keeps gaining for about three days: judge a video at 72 hours, not
+before. The rules marked (2026-11-26) come from that study.
+
 ## The idea must pass all of these
 0. **It happens to "your" body, and frame 0 shows the change on the body (2026-11-24).** The impossible thing
    changes "your" body or senses, or puts "you" in danger, so a viewer would wince, gasp or laugh in the first two
@@ -37,7 +44,8 @@ come from that.
    things, household advice, objects with no person, far-away events that only happen to the planet. Body topics
    stay clean: no blood, open wounds or organs spilling out (gore is still forbidden), and nothing a viewer could copy
    to hurt themselves.
-   The library people are surface meshes with no inside and no face rig. Anything inside the body (a glowing heart,
+   The library people are surface meshes with no inside, but the face (jaw, eyelids, brows, mouth corners) and the
+   fingers are rigged (2026-11-26); `library.react_person` drives them. Anything inside the body (a glowing heart,
    bones, veins) you build yourself from simple stylized shapes placed inside a semi-transparent or X-ray copy of
    the person; it reads as a cartoon diagram, not anatomy. If you cannot build the inside convincingly, pick a topic
    that shows on the outside (size, speed, glow, surface).
@@ -53,7 +61,8 @@ come from that.
 4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start. It never
    goes back down until the loop.
 5. It works on mute.
-6. Not a title already in `output/drafts/*/metadata.json`, and not another channel's title or script.
+6. Not a title already in `output/drafts/*/metadata.json`, and not another channel's title wording or script
+   (2026-11-26: the question itself may be one that already worked elsewhere, see "Rules for every shape").
 
 Still forbidden: gore, weapons as the subject, politics, real living people, brands, medical advice. SKILL.md's
 "Calm words for danger" does not apply to the imagined harm to "you" in this route: the cost may be said plainly
@@ -70,22 +79,47 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - **Hook text from frame 0 (2026-11-24).** The what-if question, 3 to 7 words, big, in the upper middle, on screen for
   the first 2 to 2.5 s ("WHAT IF YOUR SKIN WENT CLEAR?"). On-screen text may be all caps; the title may not. It works
   on mute and tells a swiping viewer what this is.
-- **Close on the body and the reaction (2026-11-24).** At least 3 shots are close: the hands, the skin, the part that
-  changes, or the head and shoulders. The library faces cannot change expression, so the reaction is in the body and
-  the camera. `library.pose_person` swings whole arms and legs forward or back (`arms`, `legs`, radians; no elbows),
-  holds the arms out (`arms_down=0`) or down, and turns the head left or right (`head_yaw`): arms thrown forward or
-  up, arms out for balance, head snapping round. Recoil, tilt and tumble come from rotating the pivot empty. The
-  camera pushes in at the worst moments. A wide shot with a small figure may set the scale, at most twice.
-  A point-of-view shot (2026-11-25), looking down at "your" own hands, arms or feet as they change, gets round the
-  fixed faces and puts the viewer inside the body; use at least one when the change shows on the hands or skin.
-- **Not one small place.** 8 to 12 sets for 30 s, a new set or scale every 2 to 3 seconds. The first two shots must
-  not look alike (colour, framing or pose must change).
+- **Close on the body and the reaction (2026-11-24; rewritten 2026-11-26).** The person has elbows, knees, a face and
+  fingers, so "you" acts in every shot. Each rule below can be checked by counting on the contact sheet:
+  1. At least 60% of the shots are waist-up or tighter: the face, the hands, the changing body part, a point of view,
+     or an inside-the-body cutaway.
+  2. In a full-body shot the person is at least 30% of the frame height. A smaller figure is allowed once, as a
+     scale reveal.
+  3. Frame 0 shows the changed body part close up, or the face already mid-reaction. Never a person standing neutral.
+  4. In every shot where something happens to "you", the body reacts with a named `react_person` pose that starts on
+     the event word. At least one reaction every 5 s. The arms-out rest pose never appears; use "stand" between
+     reactions, and never for more than about 1.5 s without a move.
+  5. The face: at least 4 shots show the face at 20% of the frame height or more, with a `face` set, and it changes
+     with the events (gasp, wince, scream, eyes shut).
+  6. Each cut changes the framing size. Never three shots in a row at the same size.
+  7. When the idea has a mechanism or an inside, 2 to 4 cutaways to it (X-ray, cross-section, macro).
+  8. At least one point-of-view shot of "your" own hands, arms or feet, with `pov_hands`, when the change shows there.
+  9. The last 2 s before the loop return show the cost on the body, the person at 30% of the frame height or more.
+  Helpers (all in `library.py`, pure functions of their arguments, call them every frame): `react_person(root, pose,
+  amount, to, blend, face, face_amount, hands, head_yaw)` with `pose` and `to` from `REACTIONS` (stand, flinch,
+  cover_face, grab, reach, crouch, brace, stagger, fall_back, look_at_hands, clutch_chest, clutch_head, shiver),
+  `face` from `FACES` (neutral, gasp, wince, scream, eyes_shut), `hands` from `HANDS` (relaxed, fist, spread,
+  claw). `blend` 0 to 1 moves from `pose` to `to`. `pov_hands(root, cam)` puts the camera at the person's eyes,
+  looking down at the hands (pair it with "look_at_hands" or any pose that holds the hands in front); call
+  `pov_hands_off(root)` in the next shot to show the hair again. Example, a flinch that turns into covering the face
+  on the word "flash":
+  `library.react_person(you, "flinch", to="cover_face", blend=ease((t - t_flash) / 0.25), face="gasp", hands="fist")`
+  Recoil, tilt and tumble still come from rotating the pivot empty (the fall poses only shape the body); the camera
+  pushes in at the worst moments.
+- **Not one small place.** 6 to 10 sets for 30 s (2026-11-26; was 8 to 12; for 60 s, 12 to 20 proportionally), a new
+  picture every 2 to 3 seconds. A close shot of the body or a point-of-view shot counts as a new picture: spend the
+  set-building time you save on the person. The first two shots must not look alike (colour, framing or pose must
+  change).
+- **No template (2026-11-26).** YouTube's monetization rule is against mass-produced videos with the same setup and
+  outcome (`output/agent-jobs/whatif-research-1126/C-growth/REPORT.md`). Across a day's videos vary the script shape,
+  the person, the sets and the palette, the kind of ending, and whether there is a counter. Do not reuse a set from an
+  earlier draft.
 - **Dark and neon is allowed** for the unreal parts. Keep the person readable with a rim light.
 - **The counter, when there is one,** is big, top left, always on. If it cannot honestly run in real time, make it a
   story clock that spins up at the cuts, and say so in the making-of. In the loop shot it counts back to frame 0's
   value. Without a counter, leave the top-left box out.
 - **Length.** When 30 s is asked, this route makes 30 to 37 s (80 to 95 words); the 30 s unreal shorts did best on
-  ForgeIf and Zack D. Films' best run 29 to 41 s. If 60 s is asked for: 150 to 170 words and 16 to 22 sets, the same
+  ForgeIf and Zack D. Films' best run 29 to 41 s. If 60 s is asked for: 150 to 170 words and 12 to 20 sets, the same
   rule of a new set or scale every 2 to 3 seconds, and say in the making-of that 30 s is the tested length.
 - **Title (2026-11-24; overrides `codebuilt-publish` for this route).** A what-if question of 4 to 8 words with one
   emoji at the end that fits the feeling: "What If Your Skin Turned See-Through? 😳". Never the answer or a second
@@ -132,11 +166,15 @@ Rules for every shape:
   not a run of statistics. Numbers as words in the voice text, digits on screen.
 - 80 to 95 words when 30 s is asked; the voice speaks about 2.6 to 2.8 words a second.
 - The last line is the payoff, as "The ending answers the question" says.
-- Write your own idea and lines. The three examples show the shapes only: do not reuse their topics or lines, and
-  never reuse another channel's script or topic list.
+- Write your own idea and lines. The three examples show the shapes only: do not reuse their topics or lines.
+- The question may be one that already worked on other channels (2026-11-26, owner approved): nobody owns a
+  question. `.claude/skills/forge-short/proven-questions.md` lists tested ones; on Auto, prefer a question from that
+  list that is not yet in `output/drafts`. Never take another channel's title wording, script lines, shots,
+  character, model or look, and never a title already in our drafts.
 
 ## How to build it (worked in all five)
-- "You" is a library person: `library.model(col, "person_adult_f_01", height=1.0)` and `library.pose_person(...)`
+- "You" is a library person: `library.model(col, "person_adult_f_01", height=1.0)`, then `library.react_person(...)`
+  and `library.pov_hands(...)` every frame (`pose_person` only swings limbs: use it for bystanders)
   (ids `person_adult_f_01..03`, `person_adult_m_01..03`; CC0). Do not use the same person as the last few drafts.
   Parent it to a pivot empty at z = 0.5 so it can tumble around its middle.
 - Keep the person 1 unit tall at the origin. Each set has a root that may scale or move around the person, and a rig
@@ -144,6 +182,8 @@ Rules for every shape:
   change per frame, and every frame renders alone in any process.
 - Light each set with area lights in its rig, not a sun; the HDRI only at low strength for reflections. If the sets
   wash out under AgX, cut the example's light energies to about half.
+- In the making-of, list per shot the framing size (wide / full / waist-up / close / point of view / cutaway) and
+  the `react_person` pose and face name.
 - Show the person's face or the action from the side. A shot with the person's back to the camera was the weakest
   shot of the example.
 - Something passes close to the lens in the unreal shots, for depth: move it straight toward the camera, within
@@ -167,7 +207,16 @@ Rules for every shape:
 
 ## Judge round, extra questions
 - Does frame 0 show the change on "your" body? Is the hook text on screen from frame 0?
-- Are at least 3 shots close on the hands, the head and shoulders, or the changing body part, and does the pose react?
+- Count on the contact sheet: how many shots are waist-up or tighter? At least 60%?
+- How many full-body shots have the person under 30% of the frame height? At most one, as a scale reveal?
+- Is frame 0 the changed body part close up or a face mid-reaction (not a neutral standing person)?
+- How many seconds pass between two named reactions? Over 5 s anywhere? Does the arms-out rest pose appear anywhere?
+- How many shots show the face at 20% of the frame height or more with a face set? At least 4, and does it change?
+- Does any cut keep the same framing size, or do three shots in a row share one?
+- If the idea has an inside or a mechanism, how many cutaways (2 to 4)?
+- Is there a point-of-view shot of "your" hands, arms or feet when the change shows there?
+- In the last 2 s, is the cost on the body with the person at 30% of the frame height or more?
+- Against the day's other videos: is the script shape, person, set palette and ending kind different?
 - Does the title hold back the answer?
 - Is the extreme thing visible in frame 0 (with the counter already moving, if there is one)?
 - Which of the three shapes is the script? Is there a "but" where the gift turns into a cost?
