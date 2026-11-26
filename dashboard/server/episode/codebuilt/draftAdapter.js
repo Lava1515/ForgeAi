@@ -249,7 +249,7 @@ export function releaseEvidence({ factCheck, requestedDuration, duration, videoT
   return out;
 }
 
-// Tags for a draft. A tag over 32 characters is dropped, never cut: a cut tag ("what if your body turned to glas")
+// Tags for a draft. A tag over 30 characters is dropped, never cut: a cut tag ("what if your body turned to glas")
 // went out as a visible description hashtag (2026-11-26). Tags that do nothing on YouTube are dropped too.
 const USELESS_TAGS = new Set(['shorts', 'short', 'youtubeshorts', 'fyp', 'foryou', 'viral', 'trending']);
 export function cleanDraftTags(list) {
@@ -259,7 +259,7 @@ export function cleanDraftTags(list) {
   for (const raw of list) {
     const tag = typeof raw === 'string' ? raw.replace(/[ -<>#]/g, '').replace(/\s+/g, ' ').trim() : '';
     const key = tag.toLowerCase().replace(/\s+/g, '');
-    if (!tag || tag.length > 32 || USELESS_TAGS.has(key) || seen.has(key)) continue;
+    if (!tag || tag.length > 30 || USELESS_TAGS.has(key) || seen.has(key)) continue;
     seen.add(key);
     tags.push(tag);
   }

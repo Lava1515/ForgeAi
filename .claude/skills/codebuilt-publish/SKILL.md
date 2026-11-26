@@ -20,10 +20,10 @@ The title and tags are written after the video is built, from the topic, the pre
 
 ## Tags
 
-- 6 to 12, lowercase, no `#`. One to three words each, under 30 characters; a longer tag is dropped by the draft
+- 6 to 12, lowercase, no `#`. One to three words each, 30 characters or fewer; a longer tag is dropped by the draft
   code. Words may have spaces: the Publish box joins them (suspension bridge goes out as suspensionbridge).
 - The first three become the hashtags shown above the title, the first five go into the description. Put the exact
-  subject first, the wider topic third.
+  subject first, the wider topic third (route "unreal" has its own order in `unreal.md`, which wins there).
 - Never the whole title as a tag.
 - About half name the exact subject (places, objects, people, events, and a common misspelling if there is one), a few the wider topic, two or three broad search terms.
 - Never "fyp", "viral", "foryou", "shorts", "trending" (the draft code drops them), and never a word for how the

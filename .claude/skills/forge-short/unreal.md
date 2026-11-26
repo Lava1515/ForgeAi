@@ -129,7 +129,8 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   more start with "What If", write this one as a statement or another question that still holds back the answer:
   "Your Skin Is Now A Magnet 🧲", "You Can Never Blink Again 😳", "Eyes In Your Palms 👀". Otherwise a what-if
   question is fine: "What If Your Skin Turned See-Through? 😳". The on-screen hook text still asks the what-if.
-- **Tags (2026-11-26).** 8 to 12, each one to three words and under 30 characters. The first three become the
+- **Tags (2026-11-26; overrides `codebuilt-publish` for this route).** 8 to 12, each one to three words and 30
+  characters or fewer. The first three become the
   hashtags a viewer sees above the title, so order them: `what if`, then the subject in two words (`glass body`),
   then one wide word (`human body`, `science`). Never the title as a tag, never `shorts`, `blender`, `unreal what if`
   or another word for how we made it.
