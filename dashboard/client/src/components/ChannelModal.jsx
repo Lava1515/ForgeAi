@@ -67,6 +67,16 @@ export default function ChannelModal({
       : (channel?.profile?.avoid || '')
   );
 
+  // "Make a short defaults" (channel field forge_short). '' means not set. The daily On/Off switch lives on the Make a short page.
+  const fs0 = channel?.forge_short ?? {};
+  const [fsRoute, setFsRoute] = useState(fs0.route || '');
+  const [fsLength, setFsLength] = useState(fs0.length ? String(fs0.length) : '');
+  const [fsVoice, setFsVoice] = useState(fs0.voice || '');
+  const [fsCount, setFsCount] = useState(fs0.daily?.count ? String(fs0.daily.count) : '');
+  const [fsTime, setFsTime] = useState(fs0.daily?.time || '');
+  const [fsOptions, setFsOptions] = useState(null);
+  useEffect(() => { api.getForgeShortOptions().then(setFsOptions).catch(() => {}); }, []);
+
   const [activeTab, setActiveTab] = useState('general'); // 'general' | 'keys'
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
@@ -106,6 +116,11 @@ export default function ChannelModal({
       setVideoTypes(Array.isArray(channel.video_types) ? channel.video_types : CHANNEL_VIDEO_TYPES.map(({ id }) => id));
       setGrowthProfilePrompts(channel.growth_profile_prompts === true);
       setGrowthTopicPicking(channel.growth_topic_picking === true);
+      setFsRoute(channel.forge_short?.route || '');
+      setFsLength(channel.forge_short?.length ? String(channel.forge_short.length) : '');
+      setFsVoice(channel.forge_short?.voice || '');
+      setFsCount(channel.forge_short?.daily?.count ? String(channel.forge_short.daily.count) : '');
+      setFsTime(channel.forge_short?.daily?.time || '');
       setNiche(channel.profile?.niche || '');
       setLanguage(channel.profile?.language || 'en');
       setAvoid(
@@ -132,6 +147,7 @@ export default function ChannelModal({
       setVideoTypes(CHANNEL_VIDEO_TYPES.map(({ id }) => id));
       setGrowthProfilePrompts(false);
       setGrowthTopicPicking(false);
+      setFsRoute(''); setFsLength(''); setFsVoice(''); setFsCount(''); setFsTime('');
       setNiche('');
       setLanguage('en');
       setAvoid('');
@@ -186,7 +202,15 @@ export default function ChannelModal({
           avoid: avoidPhrases,
         };
 
+    // Only what was filled in is sent; the daily On/Off stays as it is. All empty on a channel that had none: the field is left out.
+    const oldDaily = channel?.forge_short?.daily ?? {};
+    const dailyNew = { ...(typeof oldDaily.enabled === 'boolean' ? { enabled: oldDaily.enabled } : {}), ...(fsCount ? { count: Number(fsCount) } : {}), ...(fsTime ? { time: fsTime } : {}) };
+    const forgeShort = {
+      ...(fsRoute ? { route: fsRoute } : {}), ...(fsLength ? { length: Number(fsLength) } : {}), ...(fsVoice ? { voice: fsVoice } : {}),
+      ...(Object.keys(dailyNew).length ? { daily: dailyNew } : {}),
+    };
     const payload = {
+      ...(Object.keys(forgeShort).length ? { forge_short: forgeShort } : (channel?.forge_short ? { forge_short: null } : {})),
       name: name.trim(),
       description: description.trim(),
       genre: effectiveGenre,
@@ -405,6 +429,30 @@ export default function ChannelModal({
                   Up to 10 short phrases (topics to stay away from), entered one per line.
                 </p>
               </div>
+
+              <fieldset className="grid grid-cols-2 sm:grid-cols-5 gap-3" data-forge-short-defaults>
+                <legend className="block text-xs font-medium text-ink-300 mb-2">Make a short defaults (empty = not set)</legend>
+                {[
+                  ['Route', fsRoute, setFsRoute, [['', 'Not set'], ...(fsOptions?.routes ?? ['auto', 'unreal']).map((r) => [r, r])]],
+                  ['Length', fsLength, setFsLength, [['', 'Not set'], ['30', '30 s'], ['60', '60 s']]],
+                  ['Voice', fsVoice, setFsVoice, [['', 'Not set'], ...(fsOptions?.voices ?? []).map((v) => [v.id, v.who.split(' (')[0]])]],
+                  ['Daily shorts (1 to 4)', fsCount, setFsCount, [['', 'Not set'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']]],
+                ].map(([label, value, setter, items]) => (
+                  <div key={label}>
+                    <label className="block text-xs font-medium text-ink-300 mb-1.5">{label}</label>
+                    <select value={value} onChange={(e) => setter(e.target.value)} className="w-full px-3.5 py-2.5 bg-ink-950 border border-ink-800 rounded-xl text-sm text-ink-100 focus:outline-none focus:border-ember-500/70 transition shadow-inner">
+                      {items.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                    </select>
+                  </div>
+                ))}
+                <div>
+                  <label className="block text-xs font-medium text-ink-300 mb-1.5">Daily time (07:00 to 20:59)</label>
+                  <input type="time" min="07:00" max="20:59" value={fsTime} onChange={(e) => setFsTime(e.target.value)} className="w-full px-3.5 py-2.5 bg-ink-950 border border-ink-800 rounded-xl text-sm text-ink-100 focus:outline-none focus:border-ember-500/70 transition shadow-inner" />
+                </div>
+                <p className="col-span-2 sm:col-span-5 text-[11px] text-ink-400">
+                  Used by the Make a short page: Auto picks this route and voice for this channel. The daily switch is on that page and is off until you press it; it makes drafts only.
+                </p>
+              </fieldset>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <fieldset className="sm:col-span-3">

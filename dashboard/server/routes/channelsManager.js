@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { BASE_VOICEOVER_RULES, BASE_VIDEO_RULES, researchChannelPsychologyRules, sanitizeVoiceoverPsychologyRules } from './psychologyResearch.js';
 import { growthPromptRules } from '../growth/profiles.js';
 import { cleanSlots, channelSlots } from './publishSlots.js';
+import { validateForgeShort } from '../forgeShort/channelDefaults.js';
 export { sanitizeVoiceoverPsychologyRules };
 
 const __filename = fileURLToPath(import.meta.url);
@@ -333,6 +334,11 @@ function profileField(value) {
   const profile = validateChannelProfile(value);
   return isActiveProfile(profile) ? { profile } : {};
 }
+/** -> { forge_short } to spread into a channel, or {} when the body clears it (null). Throws TypeError on anything not allowed. */
+function forgeShortField(value) {
+  const clean = validateForgeShort(value);
+  return clean === null ? {} : { forge_short: clean };
+}
 export function validateChannelProfile(profile) {
   if (!profile || typeof profile !== 'object' || Array.isArray(profile)) throw new TypeError('Invalid profile');
   const phrase = (value, max) => {
@@ -416,6 +422,7 @@ export async function createChannel(data = {}, ask = undefined) {
 
   const newChannel = {
     ...(data.profile !== undefined ? profileField(data.profile) : {}),
+    ...(data.forge_short !== undefined ? forgeShortField(data.forge_short) : {}),
     id: cleanId,
     name,
     genre,
@@ -509,6 +516,7 @@ export async function updateChannel(id, updates = {}, ask = undefined) {
     ...existing,
     ...updates,
     ...(Object.hasOwn(updates, 'profile') ? { profile: undefined, ...profileField(updates.profile) } : {}),
+    ...(Object.hasOwn(updates, 'forge_short') ? { forge_short: undefined, ...forgeShortField(updates.forge_short) } : {}),
     id: existing.id, // the id is a file name elsewhere: the body never changes it
     name: name || existing.name,
     genre: genre || existing.genre,

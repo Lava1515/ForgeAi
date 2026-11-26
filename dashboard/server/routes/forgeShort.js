@@ -2,7 +2,7 @@
 // skill forge-short. Nothing here, and nothing in forgeShort/, publishes or talks to the uploader: a job ends at a draft in the library.
 //   GET  /api/forge-short/options           routes, lengths, voices (from the skill's voices folder), models, channels
 //   GET  /api/forge-short/jobs              all jobs: running first, then stopped, queued (in order), then finished
-//   POST /api/forge-short/jobs              { sentence?, route?, length?, voice?, model?, channel? }
+//   POST /api/forge-short/jobs              { sentence?, route?, length?, voice?, model?, channel?, count? } -> { job (the first), jobs }; count 1 to 5, only with an empty sentence
 //   GET  /api/forge-short/jobs/:id          one job with the log tail, publish.json, the author's last message
 //   POST /api/forge-short/jobs/:id/cancel   stops this job's own process (and its children); a queued job just leaves the queue
 //   POST /api/forge-short/jobs/:id/resume   continues a job that stopped on the Claude limit (or failed) in the same session
@@ -11,11 +11,13 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createForgeShort, ForgeShortError, ID_RE } from '../forgeShort/jobs.js';
+import { createDailyMaker } from '../forgeShort/dailyMaker.js';
 import { getAllChannels } from './channelsManager.js';
-import { onKillSwitch } from './control.js';
+import { onKillSwitch, pipelineHalt } from './control.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let shared = null;
+let sharedDaily = null;
 
 /** The one queue of this dashboard process, built from the same environment the other routes read (FORGEAI_ROOT, FORGEAI_AGENT_JOBS_DIR, FORGEAI_DRAFTS_DIR). */
 export function defaultForgeShort() {
@@ -28,8 +30,23 @@ export function defaultForgeShort() {
     channelIds: () => { try { return [...new Set(['default', ...getAllChannels().map((c) => c.id).filter(Boolean)])]; } catch { return ['default']; } },
     // id -> the channel's name, so the page never has to show an id
     channelNames: () => { try { return Object.fromEntries(getAllChannels().filter((c) => c?.id).map((c) => [c.id, String(c.name || c.id)])); } catch { return {}; } },
+    // the channel itself (its forge_short defaults and its public text), read fresh for every job
+    channelOf: (id) => getAllChannels().find((c) => c?.id === id) ?? null,
   });
   return shared;
+}
+
+/** The daily maker of this dashboard process. OFF for every channel until the channel's own setting says enabled; Pause and the kill switch hold it. */
+export function defaultDailyMaker(forgeShort = defaultForgeShort()) {
+  if (sharedDaily) return sharedDaily;
+  sharedDaily = createDailyMaker({
+    create: (body) => forgeShort.create(body),
+    channels: () => { try { return getAllChannels(); } catch { return []; } },
+    haltFn: () => pipelineHalt(),
+    stateFile: path.join(forgeShort.queueDir, 'daily-state.json'),
+    log: (m) => console.warn(m),
+  });
+  return sharedDaily;
 }
 
 const wrap = (fn) => (req, res, next) => {
@@ -42,13 +59,14 @@ const idOf = (req) => { const id = String(req.params.id ?? ''); if (!ID_RE.test(
 
 const hooked = new WeakSet();
 
-export function mountForgeShort(app, forgeShort = defaultForgeShort()) {
+export function mountForgeShort(app, forgeShort = defaultForgeShort(), { daily = forgeShort === shared ? defaultDailyMaker(forgeShort) : null } = {}) {
   if (!hooked.has(forgeShort)) { hooked.add(forgeShort); onKillSwitch(() => forgeShort.stopAll('Stopped by the kill switch')); }
   forgeShort.recover(); // a job left "running" by a dashboard restart becomes failed
   forgeShort.pump(); // jobs that were still waiting go on in their order
-  app.get('/api/forge-short/options', wrap((req, res) => res.json(forgeShort.options())));
+  daily?.start();
+  app.get('/api/forge-short/options', wrap((req, res) => res.json({ ...forgeShort.options(), daily: daily ? daily.status() : [] })));
   app.get('/api/forge-short/jobs', wrap((req, res) => res.json({ jobs: forgeShort.list() })));
-  app.post('/api/forge-short/jobs', wrap((req, res) => res.status(201).json({ job: forgeShort.create(req.body ?? {}) })));
+  app.post('/api/forge-short/jobs', wrap((req, res) => { const jobs = forgeShort.createMany(req.body ?? {}); res.status(201).json({ job: jobs[0], jobs }); }));
   app.get('/api/forge-short/jobs/:id', wrap((req, res) => res.json({ job: forgeShort.get(idOf(req)) })));
   app.post('/api/forge-short/jobs/:id/cancel', wrap((req, res) => res.json({ job: forgeShort.cancel(idOf(req)) })));
   app.post('/api/forge-short/jobs/:id/resume', wrap((req, res) => res.json({ job: forgeShort.resume(idOf(req)) })));

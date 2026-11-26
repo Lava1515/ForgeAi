@@ -7,8 +7,9 @@ question, with one line of evidence and one line on what it costs "you". Written
 The rule: take the QUESTION only. Never another channel's title wording, script lines, shots, character, model or
 look. Nobody owns a question (owner approved this 2026-11-26), but our video must be our own idea of how it goes,
 written fresh, and it must pass the checks in `unreal.md`. On Auto, prefer a question from this list that is not yet
-in `output/drafts/*/metadata.json` (product.title). Cross a question out by adding the draft id when it is made
-(for example `~~7. ...~~ cb-hm-1127-xyz`).
+in `output/drafts/*/metadata.json` (product.title, or listing_copy.title). "Already made" is decided from
+`output/drafts` only, by meaning and not only by exact words: do not edit this list (a job writes only inside its own
+folder). When fewer than 5 questions are left unused, say so in your last message so the list gets refilled.
 
 Read the evidence honestly: most of it is from long-form videos (2 to 8 minutes) or from Shorts of 2021 to 2023 on
 the What If channel, whose newest Shorts now do only 1k to 190k views. "Proven" means the question draws attention,

@@ -7,7 +7,8 @@ import * as api from '../../services/api.js';
 import Panel from '../../ui/Panel.jsx';
 import Button from '../../ui/Button.jsx';
 import Banner from '../../ui/Banner.jsx';
-import { Badge } from '../../ui/Badge.jsx';
+import { Badge } from '../../ui/Badge.jsx';
+
 
 /** mm:ss, or h:mm:ss from an hour on. */
 function clock(ms) {
@@ -22,8 +23,21 @@ export const MODEL_LABELS = Object.freeze({ sonnet: 'Sonnet', opus: 'Opus', fabl
 const FIELD = 'rounded-lg bg-ink-900 border border-ink-700 px-3 py-2 text-sm text-ink-100';
 
 /** Body of POST /api/forge-short/jobs. The server checks everything again; an empty sentence is allowed (the skill then picks a topic). */
-export function buildStartBody({ sentence, route, length, voice, model, channel }) {
-  return { sentence: String(sentence ?? '').trim(), route, length: Number(length), voice, model, channel };
+export function buildStartBody({ sentence, route, length, voice, model, channel, count }) {
+  const text = String(sentence ?? '').trim();
+  const many = Math.min(5, Math.max(1, Math.floor(Number(count)) || 1));
+  // "How many" counts only while the sentence is empty (the server refuses it otherwise)
+  return { sentence: text, route, length: Number(length), voice, model, channel, ...(!text && many > 1 ? { count: many } : {}) };
+}
+
+/** The form values a channel asks for (its forge_short field); a voice that is no longer in the list stays on Auto. */
+export function channelFormDefaults(options, channel) {
+  const d = options?.channelDefaults?.[channel] ?? {};
+  return {
+    ...(d.route && (options?.routes ?? []).includes(d.route) ? { route: d.route } : {}),
+    ...(d.length ? { length: d.length } : {}),
+    ...(d.voice && (options?.voices ?? []).some((v) => v.id === d.voice) ? { voice: d.voice } : {}),
+  };
 }
 
 export const STATE_TONE = Object.freeze({ queued: 'neutral', running: 'accent', done: 'success', failed: 'error', cancelled: 'neutral', stopped: 'warn' });
@@ -117,14 +131,15 @@ export default function MakeShort() {
   const [jobs, setJobs] = useState([]);
   const [details, setDetails] = useState({});
   const [openIds, setOpenIds] = useState([]);
-  const [form, setForm] = useState({ sentence: '', route: 'auto', length: 30, voice: 'auto', model: 'sonnet', channel: 'default' });
+  const [form, setForm] = useState({ sentence: '', route: 'auto', length: 30, voice: 'auto', model: 'sonnet', channel: 'default', count: 1 });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const polledAt = useRef(Date.now());
   const openRef = useRef(openIds); openRef.current = openIds;
 
-  useEffect(() => { api.getForgeShortOptions().then(setOptions).catch((e) => setError(e.message)); }, []);
+  const loadOptions = () => api.getForgeShortOptions().then(setOptions).catch((e) => setError(e.message));
+  useEffect(() => { loadOptions(); }, []);
   // New voices that are made but not kept yet cannot be chosen here; say so, with the way to them.
   const [waitingVoices, setWaitingVoices] = useState(0);
   useEffect(() => { fetch('/api/voice-lab').then((r) => (r.ok ? r.json() : null)).then((d) => setWaitingVoices(Array.isArray(d?.candidates) ? d.candidates.length : 0)).catch(() => {}); }, []);
@@ -153,6 +168,14 @@ export default function MakeShort() {
     api.getForgeShortJob(id).then(({ job }) => setDetails((prev) => ({ ...prev, [id]: job }))).catch(() => {});
   };
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  // Choosing a channel sets route, length and voice to that channel's defaults; the owner can still change them.
+  const pickChannel = (e) => { const channel = e.target.value; setForm((f) => ({ ...f, channel, ...channelFormDefaults(options, channel) })); };
+  // The daily switch saves through the channel update API (the whole forge_short field is sent back with daily.enabled changed).
+  const switchDaily = (d) => act(async () => {
+    const current = options?.channelDefaults?.[d.channel] ?? {};
+    await api.updateChannel(d.channel, { forge_short: { ...current, daily: { ...(current.daily ?? {}), enabled: !d.enabled } } });
+    await loadOptions();
+  });
 
   return (
     <Panel title="Make a short" className="space-y-4" data-make-short>
@@ -176,18 +199,29 @@ export default function MakeShort() {
           ].map(([label, key, items]) => (
             <label key={key} className="flex flex-col gap-1 text-xs text-ink-300 min-w-[8rem] max-w-full">
               {label}
-              <select className={FIELD} value={form[key]} onChange={set(key)} aria-label={label}>
+              <select className={FIELD} value={form[key]} onChange={key === 'channel' ? pickChannel : set(key)} aria-label={label}>
                 {items.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
               </select>
             </label>
           ))}
         </div>
+        {(options?.daily ?? []).map((d) => (
+          <div key={d.channel} className="flex items-center gap-3 flex-wrap text-xs text-ink-300" data-make-short-daily={d.channel}>
+            <span>Every day at {d.time}: {d.count} {d.count === 1 ? 'short' : 'shorts'} for {d.name}</span>
+            <Button size="sm" variant={d.enabled ? 'primary' : 'ghost'} disabled={busy} onClick={() => switchDaily(d)} aria-pressed={d.enabled}>{d.enabled ? 'On' : 'Off'}</Button>
+            <span className="text-ink-500">{d.lastRun ? `Last run: ${d.lastRun}` : 'Never run'}. Drafts only; nothing is published. Never started between 21:00 and 07:00; Pause stops it.</span>
+          </div>
+        ))}
         {waitingVoices > 0 && (
           <p className="text-xs text-ink-400" data-make-short-waiting-voices>
             {waitingVoices} new {waitingVoices === 1 ? 'voice is' : 'voices are'} not in this list yet: press Keep on{' '}
             <a className="underline" href="#/voices">the Voices page</a> to use {waitingVoices === 1 ? 'it' : 'one'} here.
           </p>
         )}
+        <label className="flex flex-col gap-1 text-xs text-ink-300 w-24">
+            How many
+            <input type="number" min={1} max={options?.maxCount ?? 5} className={FIELD} value={form.sentence.trim() ? 1 : form.count} disabled={Boolean(form.sentence.trim())} onChange={set('count')} aria-label="How many" title="Only when the sentence is empty: the skill picks a different topic for each" />
+          </label>
         <Button type="submit" variant="primary" icon={Play} loading={busy} disabled={!options}>{anyActive ? 'Add to the line' : 'Start'}</Button>
       </form>
       <div className="space-y-3" data-make-short-jobs>

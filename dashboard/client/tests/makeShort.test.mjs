@@ -16,6 +16,11 @@ test('start body, state words and tones; the page renders its form; no way to th
     assert.deepEqual(m.buildStartBody({ sentence: '  What if bees vanished?  ', route: 'what-if', length: '60', voice: 'woman', model: 'opus', channel: 'default' }),
       { sentence: 'What if bees vanished?', route: 'what-if', length: 60, voice: 'woman', model: 'opus', channel: 'default' });
     assert.equal(m.buildStartBody({ sentence: undefined, route: 'auto', length: 30, voice: 'auto', model: 'sonnet', channel: 'default' }).sentence, '');
+    // count goes only with an empty sentence; a channel's defaults fill the form, a voice that is gone stays Auto
+    assert.equal(m.buildStartBody({ sentence: '', count: '3', route: 'auto', length: 30, voice: 'auto', model: 'sonnet', channel: 'default' }).count, 3);
+    assert.equal('count' in m.buildStartBody({ sentence: 'x', count: 3, route: 'auto', length: 30, voice: 'auto', model: 'sonnet', channel: 'default' }), false);
+    const opts = { routes: ['auto', 'unreal'], voices: [{ id: 'auto' }, { id: 'man-young' }], channelDefaults: { c1: { route: 'unreal', length: 30, voice: 'gone' }, c2: { voice: 'man-young' } } };
+    assert.deepEqual(m.channelFormDefaults(opts, 'c1'), { route: 'unreal', length: 30 }); assert.deepEqual(m.channelFormDefaults(opts, 'c2'), { voice: 'man-young' }); assert.deepEqual(m.channelFormDefaults(opts, 'none'), {});
     assert.equal(m.stateLabel({ state: 'queued', queuePosition: 2 }), 'Waiting, number 2 in line');
     assert.equal(m.stateLabel({ state: 'running', stage: { label: 'rendering frames (40 of 900)' } }), 'Running: rendering frames (40 of 900)');
     assert.equal(m.stateLabel({ state: 'stopped', stopped: { resetText: 'resets 9pm' } }), 'Stopped: Claude limit reached (resets 9pm)');
