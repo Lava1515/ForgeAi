@@ -77,7 +77,31 @@ function readPublishedDrafts(filterChannelId = null) {
   return drafts;
 }
 
-async function fetchChannelUploadVideoIds(key, channelId) {
+// How a scan signs its YouTube calls. The channel's own sign-in comes first: it needs no API key, and API keys expire or get
+// restricted (2026-11-26: both saved keys were refused, "API key expired" and "Permission denied on the service"). The key is the fallback.
+export async function scanAuth(channel, fetchFn = fetch) {
+  const token = channel?.token;
+  if (token?.refresh_token && !token.expired_at && process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET) {
+    try {
+      const res = await fetchFn('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: process.env.YOUTUBE_CLIENT_ID, client_secret: process.env.YOUTUBE_CLIENT_SECRET, refresh_token: token.refresh_token, grant_type: 'refresh_token' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.access_token) return { bearer: data.access_token };
+      console.warn(`Channel scan: the sign-in for ${channel.name || channel.id} was refused (${data.error || res.status}); trying the API key.`);
+    } catch (err) {
+      console.warn(`Channel scan: could not use the sign-in for ${channel.name || channel.id}: ${err.message}`);
+    }
+  }
+  const key = channel?.api_key || channel?.youtube_api_key;
+  return key ? { key } : null;
+}
+const authParams = (auth) => (auth?.key ? { key: auth.key } : {});
+const authHeaders = (auth) => (auth?.bearer ? { headers: { Authorization: `Bearer ${auth.bearer}` } } : {});
+
+async function fetchChannelUploadVideoIds(auth, channelId) {
   if (!channelId) return [];
   try {
     const playlistId = channelId.startsWith('UC') ? `UU${channelId.slice(2)}` : channelId;
@@ -85,13 +109,13 @@ async function fetchChannelUploadVideoIds(key, channelId) {
     let pageToken = '';
     for (let page = 0; page < 2; page++) {
       const params = new URLSearchParams({
-        key,
+        ...authParams(auth),
         part: 'contentDetails',
         playlistId,
         maxResults: '50',
         ...(pageToken ? { pageToken } : {}),
       });
-      const res = await fetch(`${YT_API}/playlistItems?${params}`);
+      const res = await fetch(`${YT_API}/playlistItems?${params}`, authHeaders(auth));
       const data = await res.json();
       if (data.error) {
         console.warn(`YouTube playlistItems warning for ${channelId}:`, data.error.message);
@@ -109,17 +133,17 @@ async function fetchChannelUploadVideoIds(key, channelId) {
 }
 
 // Fetch YouTube video statistics (views, likes, comments, duration) in batches of 50.
-async function fetchVideoStats(videoIds, apiKey) {
-  if (!apiKey || !videoIds.length) return [];
+async function fetchVideoStats(videoIds, auth) {
+  if (!auth || !videoIds.length) return [];
   const results = [];
   for (let i = 0; i < videoIds.length; i += 50) {
     const chunk = videoIds.slice(i, i + 50);
     const params = new URLSearchParams({
       part: 'snippet,statistics,contentDetails',
       id: chunk.join(','),
-      key: apiKey,
+      ...authParams(auth),
     });
-    const res = await fetch(`${YT_API}/videos?${params}`);
+    const res = await fetch(`${YT_API}/videos?${params}`, authHeaders(auth));
     if (!res.ok) {
       const err = await res.text();
       let errMsg = err;
@@ -211,9 +235,9 @@ export async function scanChannel(channelOrReq = null) {
   }
   if (!targetChannel) targetChannel = getActiveChannel();
 
-  const apiKey = targetChannel?.api_key || targetChannel?.youtube_api_key;
+  const apiKey = await scanAuth(targetChannel);
   if (!apiKey) {
-    throw new Error('YOUTUBE_API_KEY is not set for this channel. Add it to channel settings to scan video performance.');
+    throw new Error('This channel has no YouTube sign-in and no API key. Press Connect YouTube for it to scan video performance.');
   }
 
   const channelId = targetChannel?.id || 'default';
@@ -305,7 +329,7 @@ export const WATCH_INTERVAL_MS = 3 * 60 * 60 * 1000;
 const lastWatch = new Map();
 export async function channelWatchRun(now = Date.now(), { channels = getAllChannels, scan = scanChannel, cached = readCachedChannel, log = console.warn } = {}) {
   const done = [];
-  for (const channel of (channels() || []).filter((c) => c?.id && (c.api_key || c.youtube_api_key))) {
+  for (const channel of (channels() || []).filter((c) => c?.id && (c.api_key || c.youtube_api_key || (c.token?.refresh_token && !c.token.expired_at)))) {
     const scannedAt = Date.parse(cached(channel)?.scanned_at);
     const last = Math.max(lastWatch.get(channel.id) || 0, Number.isFinite(scannedAt) ? scannedAt : 0);
     if (now - last < WATCH_INTERVAL_MS) continue;
