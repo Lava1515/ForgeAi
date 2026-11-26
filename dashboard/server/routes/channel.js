@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { getActiveChannel, getAllChannels, isSafeId } from './channelsManager.js';
 import { recordAndAttach, snapshotFile } from '../growth/snapshots.js';
 import { parseIsoDuration } from './trends.js';
+import { firstCommentsRun } from './firstComment.js';
 
 // Reads YouTube Analytics / Data API for our channel to rank what actually performed.
 // Ranks published shorts by views-per-hour, finds the best-performing voices, styles, and themes,
@@ -329,6 +330,8 @@ export const WATCH_INTERVAL_MS = 3 * 60 * 60 * 1000;
 const lastWatch = new Map();
 export async function channelWatchRun(now = Date.now(), { channels = getAllChannels, scan = scanChannel, cached = readCachedChannel, log = console.warn } = {}) {
   const done = [];
+  // Prepared first comments on videos that went public (owner, 2026-11-26); only when called by the real loop, with its own 10-minute gate.
+  if (channels === getAllChannels) await firstCommentsRun(channels(), now);
   for (const channel of (channels() || []).filter((c) => c?.id && (c.api_key || c.youtube_api_key || (c.token?.refresh_token && !c.token.expired_at)))) {
     const scannedAt = Date.parse(cached(channel)?.scanned_at);
     const last = Math.max(lastWatch.get(channel.id) || 0, Number.isFinite(scannedAt) ? scannedAt : 0);

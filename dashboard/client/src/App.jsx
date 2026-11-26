@@ -350,7 +350,7 @@ export default function App() {
   const openLogger = () => setIsLoggerOpen(true);
 
   const host = navHostOf(activeTab);
-  const needAnalytics = channels.filter((c) => c.token?.scope && !c.token.expired_at && !String(c.token.scope).split(' ').includes('https://www.googleapis.com/auth/yt-analytics.readonly'));
+  const needAnalytics = channels.filter((c) => c.token?.scope && !c.token.expired_at && ['https://www.googleapis.com/auth/yt-analytics.readonly', 'https://www.googleapis.com/auth/youtube.force-ssl'].some((need) => !String(c.token.scope).split(' ').includes(need)));
 
   return (
     <div className="h-dvh min-w-0 bg-ink-950 text-ink-100 flex flex-col md:flex-row font-sans selection:bg-ember-500/20 selection:text-ember-300 overflow-hidden">
@@ -412,7 +412,7 @@ export default function App() {
             {/* A channel signed in before 2026-11-26 has no read-only Analytics permission: say so, with the sign-in link (owner asked where to press). */}
             {needAnalytics.length > 0 && (
               <Banner tone="warn" title="Sign in again:">
-                so ForgeAi can read how long viewers watch. Publishing keeps working either way.{' '}
+                so ForgeAi can read how long viewers watch and post the first comment. Publishing keeps working either way.{' '}
                 {needAnalytics.map((c) => (
                   <a key={c.id} href={api.youtubeConnectUrlFor(c.id)} className="underline font-medium ml-2">Sign in for {c.name}</a>
                 ))}

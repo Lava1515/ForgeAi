@@ -17,6 +17,8 @@ const meta = JSON.parse(fs.readFileSync(file, 'utf8'));
 // Internal only: not part of the title, description, tags or caption, which are what a publish sends out.
 // The author's description (with its sources) replaces the adapter's default, which is the narration text.
 if (typeof v.description === 'string' && v.description.trim()) meta.listing_copy.description = v.description.trim();
+// The question the channel posts as its own first comment once the video is public (routes/firstComment.js).
+if (typeof v.first_comment === 'string' && v.first_comment.trim()) meta.listing_copy.first_comment = v.first_comment.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
 meta.generation_details.handmade = { made_by_hand: true, author_model: v.by, made_on: v.made, outside_pipeline: true, skill: 'forge-short', licence_cautions: [], record: 'report.json' };
 fs.writeFileSync(file, `${JSON.stringify(meta, null, 2)}\n`);
 const check = verifyCodebuiltDraft({ meta, folder });

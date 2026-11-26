@@ -201,7 +201,10 @@ this folder through `tools/sfx.py` (host python; read its top comment), the way 
 Load `codebuilt-publish` for how to word a title and tags; where it differs from this skill (it says the draft
 code writes the description), this skill wins. Write `publish.json`: `title` (what the viewer gets, under 70 characters, no
 clickbait the video does not pay off), `description` (two or three sentences plus the sources; the first sentence
-must stand alone, because publishing keeps only that one), `tags` (8 to 12).
+must stand alone, because publishing keeps only that one), `tags` (8 to 12), `first_comment` (2026-11-26: one
+question about the video that a viewer can answer in a few words, under 100 characters, like "Which sense would
+you give up first?"; the channel posts it as its own comment when the video is public. No link, no hashtag, no
+"subscribe" or "like", never the video's answer).
 Then put it in the library:
 
 ```
