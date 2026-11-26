@@ -446,8 +446,8 @@ export default function ChannelModal({
                   </div>
                 ))}
                 <div>
-                  <label className="block text-xs font-medium text-ink-300 mb-1.5">Daily time (07:00 to 22:59)</label>
-                  <input type="time" min="07:00" max="22:59" value={fsTime} onChange={(e) => setFsTime(e.target.value)} className="w-full px-3.5 py-2.5 bg-ink-950 border border-ink-800 rounded-xl text-sm text-ink-100 focus:outline-none focus:border-ember-500/70 transition shadow-inner" />
+                  <label className="block text-xs font-medium text-ink-300 mb-1.5">Daily time (07:00 to 20:59)</label>
+                  <input type="time" min="07:00" max="20:59" value={fsTime} onChange={(e) => setFsTime(e.target.value)} className="w-full px-3.5 py-2.5 bg-ink-950 border border-ink-800 rounded-xl text-sm text-ink-100 focus:outline-none focus:border-ember-500/70 transition shadow-inner" />
                 </div>
                 <p className="col-span-2 sm:col-span-5 text-[11px] text-ink-400">
                   Used by the Make a short page: Auto picks this route and voice for this channel. The daily switch is on that page and is off until you press it; it makes drafts only.

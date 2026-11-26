@@ -209,7 +209,7 @@ export default function MakeShort() {
           <div key={d.channel} className="flex items-center gap-3 flex-wrap text-xs text-ink-300" data-make-short-daily={d.channel}>
             <span>Every day at {d.time}: {d.count} {d.count === 1 ? 'short' : 'shorts'} for {d.name}</span>
             <Button size="sm" variant={d.enabled ? 'primary' : 'ghost'} disabled={busy} onClick={() => switchDaily(d)} aria-pressed={d.enabled}>{d.enabled ? 'On' : 'Off'}</Button>
-            <span className="text-ink-500">{d.lastRun ? `Last run: ${d.lastRun}` : 'Never run'}. Drafts only; nothing is published. Not between 23:00 and 07:00; Pause stops it.</span>
+            <span className="text-ink-500">{d.lastRun ? `Last run: ${d.lastRun}` : 'Never run'}. Drafts only; nothing is published. Never started between 21:00 and 07:00; Pause stops it.</span>
           </div>
         ))}
         {waitingVoices > 0 && (

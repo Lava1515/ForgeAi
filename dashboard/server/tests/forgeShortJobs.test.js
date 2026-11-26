@@ -254,7 +254,7 @@ test('forge_short on a channel: the allowed values, and no daily time in the nig
   for (const bad of [{ route: 'x' }, { length: 45 }, { voice: '../x' }, { extra: 1 }, { daily: { count: 5 } }, { daily: { count: 0 } }, { daily: { enabled: 'yes' } }, { daily: { time: '9:00' } }, { daily: { time: '23:00' } }, { daily: { time: '03:30' } }, { daily: { time: '06:59' } }, { daily: { x: 1 } }, []]) {
     assert.throws(() => validateForgeShort(bad), TypeError, JSON.stringify(bad));
   }
-  assert.doesNotThrow(() => validateForgeShort({ daily: { time: '22:59' } }));
+  assert.doesNotThrow(() => validateForgeShort({ daily: { time: '20:59' } }));
 });
 
 test('the daily maker: off by default, once per local day (also after a restart), catch-up later in the day, not at night, not while paused; it only calls create', () => {
@@ -273,7 +273,7 @@ test('the daily maker: off by default, once per local day (also after a restart)
   m.tick(); clock = at(12); m.tick(); assert.equal(made.length, 2, 'once per day');
   m = maker(); clock = at(15); m.tick(); assert.equal(made.length, 2, 'a restart the same day queues nothing');
   assert.equal(JSON.parse(fs.readFileSync(stateFile, 'utf8')).ch2, localDay(new Date(at(9)))); assert.deepEqual(m.status(), [{ channel: 'ch2', name: 'Chan Two', enabled: true, count: 2, time: '09:00', lastRun: '2026-11-26' }]);
-  clock = at(23, 30, 27); m.tick(); clock = at(6, 30, 28); m.tick(); assert.equal(made.length, 2, 'never between 23:00 and 07:00');
+  clock = at(23, 30, 27); m.tick(); clock = at(6, 30, 28); m.tick(); assert.equal(made.length, 2, 'never between 21:00 and 07:00');
   clock = at(11, 0, 27); full = true; m.tick(); assert.equal(made.length, 2); full = false; m.tick(); assert.equal(made.length, 4, 'a full line is tried again, the next day starts fresh');
   // a dashboard that starts late catches up once; the timer is the injected one
   const timers = []; const late = createDailyMaker({ create: (b) => { made.push(b); return {}; }, channels: () => list, stateFile: path.join(base, 'daily', 'late.json'), now: () => at(18), setT: (fn, ms) => { timers.push({ fn, ms }); return {}; }, clearT: () => {} });

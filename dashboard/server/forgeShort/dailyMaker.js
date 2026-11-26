@@ -1,7 +1,7 @@
 // The daily maker: once per local day, for each channel that has switched it on (channel field forge_short.daily.enabled), queue `count` Auto jobs
 // in the "Make a short" queue. claude-pro · claude-sonnet-5-5 · 2026-11-26.
 // It is OFF unless a channel says enabled: true. It only ever calls `create` (a job ends at a draft in the library): it imports nothing that
-// publishes, schedules or uploads (project rule 6), and it never runs between 23:00 and 07:00 local, nor while Pause or the kill switch is on.
+// publishes, schedules or uploads (project rule 6), and it never queues between 21:00 and 07:00 local, nor while Pause or the kill switch is on.
 // The day it last queued for a channel is kept in a small JSON file next to the job records, so a dashboard restart never queues the day twice.
 import fs from 'node:fs';
 import path from 'node:path';

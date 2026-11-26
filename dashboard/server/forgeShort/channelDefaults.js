@@ -4,7 +4,7 @@
 import { ROUTES, LENGTHS } from './cli.js';
 
 export const DAILY_FIRST_HOUR = 7;  // nothing runs overnight (owner, 2026-11-19): no daily time before 07:00 ...
-export const DAILY_LAST_HOUR = 22;  // ... or from 23:00 on
+export const DAILY_LAST_HOUR = 20;  // ... or from 21:00 on: a job takes up to an hour, and a late catch-up must not run into the night
 export const DAILY_MAX_COUNT = 4;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const VOICE_RE = /^[a-z0-9-]{1,40}$/;
@@ -46,7 +46,7 @@ export function validateForgeShort(value) {
     if (value.daily.time !== undefined) {
       const minute = minutesOf(value.daily.time);
       if (minute === null) throw new TypeError('Invalid forge_short daily time (HH:MM, 24 hours, local time)');
-      if (!insideDailyHours(minute)) throw new TypeError('Invalid forge_short daily time: nothing runs between 23:00 and 07:00');
+      if (!insideDailyHours(minute)) throw new TypeError('Invalid forge_short daily time: nothing starts between 21:00 and 07:00');
       d.time = value.daily.time;
     }
     out.daily = d;

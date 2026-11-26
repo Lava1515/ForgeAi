@@ -60,7 +60,8 @@ If the sentence gives no topic: the task names the channel and says what it is a
 Pick a topic that fits that channel. When the route is `unreal`, take a question from `proven-questions.md` that is not
 yet in `output/drafts`: compare it with every title in `output/drafts/*/metadata.json` (`product.title` and
 `listing_copy.title`) by meaning, not only by exact words. When fewer than 5 unused questions are left, say so in your
-last message, so the list gets refilled. For any other route, or when the list has nothing that fits, look at what the audience already asked for and watched (`data/trends/`, comments
+last message, so the list gets refilled. For any other route, or when the list has nothing that fits, look at what
+the audience already asked for and watched (`data/trends/`, comments
 when there are any), then search the web for the question people type. Do not ask a model for "viral ideas".
 Before you settle, list the titles in `output/drafts/*/metadata.json` (at `listing_copy.title`) and pick something not made yet, in a place
 and palette the last few drafts did not use. YouTube demonetizes channels whose videos look alike.
@@ -98,7 +99,8 @@ page, so list the folder and read each `voice.json` (`who` says what the voice i
 names. On Auto: list `voices/`, read each `voice.json` `who`, and pick the voice that fits this video best. Do not rely
 on a voice by name: the owner may have deleted it. When more than one voice fits, vary across a day's videos.
 For the route `unreal`: prefer `man-young` when that folder exists (owner, 2026-11-24: he loves it on the senses
-short), and use another voice for about one video in three, so the channel does not sound like a template. Write `voice/request.json` (`{"voice": "woman", "sentences": [...]}`) and run:
+short), and use another voice for about one video in three, so the channel does not sound like a template.
+Write `voice/request.json` (`{"voice": "man-young", "sentences": [...]}`) and run:
 
 ```
 MSYS_NO_PATHCONV=1 docker exec forgeai-narrative python3 /forgeai/.claude/skills/forge-short/tools/voice.py /forgeai/output/agent-jobs/<job id>/voice/request.json

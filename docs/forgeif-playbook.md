@@ -81,7 +81,8 @@ The skill files are in `.claude/skills/forge-short/` (`SKILL.md`, `unreal.md`, `
   gives is visible variety in set, structure and ending. This is why the skill now says: vary across a day.
 
 ### Still unproven
-- No video has been made from a proven question yet. The list is a bet that a question that drew attention elsewhere
+- The first three videos from proven questions (quicksand, never blinking, a hole through the Earth) were queued on
+  2026-11-26 as 60 s drafts and have no view numbers yet. The list is a bet that a question that drew attention elsewhere
   draws it here.
 - Our samples are 2 to 4 videos per group. A topic effect on this channel is not measured.
 - Lane C found no data on title forms (question only against question plus answer). The earlier note that question-only
@@ -184,7 +185,7 @@ The skill files are in `.claude/skills/forge-short/` (`SKILL.md`, `unreal.md`, `
   rules yet. Known weak in the new helpers (session 11-26): "crouch" reads as sitting; white sock patches at the
   ankles come from the people assets.
 
-## 5. How Auto uses this (built on branch `feature/forge-short-auto-channel`)
+## 5. How Auto uses this (built 2026-11-26)
 
 Before this work the owner had to pick route "unreal" by hand and the job told the author only a channel id.
 Now a channel can say what it makes, and Auto reads it. Nothing about ForgeIf is written in code: the words come
@@ -193,7 +194,7 @@ from the channel's own record.
 - **Channel field `forge_short`** (optional): `{ route, length, voice, daily: { enabled, count, time } }`.
   `route` is one of the Make a short routes or `auto`; `length` is 30 or 60; `voice` is `auto` or a voice id (a
   voice folder deleted later counts as Auto, the channel still loads). `daily.count` is 1 to 4; `daily.time` is
-  `HH:MM` local and must be from 07:00 to 22:59. Absent means today's behaviour. Edit it in the channel form
+  `HH:MM` local and must be from 07:00 to 20:59. Absent means today's behaviour. Edit it in the channel form
   ("Make a short defaults") or through the channel update API.
 - **Defaults**: a job whose route is Auto takes the channel's route; same for voice; the length applies only when the
   request gave none. An explicit choice on the page always wins.
@@ -205,7 +206,7 @@ from the channel's own record.
 - **Daily maker** (OFF for every channel): when a channel says `daily.enabled`, the dashboard queues `daily.count`
   Auto jobs once per local day at or after `daily.time` (Sonnet, empty sentence, channel defaults). The last run day
   is kept in `output/agent-jobs/_forge-short-queue/daily-state.json`. A restart the same day queues nothing; a
-  dashboard that starts later catches up once. It never runs from 23:00 to 07:00, never while Pause or the kill
+  dashboard that starts later catches up once. It never queues from 21:00 to 07:00, never while Pause or the kill
   switch is on, and it only queues drafts: it cannot publish, schedule or upload (CLAUDE.md rule 6). The page shows
   one line per channel with an On/Off switch and the last run date. Nobody switched it on.
 - **Skill text**: Auto picks a voice by reading `voices/`; unreal prefers man-young and varies about one video in three;
