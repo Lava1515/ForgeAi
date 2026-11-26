@@ -197,3 +197,85 @@ test('the stage is read from the job folder, in the order the skill works', () =
   put('publish.json', '{}'); assert.equal(at().key, 'title');
   fs.mkdirSync(path.join(drafts, 'cb-hm-0101-x')); assert.equal(at().key, 'draft');
 });
+
+// ---- channel defaults, count, and the daily maker (2026-11-26) ---------------------------------------------------------------------------
+const { validateForgeShort } = await import('../forgeShort/channelDefaults.js');
+const { createDailyMaker, localDay } = await import('../forgeShort/dailyMaker.js');
+const CH2 = { id: 'ch2', name: 'Chan Two', description: 'Imagined questions answered in thirty seconds', api_key: 'SECRET-KEY-1', client_secret: 'SECRET-2', token: { refresh_token: 'SECRET-3' },
+  profile: { niche: 'what if questions', language: 'en', avoid: ['politics'] }, forge_short: { route: 'unreal', length: 60, voice: 'woman' } };
+
+test('the channel defaults fill Auto route and voice and a missing length, never an explicit choice; a deleted voice counts as Auto', async () => {
+  let ch = CH2;
+  const fsx = make({ channelOf: (id) => (id === 'ch2' ? ch : null) });
+  assert.deepEqual(fsx.options().channelDefaults, { ch2: CH2.forge_short });
+  const a = fsx.create({ channel: 'ch2' });
+  assert.deepEqual([a.options.route, a.options.length, a.options.voice], ['unreal', 60, 'woman']);
+  const b = fsx.create({ channel: 'ch2', route: 'teardown', length: 30 });
+  assert.deepEqual([b.options.route, b.options.length], ['teardown', 30]);
+  ch = { ...CH2, forge_short: { voice: 'deleted-long-ago' } };
+  assert.equal(fsx.create({ channel: 'ch2' }).options.voice, 'auto'); // no error: the folder is gone
+  assert.equal(fsx.create({ channel: 'default' }).options.route, 'auto'); // a channel without the field: today's behaviour
+  ch = { ...CH2, forge_short: { route: 'not-a-route', length: 45 } }; // a hand-edited file never breaks the page or a job
+  assert.deepEqual(fsx.create({ channel: 'ch2' }).options, { route: 'auto', length: 30, voice: 'auto', model: 'sonnet', channel: 'ch2' });
+  fsx.stopAll('test cleanup');
+});
+
+test('the author is told the channel name, text and niche, and nothing secret', async () => {
+  const fsx = make({ channelOf: (id) => (id === 'ch2' ? CH2 : null) });
+  const job = fsx.create({ channel: 'ch2' });
+  await until(() => state(fsx, job.id) === 'done');
+  const { prompt } = calls(job.id)[0];
+  for (const must of ['Channel name: "Chan Two"', 'Imagined questions answered in thirty seconds', 'Channel niche: "what if questions"', '["politics"]', 'Pick a topic that fits this channel.']) assert.ok(prompt.includes(must), must);
+  assert.doesNotMatch(prompt, /SECRET/);
+});
+
+test('count: 1 to 5 jobs, only with an empty sentence; ids stay unique; the route answers with job and jobs', async () => {
+  const fsx = make(); const before = fsx.list().length;
+  for (const [body, why] of [[{ count: 2, sentence: 'bees' }, /empty/], [{ count: 6 }, /1 to 5/], [{ count: 0 }, /1 to 5/], [{ count: 1.5 }, /1 to 5/], [{ count: '2' }, /1 to 5/]]) {
+    assert.throws(() => fsx.createMany(body), (e) => e instanceof ForgeShortError && e.status === 400 && why.test(e.message), JSON.stringify(body));
+  }
+  assert.equal(fsx.list().length, before, 'a refused request makes no job');
+  assert.equal(fsx.create({ count: 1, sentence: 'one is fine with a sentence' }).state, 'running');
+  fsx.stopAll('test cleanup');
+  const counted = make(); const app = express(); app.use(express.json()); mountForgeShort(app, counted);
+  const server = http.createServer(app); await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const r = await fetch(`http://127.0.0.1:${server.address().port}/api/forge-short/jobs`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ count: 5 }) });
+    const body = await r.json();
+    assert.equal(r.status, 201); assert.equal(body.jobs.length, 5); assert.equal(body.job.id, body.jobs[0].id);
+    assert.equal(new Set(body.jobs.map((j) => j.id)).size, 5);
+    assert.deepEqual(body.jobs.map((j) => j.state), ['running', 'queued', 'queued', 'queued', 'queued']);
+  } finally { counted.stopAll('test cleanup'); server.close(); }
+});
+
+test('forge_short on a channel: the allowed values, and no daily time in the night', () => {
+  assert.deepEqual(validateForgeShort({ route: 'unreal', length: 30, voice: 'auto', daily: { enabled: false, count: 4, time: '07:00' } }), { route: 'unreal', length: 30, voice: 'auto', daily: { enabled: false, count: 4, time: '07:00' } });
+  assert.equal(validateForgeShort(null), null);
+  for (const bad of [{ route: 'x' }, { length: 45 }, { voice: '../x' }, { extra: 1 }, { daily: { count: 5 } }, { daily: { count: 0 } }, { daily: { enabled: 'yes' } }, { daily: { time: '9:00' } }, { daily: { time: '23:00' } }, { daily: { time: '03:30' } }, { daily: { time: '06:59' } }, { daily: { x: 1 } }, []]) {
+    assert.throws(() => validateForgeShort(bad), TypeError, JSON.stringify(bad));
+  }
+  assert.doesNotThrow(() => validateForgeShort({ daily: { time: '22:59' } }));
+});
+
+test('the daily maker: off by default, once per local day (also after a restart), catch-up later in the day, not at night, not while paused; it only calls create', () => {
+  const stateFile = path.join(base, 'daily', `state-${Date.now()}.json`);
+  const at = (h, m = 0, d = 26) => new Date(2026, 10, d, h, m).getTime();
+  let clock = at(8, 0); let halt = null; const made = []; let full = false;
+  let list = [{ id: 'ch2', name: 'Chan Two', forge_short: { daily: { enabled: false, count: 2, time: '09:00' } } }, { id: 'other', name: 'No setting' }];
+  const maker = () => createDailyMaker({ create: (b) => { if (full) throw new ForgeShortError(429, 'full'); made.push(b); return {}; }, channels: () => list, haltFn: () => halt, stateFile, now: () => clock });
+  let m = maker();
+  clock = at(10); assert.deepEqual(m.tick(), [], 'off unless the channel says enabled'); assert.equal(made.length, 0);
+  list = [{ ...list[0], forge_short: { daily: { enabled: true, count: 2, time: '09:00' } } }, list[1]];
+  clock = at(8, 59); m.tick(); assert.equal(made.length, 0, 'not before the time');
+  halt = 'pipeline_paused'; clock = at(9); m.tick(); assert.equal(made.length, 0, 'Pause holds it'); halt = 'pipeline_halted'; m.tick(); assert.equal(made.length, 0, 'the kill switch holds it');
+  halt = null; assert.deepEqual(m.tick(), [{ channel: 'ch2', queued: 2 }]);
+  assert.deepEqual(made[0], { sentence: '', route: 'auto', voice: 'auto', model: 'sonnet', channel: 'ch2' });
+  m.tick(); clock = at(12); m.tick(); assert.equal(made.length, 2, 'once per day');
+  m = maker(); clock = at(15); m.tick(); assert.equal(made.length, 2, 'a restart the same day queues nothing');
+  assert.equal(JSON.parse(fs.readFileSync(stateFile, 'utf8')).ch2, localDay(new Date(at(9)))); assert.deepEqual(m.status(), [{ channel: 'ch2', name: 'Chan Two', enabled: true, count: 2, time: '09:00', lastRun: '2026-11-26' }]);
+  clock = at(23, 30, 27); m.tick(); clock = at(6, 30, 28); m.tick(); assert.equal(made.length, 2, 'never between 23:00 and 07:00');
+  clock = at(11, 0, 27); full = true; m.tick(); assert.equal(made.length, 2); full = false; m.tick(); assert.equal(made.length, 4, 'a full line is tried again, the next day starts fresh');
+  // a dashboard that starts late catches up once; the timer is the injected one
+  const timers = []; const late = createDailyMaker({ create: (b) => { made.push(b); return {}; }, channels: () => list, stateFile: path.join(base, 'daily', 'late.json'), now: () => at(18), setT: (fn, ms) => { timers.push({ fn, ms }); return {}; }, clearT: () => {} });
+  late.start(); late.start(); assert.equal(timers.length, 1); timers[0].fn(); assert.equal(made.length, 6); assert.equal(timers.length, 2); late.stop();
+});
