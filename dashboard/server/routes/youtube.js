@@ -21,6 +21,8 @@ const FULL_SCOPE = 'https://www.googleapis.com/auth/youtube';
 // Read-only Analytics (backlog G5, owner 2026-11-26): lets scripts/yt_analytics.py read stayed-to-watch and retention. Asked for at sign-in only;
 // a sign-in saved before this keeps working for publishing and simply has no Analytics until the owner signs in again.
 const ANALYTICS_SCOPE = 'https://www.googleapis.com/auth/yt-analytics.readonly';
+// Writing the prepared first comment on a public video (routes/firstComment.js) needs this one; a sign-in without it posts no comments.
+const COMMENT_SCOPE = 'https://www.googleapis.com/auth/youtube.force-ssl';
 const canSchedule = (token) => String(token?.scope || '').split(' ').includes(FULL_SCOPE);
 const MAX_SCHEDULE_DAYS = 60;
 export const PRIVACY = ['private', 'unlisted', 'public'];
@@ -221,7 +223,7 @@ export function youtubeConnectHandler(req, res) {
   pendingStates.set(state, { channelId: picked.channel?.id || 'default', at: nowMs });
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   url.search = new URLSearchParams({
-    client_id: clientId(), redirect_uri: REDIRECT_URI, response_type: 'code', scope: `${FULL_SCOPE} ${ANALYTICS_SCOPE}`,
+    client_id: clientId(), redirect_uri: REDIRECT_URI, response_type: 'code', scope: `${FULL_SCOPE} ${ANALYTICS_SCOPE} ${COMMENT_SCOPE}`,
     access_type: 'offline', prompt: 'consent select_account', state,
   });
   res.redirect(url.toString());

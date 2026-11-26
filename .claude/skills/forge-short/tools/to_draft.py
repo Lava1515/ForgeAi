@@ -97,7 +97,7 @@ def main():
     rel = ["final/video.mp4", "build/build.py", "final/audio.wav", "final/subtitles.srt", "final/report.json", "final/contact_sheet.jpg"]
     (job / "job_result.json").write_text(json.dumps({"version": 1, "job_id": a.id, "topic": pub["title"], "sha256": {r: sha(job / r) for r in rel}}, indent=2) + "\n", encoding="utf-8", newline="\n")
     spec = job / "import.json"
-    spec.write_text(json.dumps({"id": a.id, "title": pub["title"], "tags": pub["tags"], "made": made, "by": a.by, "channel": a.channel, "source": str(src), "description": pub.get("description", "")}), encoding="utf-8")
+    spec.write_text(json.dumps({"id": a.id, "title": pub["title"], "tags": pub["tags"], "made": made, "by": a.by, "channel": a.channel, "source": str(src), "description": pub.get("description", ""), "first_comment": pub.get("first_comment", "")}), encoding="utf-8")
     print(f"staged {a.id}: {dur:.2f} s, voice offset {off:.2f} s, match {score:.2f}, {cues} subtitle cues")
     r = subprocess.run(["node", str(Path(__file__).with_name("import_draft.mjs")), str(spec)], cwd=str(ROOT / "dashboard/server"))
     sys.exit(r.returncode)
