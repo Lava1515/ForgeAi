@@ -249,6 +249,23 @@ export function releaseEvidence({ factCheck, requestedDuration, duration, videoT
   return out;
 }
 
+// Tags for a draft. A tag over 32 characters is dropped, never cut: a cut tag ("what if your body turned to glas")
+// went out as a visible description hashtag (2026-11-26). Tags that do nothing on YouTube are dropped too.
+const USELESS_TAGS = new Set(['shorts', 'short', 'youtubeshorts', 'fyp', 'foryou', 'viral', 'trending']);
+export function cleanDraftTags(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const tags = [];
+  for (const raw of list) {
+    const tag = typeof raw === 'string' ? raw.replace(/[ -<>#]/g, '').replace(/\s+/g, ' ').trim() : '';
+    const key = tag.toLowerCase().replace(/\s+/g, '');
+    if (!tag || tag.length > 32 || USELESS_TAGS.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    tags.push(tag);
+  }
+  return tags.slice(0, 12);
+}
+
 export function codebuiltToDraft({ jobId, channelId, now = () => new Date(), jobsDir = jobsRoot(), draftsDir = draftsRoot(), getChannel = getChannelById, fsApi = fs, videoType, topic, premise, title: titleOverride, tags: tagOverrides, metadataSource, requestedDuration, factCheck } = {}) {
   if (typeof jobId !== 'string' || !JOB_ID.test(jobId)) throw new CodebuiltDraftError('invalid_id');
   const channel = resolveChannel(channelId, getChannel);
@@ -309,7 +326,7 @@ export function codebuiltToDraft({ jobId, channelId, now = () => new Date(), job
     const cleanMeta = (v, max) => typeof v === 'string' ? v.replace(/[\x00-\x1f\x7f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '';
     const fallbackTitle = cleanMeta(manifest.topic, LIMITS.title) || 'Code-built short';
     const title = cleanMeta(premise?.title, 100) || cleanMeta(titleOverride, LIMITS.title) || fallbackTitle;
-    const tags = Array.isArray(tagOverrides) ? [...new Set(tagOverrides.slice(0, 12).map((v) => cleanMeta(v, 32)).filter(Boolean))] : [];
+    const tags = cleanDraftTags(tagOverrides);
     const script = srtText(fsApi.readFileSync(path.join(stage, 'subtitles.srt'))).slice(0, LIMITS.script);
     const duration = cb5 ? producer.duration : (Number.isFinite(report.duration_seconds) ? report.duration_seconds : null);
     const visualLoop = readVisualLoop(jobsReal, jobId, fsApi);

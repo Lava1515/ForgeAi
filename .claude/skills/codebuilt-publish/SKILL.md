@@ -20,9 +20,14 @@ The title and tags are written after the video is built, from the topic, the pre
 
 ## Tags
 
-- 6 to 12, lowercase, no `#`, no spaces inside a tag (join words: suspensionbridge).
+- 6 to 12, lowercase, no `#`. One to three words each, under 30 characters; a longer tag is dropped by the draft
+  code. Words may have spaces: the Publish box joins them (suspension bridge goes out as suspensionbridge).
+- The first three become the hashtags shown above the title, the first five go into the description. Put the exact
+  subject first, the wider topic third.
+- Never the whole title as a tag.
 - About half name the exact subject (places, objects, people, events, and a common misspelling if there is one), a few the wider topic, two or three broad search terms.
-- Never "fyp", "viral", "foryou", "shorts", "trending".
+- Never "fyp", "viral", "foryou", "shorts", "trending" (the draft code drops them), and never a word for how the
+  video was made ("blender", a route name).
 
 ## What is not done here
 
