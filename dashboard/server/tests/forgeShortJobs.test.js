@@ -357,6 +357,18 @@ test('the trending scan runs once before the planner, holds the one running slot
   fsx.cancel(d.id);
   await until(() => state(fsx, d.id) === 'cancelled' && state(fsx, e.id) === 'done');
   assert.equal(fs.existsSync(path.join(jobsDir, d.id, 'stub-calls.jsonl')), false);
+  // a scan that never answers: its own clock ends it and the planner starts; a cancel during it frees the slot at once and stops the request
+  let aborted = 0;
+  const hang = make({ scanMs: 150, trendingFn: (channel, { signal }) => new Promise(() => { signal.addEventListener('abort', () => { aborted += 1; }); }) });
+  const slow = hang.create({ sentence: 'bees plan hang', thinker: 'opus' });
+  await until(() => state(hang, slow.id) === 'done');
+  assert.match(hang.get(slow.id).warnings.join(' '), /took too long/); assert.equal(aborted, 1);
+  const never = make({ scanMs: 60000, trendingFn: (channel, { signal }) => new Promise(() => { signal.addEventListener('abort', () => { aborted += 1; }); }) });
+  const stuck = never.create({ sentence: 'stuck scan', thinker: 'opus' }); const waiting = never.create({ sentence: 'waits behind it' });
+  await new Promise((r) => setTimeout(r, 20)); // the request is out
+  assert.equal(never.cancel(stuck.id).state, 'cancelled'); assert.equal(aborted, 2);
+  assert.equal(state(never, waiting.id), 'running');
+  await until(() => state(never, waiting.id) === 'done');
 });
 
 test('trending: only Shorts of the last two weeks, fastest first, never our own channel; settings are checked', async () => {

@@ -47,7 +47,7 @@ export class ForgeShortError extends Error { constructor(status, message) { supe
 
 export function createForgeShort({
   root, jobsDir, draftsDir, now = () => Date.now(), spawnImpl = spawn, commandFor = cliCommand, envFor = cliEnv, killTreeFn = killTree,
-  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
+  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, scanMs = 90 * 1000, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
 } = {}) {
   const repo = path.resolve(root).replace(/\\/g, '/');
   const queueDir = path.join(jobsDir, QUEUE_DIRNAME);
@@ -190,25 +190,30 @@ export function createForgeShort({
   // Before the planner: what is being watched right now, read from YouTube by the dashboard (the planner itself has no way to see view counts).
   // It holds the one running slot while it reads, so no second job starts; a scan that fails only leaves a warning.
   function scanFirst(job, next) {
-    const slot = { job, child: null, scanning: true };
+    // The scan has its own short clock and can be stopped: `end` runs once, whichever comes first (the answer, the clock, a cancel, the kill switch).
+    const abort = new AbortController();
+    const slot = { job, child: null, scanning: true, done: false };
     current = slot;
     Object.assign(job, { state: 'running', startedAt: job.startedAt ?? now(), runStartedAt: now(), endedAt: undefined, error: undefined, stopped: undefined, trendingTried: true });
     save(job);
-    Promise.resolve().then(() => trendingFn(job.options.channel)).then((found) => {
-      if (!found?.videos?.length) return;
-      fs.mkdirSync(path.join(dirOf(job), 'plan'), { recursive: true });
-      fs.writeFileSync(path.join(dirOf(job), TRENDING_FILE), JSON.stringify(found, null, 1));
-      job.trendingReady = true;
-      if (found.errors?.length) job.warnings = [...(job.warnings ?? []), `Trending scan: part of it failed (${found.errors.join('; ').slice(0, 200)}).`];
-    }).catch((error) => {
-      job.warnings = [...(job.warnings ?? []), `Trending scan failed (${String(error?.message ?? error).slice(0, 200)}); the planner searches the web instead.`];
-    }).finally(() => {
-      if (current !== slot) return;
-      current = null;
+    const end = (warning) => {
+      if (slot.done) return;
+      slot.done = true; clearT(slot.timer); abort.abort();
+      if (current === slot) current = null;
+      if (warning) job.warnings = [...(job.warnings ?? []), warning];
       job.elapsedMs = (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0); job.runStartedAt = undefined;
       if (job.cancelRequested) { job.state = 'cancelled'; job.endedAt = now(); save(job); return pump(); }
       next();
-    });
+    };
+    slot.end = end;
+    slot.timer = setT(() => end('Trending scan took too long and was stopped; the planner searches the web instead.'), scanMs);
+    Promise.resolve().then(() => (slot.done ? null : trendingFn(job.options.channel, { signal: abort.signal }))).then((found) => {
+      if (slot.done || !found?.videos?.length) return end();
+      fs.mkdirSync(path.join(dirOf(job), 'plan'), { recursive: true });
+      fs.writeFileSync(path.join(dirOf(job), TRENDING_FILE), JSON.stringify(found, null, 1));
+      job.trendingReady = true;
+      end(found.errors?.length ? `Trending scan: part of it failed (${found.errors.join('; ').slice(0, 200)}).` : undefined);
+    }).catch((error) => end(`Trending scan failed (${String(error?.message ?? error).slice(0, 200)}); the planner searches the web instead.`));
   }
 
   function start(job, { resume, continued }) {
@@ -339,7 +344,8 @@ export function createForgeShort({
     if (job.state === 'stopped') { job.state = 'cancelled'; job.endedAt = now(); job.stopped = undefined; save(job); return view(job); }
     if (job.state !== 'running') throw new ForgeShortError(409, `The job is ${job.state}; nothing to cancel`);
     job.cancelRequested = true; save(job);
-    if (current?.job === job && current.child) killTreeFn(current.child); // this job's own process id, nothing else
+    if (current?.job === job && current.scanning) current.end(); // the trending scan: stop waiting for it and free the slot now
+    else if (current?.job === job && current.child) killTreeFn(current.child); // this job's own process id, nothing else
     return view(job);
   }
 
@@ -364,7 +370,7 @@ export function createForgeShort({
 
   function stopAll(reason = 'stopped') {
     for (const job of jobs.values()) if (job.state === 'queued') { job.state = 'cancelled'; job.endedAt = now(); job.error = reason; save(job); }
-    if (current) { current.job.cancelRequested = true; save(current.job); if (current.child) killTreeFn(current.child); }
+    if (current) { const slot = current; slot.job.cancelRequested = true; save(slot.job); if (slot.scanning) slot.end(); else if (slot.child) killTreeFn(slot.child); }
   }
 
   // ---- what the page sees ------------------------------------------------------------------------------------------------------------

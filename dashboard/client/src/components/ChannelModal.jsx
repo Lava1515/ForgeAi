@@ -75,10 +75,8 @@ export default function ChannelModal({
   const [fsCount, setFsCount] = useState(fs0.daily?.count ? String(fs0.daily.count) : '');
   const [fsTime, setFsTime] = useState(fs0.daily?.time || '');
   // What the planner's trending scan follows (forge_short.trending): one YouTube handle or search phrase per line.
-  const [fsFollow, setFsFollow] = useState((fs0.trending?.channels ?? []).join('
-'));
-  const [fsQueries, setFsQueries] = useState((fs0.trending?.queries ?? []).join('
-'));
+  const [fsFollow, setFsFollow] = useState((fs0.trending?.channels ?? []).join('\n'));
+  const [fsQueries, setFsQueries] = useState((fs0.trending?.queries ?? []).join('\n'));
   const [fsOptions, setFsOptions] = useState(null);
   useEffect(() => { api.getForgeShortOptions().then(setFsOptions).catch(() => {}); }, []);
 
@@ -126,10 +124,8 @@ export default function ChannelModal({
       setFsVoice(channel.forge_short?.voice || '');
       setFsCount(channel.forge_short?.daily?.count ? String(channel.forge_short.daily.count) : '');
       setFsTime(channel.forge_short?.daily?.time || '');
-      setFsFollow((channel.forge_short?.trending?.channels ?? []).join('
-'));
-      setFsQueries((channel.forge_short?.trending?.queries ?? []).join('
-'));
+      setFsFollow((channel.forge_short?.trending?.channels ?? []).join('\n'));
+      setFsQueries((channel.forge_short?.trending?.queries ?? []).join('\n'));
       setNiche(channel.profile?.niche || '');
       setLanguage(channel.profile?.language || 'en');
       setAvoid(
@@ -156,7 +152,7 @@ export default function ChannelModal({
       setVideoTypes(CHANNEL_VIDEO_TYPES.map(({ id }) => id));
       setGrowthProfilePrompts(false);
       setGrowthTopicPicking(false);
-      setFsRoute(''); setFsLength(''); setFsVoice(''); setFsCount(''); setFsTime('');
+      setFsRoute(''); setFsLength(''); setFsVoice(''); setFsCount(''); setFsTime(''); setFsFollow(''); setFsQueries('');
       setNiche('');
       setLanguage('en');
       setAvoid('');
@@ -214,8 +210,7 @@ export default function ChannelModal({
     // Only what was filled in is sent; the daily On/Off stays as it is. All empty on a channel that had none: the field is left out.
     const oldDaily = channel?.forge_short?.daily ?? {};
     const dailyNew = { ...(typeof oldDaily.enabled === 'boolean' ? { enabled: oldDaily.enabled } : {}), ...(fsCount ? { count: Number(fsCount) } : {}), ...(fsTime ? { time: fsTime } : {}) };
-    const lines = (text) => text.split('
-').map((l) => l.trim()).filter(Boolean);
+    const lines = (text) => text.split('\n').map((l) => l.trim()).filter(Boolean);
     const follow = lines(fsFollow); const queries = lines(fsQueries);
     const forgeShort = {
       ...(fsRoute ? { route: fsRoute } : {}), ...(fsLength ? { length: Number(fsLength) } : {}), ...(fsVoice ? { voice: fsVoice } : {}),

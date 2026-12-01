@@ -35,7 +35,7 @@ export function defaultForgeShort() {
     // the channel itself (its forge_short defaults and its public text), read fresh for every job
     channelOf: (id) => getAllChannels().find((c) => c?.id === id) ?? null,
     // what is being watched right now, for the planner: only for a channel whose forge_short.trending names channels or search words
-    trendingFn: (id) => trendingFor(getAllChannels().find((c) => c?.id === id) ?? null, { cacheDir: path.join(root, 'data', 'trends'), authFor: (channel) => scanAuth(channel) }),
+    trendingFn: (id, { signal } = {}) => trendingFor(getAllChannels().find((c) => c?.id === id) ?? null, { cacheDir: path.join(root, 'data', 'trends'), authFor: (channel) => scanAuth(channel), signal }),
   });
   return shared;
 }

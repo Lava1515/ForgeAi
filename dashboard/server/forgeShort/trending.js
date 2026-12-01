@@ -51,9 +51,9 @@ export function secondsOf(iso) {
   return m ? (Number(m[1] || 0) * 86400) + (Number(m[2] || 0) * 3600) + (Number(m[3] || 0) * 60) + Number(m[4] || 0) : 0;
 }
 
-async function get(pathname, params, auth, fetchFn) {
+async function get(pathname, params, auth, fetchFn, signal) {
   const url = `${API}/${pathname}?${new URLSearchParams({ ...params, ...(auth?.key ? { key: auth.key } : {}) })}`;
-  const res = await fetchFn(url, { headers: auth?.bearer ? { Authorization: `Bearer ${auth.bearer}` } : {} });
+  const res = await fetchFn(url, { headers: auth?.bearer ? { Authorization: `Bearer ${auth.bearer}` } : {}, signal });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.error) throw new Error(`YouTube (${res.status}): ${clean(data.error?.message || 'request failed', 160)}`);
   return data;
@@ -89,7 +89,7 @@ export function rank(items, { now = Date.now(), ownChannelId = null, keep = KEEP
  * One scan. `settings` is the channel's forge_short.trending ({ channels, queries }). Returns { scanned_at, window_days, followed, queries,
  * videos, errors }; a part that fails is named in `errors` and the rest is still returned. Throws only when nothing at all could be read.
  */
-export async function scanTrending({ settings, auth, ownChannelId = null, fetchFn = fetch, now = Date.now() }) {
+export async function scanTrending({ settings, auth, ownChannelId = null, fetchFn = fetch, now = Date.now(), signal = undefined }) {
   const channels = settings?.channels ?? []; const queries = settings?.queries ?? [];
   if (!channels.length && !queries.length) throw new Error('This channel follows no channels and has no search words (forge_short.trending is empty).');
   if (!auth?.bearer && !auth?.key) throw new Error('This channel has no YouTube sign-in and no API key.');
@@ -97,27 +97,27 @@ export async function scanTrending({ settings, auth, ownChannelId = null, fetchF
   const errors = [];
   for (const ch of channels) {
     try {
-      const found = await get('channels', { part: 'contentDetails', ...(UC_RE.test(ch) ? { id: ch } : { forHandle: ch }) }, auth, fetchFn);
+      const found = await get('channels', { part: 'contentDetails', ...(UC_RE.test(ch) ? { id: ch } : { forHandle: ch }) }, auth, fetchFn, signal);
       const uploads = found.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
       if (!uploads) throw new Error('no such channel');
-      const list = await get('playlistItems', { part: 'contentDetails', playlistId: uploads, maxResults: '50' }, auth, fetchFn);
+      const list = await get('playlistItems', { part: 'contentDetails', playlistId: uploads, maxResults: '50' }, auth, fetchFn, signal);
       for (const it of list.items ?? []) { const id = it.contentDetails?.videoId; if (id && !ids.has(id)) ids.set(id, `channel ${ch}`); }
-    } catch (e) { errors.push(`${ch}: ${clean(e.message, 160)}`); }
+    } catch (e) { if (signal?.aborted) throw e; errors.push(`${ch}: ${clean(e.message, 160)}`); }
   }
   const after = new Date(now - WINDOW_DAYS * 86400000).toISOString();
   for (const q of queries) {
     try {
-      const found = await get('search', { part: 'id', q, type: 'video', videoDuration: 'short', order: 'viewCount', publishedAfter: after, maxResults: '25' }, auth, fetchFn);
+      const found = await get('search', { part: 'id', q, type: 'video', videoDuration: 'short', order: 'viewCount', publishedAfter: after, maxResults: '25' }, auth, fetchFn, signal);
       for (const it of found.items ?? []) { const id = it.id?.videoId; if (id && !ids.has(id)) ids.set(id, `search "${q}"`); }
-    } catch (e) { errors.push(`search "${q}": ${clean(e.message, 160)}`); }
+    } catch (e) { if (signal?.aborted) throw e; errors.push(`search "${q}": ${clean(e.message, 160)}`); }
   }
   const items = [];
   const all = [...ids.keys()];
   for (let i = 0; i < all.length; i += 50) {
     try {
-      const page = await get('videos', { part: 'snippet,contentDetails,statistics', id: all.slice(i, i + 50).join(','), maxResults: '50' }, auth, fetchFn);
+      const page = await get('videos', { part: 'snippet,contentDetails,statistics', id: all.slice(i, i + 50).join(','), maxResults: '50' }, auth, fetchFn, signal);
       for (const it of page.items ?? []) items.push({ ...it, found_by: ids.get(it.id) });
-    } catch (e) { errors.push(`video details: ${clean(e.message, 160)}`); }
+    } catch (e) { if (signal?.aborted) throw e; errors.push(`video details: ${clean(e.message, 160)}`); }
   }
   const followedItems = items.filter((it) => it.found_by.startsWith('channel '));
   const videos = [...rank(followedItems, { now, ownChannelId, perChannel: PER_CHANNEL }), ...rank(items.filter((it) => !it.found_by.startsWith('channel ')), { now, ownChannelId, keep: KEEP_SEARCH, perChannel: 2 })];
@@ -126,7 +126,7 @@ export async function scanTrending({ settings, auth, ownChannelId = null, fetchF
 }
 
 /** The scan for one ForgeAi channel, at most once per CACHE_MS (kept in <cacheDir>/trending_<channel id>.json). Returns null when the channel follows nothing. */
-export async function trendingFor(channel, { cacheDir, authFor, fetchFn = fetch, now = Date.now(), scan = scanTrending } = {}) {
+export async function trendingFor(channel, { cacheDir, authFor, fetchFn = fetch, now = Date.now(), scan = scanTrending, signal = undefined } = {}) {
   const settings = channel?.forge_short?.trending;
   if (!plain(settings) || (!(settings.channels ?? []).length && !(settings.queries ?? []).length)) return null;
   const file = path.join(cacheDir, `trending_${String(channel.id).replace(/[^A-Za-z0-9_-]/g, '_')}.json`);
@@ -135,7 +135,8 @@ export async function trendingFor(channel, { cacheDir, authFor, fetchFn = fetch,
     const cached = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (same(cached) && now - Date.parse(cached.scanned_at) < CACHE_MS && cached.videos?.length) return cached;
   } catch { /* no cache yet */ }
-  const result = await scan({ settings, auth: await authFor(channel), ownChannelId: channel.youtube_channel_id || channel.token?.channel_id || null, fetchFn, now });
+  const result = await scan({ settings, auth: await authFor(channel), ownChannelId: channel.youtube_channel_id || channel.token?.channel_id || null, fetchFn, now, signal });
+  if (signal?.aborted) return null;
   try { fs.mkdirSync(cacheDir, { recursive: true }); fs.writeFileSync(file, JSON.stringify(result, null, 1)); } catch { /* the cache is only a saving */ }
   return result;
 }
