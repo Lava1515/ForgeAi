@@ -14,7 +14,7 @@ test('start body, state words and tones; the page renders its form; no way to th
   try {
     const m = await vite.ssrLoadModule('/src/components/episode/MakeShort.jsx');
     assert.deepEqual(m.buildStartBody({ sentence: '  What if bees vanished?  ', route: 'what-if', length: '60', voice: 'woman', model: 'opus', channel: 'default' }),
-      { sentence: 'What if bees vanished?', route: 'what-if', length: 60, voice: 'woman', model: 'opus', channel: 'default' });
+      { sentence: 'What if bees vanished?', route: 'what-if', length: 60, voice: 'woman', model: 'opus', channel: 'default', thinker: 'none' });
     assert.equal(m.buildStartBody({ sentence: undefined, route: 'auto', length: 30, voice: 'auto', model: 'sonnet', channel: 'default' }).sentence, '');
     // count goes only with an empty sentence; a channel's defaults fill the form, a voice that is gone stays Auto
     assert.equal(m.buildStartBody({ sentence: '', count: '3', route: 'auto', length: 30, voice: 'auto', model: 'sonnet', channel: 'default' }).count, 3);

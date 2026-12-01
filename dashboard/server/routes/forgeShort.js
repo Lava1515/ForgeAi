@@ -36,11 +36,18 @@ export function defaultForgeShort() {
   return shared;
 }
 
+/** What the Make a short button sends when nothing is chosen (owner, 2026-12-01): a request that does not name a planner gets the default one
+ * (Opus), and with a planner a request that names no length leaves the length to the planner. `thinker: 'none'` still switches the planner off. */
+export function withButtonDefaults(body = {}, defaultThinker = 'opus') {
+  if (!body || typeof body !== 'object' || body.thinker !== undefined) return body;
+  return { ...body, thinker: defaultThinker, ...(body.length === undefined || body.length === null ? { length: 'auto' } : {}) };
+}
+
 /** The daily maker of this dashboard process. OFF for every channel until the channel's own setting says enabled; Pause and the kill switch hold it. */
 export function defaultDailyMaker(forgeShort = defaultForgeShort()) {
   if (sharedDaily) return sharedDaily;
   sharedDaily = createDailyMaker({
-    create: (body) => forgeShort.create(body),
+    create: (body) => forgeShort.create(withButtonDefaults(body)),
     channels: () => { try { return getAllChannels(); } catch { return []; } },
     haltFn: () => pipelineHalt(),
     stateFile: path.join(forgeShort.queueDir, 'daily-state.json'),
@@ -66,7 +73,7 @@ export function mountForgeShort(app, forgeShort = defaultForgeShort(), { daily =
   daily?.start();
   app.get('/api/forge-short/options', wrap((req, res) => res.json({ ...forgeShort.options(), daily: daily ? daily.status() : [] })));
   app.get('/api/forge-short/jobs', wrap((req, res) => res.json({ jobs: forgeShort.list() })));
-  app.post('/api/forge-short/jobs', wrap((req, res) => { const jobs = forgeShort.createMany(req.body ?? {}); res.status(201).json({ job: jobs[0], jobs }); }));
+  app.post('/api/forge-short/jobs', wrap((req, res) => { const jobs = forgeShort.createMany(withButtonDefaults(req.body ?? {})); res.status(201).json({ job: jobs[0], jobs }); }));
   app.get('/api/forge-short/jobs/:id', wrap((req, res) => res.json({ job: forgeShort.get(idOf(req)) })));
   app.post('/api/forge-short/jobs/:id/cancel', wrap((req, res) => res.json({ job: forgeShort.cancel(idOf(req)) })));
   app.post('/api/forge-short/jobs/:id/resume', wrap((req, res) => res.json({ job: forgeShort.resume(idOf(req)) })));

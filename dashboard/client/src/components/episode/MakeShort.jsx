@@ -30,7 +30,7 @@ export function buildStartBody({ sentence, route, length, voice, model, channel,
   // Length "auto" is the planner's choice; without a planner it means the standard 30 s.
   const len = length === 'auto' ? (thinks ? 'auto' : 30) : Number(length);
   // "How many" counts only while the sentence is empty (the server refuses it otherwise)
-  return { sentence: text, route, length: len, voice, model, channel, ...(thinks ? { thinker } : {}), ...(!text && many > 1 ? { count: many } : {}) };
+  return { sentence: text, route, length: len, voice, model, channel, thinker: thinks ? thinker : 'none', ...(!text && many > 1 ? { count: many } : {}) };
 }
 export const THINKER_LABELS = Object.freeze({ opus: 'Opus thinks first', fable: 'Fable thinks first', sonnet: 'Sonnet thinks first', none: 'Off (the builder decides)' });
 
