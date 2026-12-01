@@ -240,6 +240,22 @@ def _linear(c):
     return tuple(max(0.0, float(x)) ** 2.2 for x in c)
 
 
+def _fine_bump(nt, bsdf, scale, strength, distance=0.002):
+    """Fine procedural relief (cloth weave, skin pores) added on top of whatever already drives the normal."""
+    if nt.nodes.get("person_fine_bump"):
+        return
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    noise = nt.nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value = scale; noise.inputs["Detail"].default_value = 6.0
+    nt.links.new(coord.outputs["Object"], noise.inputs["Vector"])
+    bump = nt.nodes.new("ShaderNodeBump"); bump.name = "person_fine_bump"
+    bump.inputs["Strength"].default_value = strength; bump.inputs["Distance"].default_value = distance
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    old = bsdf.inputs["Normal"].links
+    if old:
+        nt.links.new(old[0].from_socket, bump.inputs["Normal"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+
 def _split_shirt(o, slot, tex, suit):
     """Give the shirt faces of a suit mesh their own material slot and return that material (made once).
 
@@ -293,6 +309,22 @@ def _split_shirt(o, slot, tex, suit):
         nt.links.new(rgb.outputs[0], link.to_socket)
     for link in list(t.outputs[1].links):      # the shirt is solid: no texture alpha
         nt.links.remove(link)
+    # a plain colour alone reads as plastic: knitted cotton is matte, a little uneven in colour, with a fine weave
+    b = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if b:
+        b.inputs["Roughness"].default_value = 0.88
+        b.inputs["Sheen Weight"].default_value = 0.35; b.inputs["Sheen Roughness"].default_value = 0.5
+        coord = nt.nodes.new("ShaderNodeTexCoord")
+        mottle = nt.nodes.new("ShaderNodeTexNoise"); mottle.inputs["Scale"].default_value = 40.0; mottle.inputs["Detail"].default_value = 8.0
+        nt.links.new(coord.outputs["Object"], mottle.inputs["Vector"])
+        shade = nt.nodes.new("ShaderNodeMapRange"); shade.inputs[3].default_value = 0.82; shade.inputs[4].default_value = 1.08
+        nt.links.new(mottle.outputs["Fac"], shade.inputs[0])
+        mul = nt.nodes.new("ShaderNodeVectorMath"); mul.operation = "SCALE"
+        nt.links.new(rgb.outputs[0], mul.inputs[0]); nt.links.new(shade.outputs[0], mul.inputs["Scale"])
+        for link in list(rgb.outputs[0].links):
+            if link.to_node != mul:
+                nt.links.new(mul.outputs[0], link.to_socket)
+        _fine_bump(nt, b, 2600.0, 0.35)
     return top
 
 
@@ -365,9 +397,19 @@ def dress_person(root, top=None, bottom=None):
                         for link in list(tex.outputs[0].links):
                             nt.links.new(warm.outputs[2], link.to_socket)
                         nt.links.new(tex.outputs[0], warm.inputs[6])
+                    if mat.name.endswith("_body.body") or "_body.body." in mat.name:
+                        _fine_bump(nt, bsdf, 5200.0, 0.22, 0.001)   # pores, so a close-up is not a smooth doll
             elif "_eye" in image:
-                bsdf.inputs["Roughness"].default_value = 0.06
-                bsdf.inputs["Coat Weight"].default_value = 1.0; bsdf.inputs["Coat Roughness"].default_value = 0.03
+                # wet, but not a mirror: a strong coat made brown eyes glow red under the key light
+                bsdf.inputs["Roughness"].default_value = 0.22
+                bsdf.inputs["Coat Weight"].default_value = 0.35; bsdf.inputs["Coat Roughness"].default_value = 0.08
+                if not mat.get("person_eye") and tex:
+                    mat["person_eye"] = True
+                    dim = nt.nodes.new("ShaderNodeMix"); dim.data_type = "RGBA"; dim.blend_type = "MULTIPLY"; dim.inputs[0].default_value = 1.0
+                    dim.inputs[7].default_value = (0.62, 0.62, 0.66, 1.0)
+                    for link in list(tex.outputs[0].links):
+                        nt.links.new(dim.outputs[2], link.to_socket)
+                    nt.links.new(tex.outputs[0], dim.inputs[6])
     return root
 
 
