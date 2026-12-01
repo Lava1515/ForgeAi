@@ -111,8 +111,9 @@ export const agyPrompt = (instruction, { search = false } = {}) => `${instructio
   : 'Answer directly from your own knowledge with only the JSON object described above. Do not use any tools and do not read or write files.'}`;
 
 // Resolves with the model's raw answer text. Rejects without starting agy when the account doesn't match.
-// model (optional, KAN-930): one of the trusted flash ids, passed as --model; anything else is refused before agy starts.
-const AGY_MODEL_RE = /^gemini-[0-9]+(\.[0-9]+)*-flash-(high|low)$/;
+// model (optional, KAN-930): one of the trusted light ids, passed as --model; anything else is refused before agy starts.
+// 2026-12-01: agy now lists only gemini-4-hydrogen-(low|medium|high|xhigh) (`agy models`); the flash ids are refused by agy itself.
+const AGY_MODEL_RE = /^gemini-[0-9]+(\.[0-9]+)*-(flash-(high|low)|hydrogen-(low|medium|high|xhigh))$/;
 export function askAgy(instruction, { search = false, timeoutMs = (AGY_TIMEOUT_S + 10) * 1000, graceMs = 5000, spawnFn = spawn, model } = {}) {
   if (model !== undefined && (typeof model !== 'string' || !AGY_MODEL_RE.test(model))) return Promise.reject(new TypeError('Invalid agy model name'));
   const status = getAgyStatus();
