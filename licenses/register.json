@@ -446,7 +446,7 @@
     {
       "id": "makehuman:system-assets",
       "kind": "asset",
-      "use": "skins, clothes, hair, eyes for the library's people (packed into blender_worker/codebuilt/assets/people/*.blend)",
+      "use": "skins, clothes, hair, eyes, teeth and tongue for the library's people (packed into blender_worker/codebuilt/assets/people/*.blend; teeth and tongue added 2026-12-01 from the same pack)",
       "licence": "CC0-1.0 (Public Domain)",
       "allowed": true,
       "source": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
