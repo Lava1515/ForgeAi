@@ -300,3 +300,85 @@ test('with a thinker the planner runs first in its own session without Bash, its
   await until(() => state(fsx, bare.id) === 'done');
   assert.doesNotMatch(calls(bare.id)[1].prompt, /plan\/PLAN\.md/); assert.match(fsx.get(bare.id).warnings.join(' '), /without a readable plan/);
 });
+
+test('with a reviewer the builder stops at the finished video, another model reviews it read-only, then the SAME builder session fixes and drafts', async () => {
+  const fsx = make();
+  assert.throws(() => fsx.create({ sentence: 'x', reviewer: 'gpt' }), /Unknown reviewer/);
+  assert.throws(() => fsx.create({ sentence: 'x', model: 'opus', reviewer: 'opus' }), /different model/);
+  const job = fsx.create({ sentence: 'fixme palm eyes', model: 'sonnet', reviewer: 'auto' });
+  assert.equal(job.options.reviewer, 'opus');
+  await until(() => state(fsx, job.id) === 'done');
+  const [build, review, finish] = calls(job.id);
+  assert.equal(calls(job.id).length, 3);
+  assert.match(build.prompt, /Do NOT run to_draft\.py yet/);
+  assert.equal(review.argv[review.argv.indexOf('--model') + 1], 'opus');
+  assert.equal(review.argv[review.argv.indexOf('--tools') + 1], 'Read,Write,Glob,Grep');
+  assert.notEqual(review.argv[review.argv.indexOf('--session-id') + 1], build.argv[build.argv.indexOf('--session-id') + 1]);
+  assert.equal(finish.argv[finish.argv.indexOf('--resume') + 1], build.argv[build.argv.indexOf('--session-id') + 1]);
+  assert.equal(finish.argv[finish.argv.indexOf('--model') + 1], 'sonnet');
+  assert.match(finish.prompt, /Verdict: fix/); assert.match(finish.prompt, /Move the camera closer in shot 1/);
+  assert.doesNotMatch(finish.prompt, /9: x/); // a fix that names no change is dropped
+  const done = fsx.get(job.id);
+  assert.equal(done.review.verdict, 'fix'); assert.equal(done.review.fixes.length, 1); assert.equal(done.draftExists, true);
+  assert.equal(fs.readFileSync(path.join(jobsDir, job.id, 'fixed.txt'), 'utf8'), 'fixed');
+  // a pass changes nothing and still drafts; a reviewer that leaves no verdict does not stop the video
+  const ok = fsx.create({ sentence: 'steel bones', reviewer: 'fable' });
+  await until(() => state(fsx, ok.id) === 'done');
+  assert.match(calls(ok.id)[2].prompt, /Verdict: pass/); assert.equal(fsx.get(ok.id).review.verdict, 'pass');
+  const bare = fsx.create({ sentence: 'noverdict magnet', reviewer: 'auto' });
+  await until(() => state(fsx, bare.id) === 'done');
+  assert.match(fsx.get(bare.id).warnings.join(' '), /without a readable verdict/);
+  // a builder that drafts anyway is not reviewed, and the job says so; without a reviewer nothing changes
+  const eager = fsx.create({ sentence: 'eager one', reviewer: 'auto' });
+  await until(() => state(fsx, eager.id) === 'done');
+  assert.equal(calls(eager.id).length, 1); assert.match(fsx.get(eager.id).warnings.join(' '), /not reviewed/);
+  const plain = fsx.create({ sentence: 'plain one' });
+  await until(() => state(fsx, plain.id) === 'done');
+  assert.equal(calls(plain.id).length, 1); assert.doesNotMatch(calls(plain.id)[0].prompt, /Do NOT run to_draft/);
+});
+
+test('the trending scan runs once before the planner, holds the one running slot, and a failure only leaves a warning', async () => {
+  let scans = 0;
+  const fsx = make({ trendingFn: async (channel) => { scans += 1; await new Promise((r) => setTimeout(r, 80)); if (channel === 'ch2') throw new Error('quota'); return { scanned_at: 'now', videos: [{ title: 'What if you grew', views_per_day: 9 }], errors: [] }; } });
+  const a = fsx.create({ sentence: 'bees plan', thinker: 'opus' });
+  const b = fsx.create({ sentence: 'second', thinker: 'opus', channel: 'ch2' });
+  assert.equal(a.state, 'running'); assert.equal(b.state, 'queued');
+  assert.match(fsx.get(a.id).stage.label, /trending/);
+  await until(() => state(fsx, a.id) === 'done' && state(fsx, b.id) === 'done');
+  assert.equal(scans, 2);
+  assert.match(calls(a.id)[0].prompt, /plan\/trending\.json/); assert.doesNotMatch(calls(a.id)[0].prompt, /proven-questions/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(jobsDir, a.id, 'plan/trending.json'), 'utf8')).videos.length, 1);
+  assert.doesNotMatch(calls(b.id)[0].prompt, /plan\/trending\.json/); assert.match(fsx.get(b.id).warnings.join(' '), /Trending scan failed \(quota\)/);
+  // a job without a planner is not scanned for; cancelling during the scan cancels the job and lets the next one start
+  const c = fsx.create({ sentence: 'no planner' });
+  await until(() => state(fsx, c.id) === 'done');
+  assert.equal(scans, 2);
+  const d = fsx.create({ sentence: 'to cancel', thinker: 'opus' }); const e = fsx.create({ sentence: 'after it' });
+  fsx.cancel(d.id);
+  await until(() => state(fsx, d.id) === 'cancelled' && state(fsx, e.id) === 'done');
+  assert.equal(fs.existsSync(path.join(jobsDir, d.id, 'stub-calls.jsonl')), false);
+});
+
+test('trending: only Shorts of the last two weeks, fastest first, never our own channel; settings are checked', async () => {
+  const { rank, scanTrending, validateTrending, secondsOf } = await import('../forgeShort/trending.js');
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const v = (id, days, views, dur = 'PT30S', ch = 'UCother') => ({ id, snippet: { title: `t ${id}\u0007`, channelTitle: 'C', channelId: ch, publishedAt: new Date(now - days * 86400000).toISOString() }, contentDetails: { duration: dur }, statistics: { viewCount: String(views) }, found_by: 'x' });
+  const out = rank([v('a', 2, 1000), v('b', 1, 9000), v('old', 20, 1e9), v('long', 1, 1e9, 'PT5M'), v('mine', 1, 1e9, 'PT30S', 'UCme'), v('a', 2, 1000)], { now, ownChannelId: 'UCme' });
+  assert.deepEqual(out.map((x) => x.url.split('/').pop()), ['b', 'a']); assert.equal(out[0].views_per_day, 9000); assert.equal(out[1].title, 't a');
+  assert.equal(secondsOf('PT1M5S'), 65);
+  assert.deepEqual(validateTrending({ channels: ['@zackdfilms'], queries: [' what if you '] }), { channels: ['@zackdfilms'], queries: ['what if you'] });
+  assert.throws(() => validateTrending({ channels: ['https://youtube.com/x'] }), /handle/); assert.throws(() => validateTrending({ other: 1 }), /unknown field/);
+  // one failing part is reported and the rest is kept; the sign-in goes in a header, never in the address
+  const seen = [];
+  const fetchFn = async (url, opt) => {
+    seen.push([url, opt.headers.Authorization]);
+    const u = new URL(url); const part = u.pathname.split('/').pop();
+    const body = part === 'channels' ? (u.searchParams.get('forHandle') === '@gone' ? { items: [] } : { items: [{ contentDetails: { relatedPlaylists: { uploads: 'UU1' } } }] })
+      : part === 'playlistItems' ? { items: [{ contentDetails: { videoId: 'a' } }] } : part === 'search' ? { items: [{ id: { videoId: 'b' } }] } : { items: [v('a', 2, 1000), v('b', 1, 9000)] };
+    return { ok: true, status: 200, json: async () => body };
+  };
+  const res = await scanTrending({ settings: { channels: ['@ok', '@gone'], queries: ['what if'] }, auth: { bearer: 'TOKEN' }, fetchFn, now });
+  assert.equal(res.videos.length, 2); assert.match(res.errors.join(' '), /@gone/);
+  assert.ok(seen.every(([url, h]) => !url.includes('TOKEN') && h === 'Bearer TOKEN'));
+  await assert.rejects(() => scanTrending({ settings: {}, auth: { bearer: 'T' }, fetchFn, now }), /follows no channels/);
+});

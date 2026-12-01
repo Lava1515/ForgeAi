@@ -57,14 +57,17 @@ if people could breathe underwater", "what if it rained upward". Everyday what-i
 the starting change may be invented. What follows from it is worked out from real science (see section 2).
 
 If the sentence gives no topic: the task names the channel and says what it is about (its name, description and niche).
-Pick a topic that fits that channel. When the route is `unreal`, take a question from `proven-questions.md` that is not
-yet in `output/drafts`: compare it with every title in `output/drafts/*/metadata.json` (`product.title` and
-`listing_copy.title`) by meaning, not only by exact words. When fewer than 5 unused questions are left, say so in your
-last message, so the list gets refilled. For any other route, or when the list has nothing that fits, look at what
-the audience already asked for and watched (`data/trends/`, comments
-when there are any), then search the web for the question people type. Do not ask a model for "viral ideas".
-Before you settle, list the titles in `output/drafts/*/metadata.json` (at `listing_copy.title`) and pick something not made yet, in a place
-and palette the last few drafts did not use. YouTube demonetizes channels whose videos look alike.
+Pick a topic that fits that channel, fresh each time, from what is being watched now (owner, 2026-12-01: no fixed
+question list). When your job folder holds `plan/trending.json` (the dashboard reads it from YouTube: recent Shorts of
+the channels this channel follows and of its search words, fastest first), read it and choose a subject related to
+what is moving there, and say in the making-of which listed videos it is related to. Without that file, look at what
+the audience already asked for and watched (`data/trends/`, comments when there are any), then search the web for
+what is rising this week in this kind of video; for the route `unreal`, `proven-questions.md` is only a fallback when
+the search gives nothing usable. Do not ask a model for "viral ideas". From another channel you may take the subject
+or the question, never a title's wording, a script line, a shot, a character or a look.
+Before you settle, list the titles in `output/drafts/*/metadata.json` (`product.title` and `listing_copy.title`) and
+pick something not made yet, compared by meaning and not only by exact words, in a place and palette the last few
+drafts did not use. YouTube demonetizes channels whose videos look alike.
 
 The idea must pass all of these, or pick another:
 1. One physical thing the viewer names in the first second.
@@ -212,7 +215,8 @@ python .claude/skills/forge-short/tools/to_draft.py output/agent-jobs/<job id> -
 ```
 
 It builds the subtitle file from the sentence times, refuses if the voice in the mix does not match, creates the
-draft and runs the library check. If it prints `check {"ok":true...}` you are done. Send nothing anywhere.
+draft and runs the library check. It also refuses a video whose frame at 0, 0.5 or
+1 s is black or one flat colour: redo the opening shot and encode again. If it prints `check {"ok":true...}` you are done. Send nothing anywhere.
 The `--id` must be new: the tool refuses a folder it did not stage from this same job folder.
 
 ## 11. Making-of and last message
