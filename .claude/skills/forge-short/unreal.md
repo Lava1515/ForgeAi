@@ -86,6 +86,12 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   2. In a full-body shot the person is at least 30% of the frame height. A smaller figure is allowed once, as a
      scale reveal.
   3. Frame 0 shows the changed body part close up, or the face already mid-reaction. Never a person standing neutral.
+     The strange thing fills at least a third of the frame height in frame 0 and is still there at 0.5 s and 1 s; the
+     head is not cut off by the frame edge; frame 0 is never black, a fade or an empty set. Look at frames 0, 15 and
+     30 on their own before the final encode and redo the opening shot if it fails. Why (Analytics, 2026-12-01): only
+     28 to 54% of viewers stay past the first second, and no video under 45% got a second push. Palm eyes (an eye
+     filling a palm, 48% stayed, 7,681 views) against weightless (a far figure behind a lamp post, 36%, 1,681), sank
+     (a small arms-out figure, 32%) and the fridge (a black first frame, 28%).
   4. In every shot where something happens to "you", the body reacts with a named `react_person` pose that starts on
      the event word. At least one reaction every 5 s. The arms-out rest pose never appears; use "stand" between
      reactions, and never for more than about 1.5 s without a move.

@@ -279,6 +279,8 @@ export async function generateGrowthReport(channelOrId, {
       theme: v.theme,
       voice: v.voice,
       retention_percent: v.retention_percent ?? null,
+      stayed_percent: v.stayed_percent ?? null,
+      avg_view_duration_s: v.avg_view_duration_s ?? null,
       subscribers_gained: v.subscribers_gained ?? null,
     })),
   };
