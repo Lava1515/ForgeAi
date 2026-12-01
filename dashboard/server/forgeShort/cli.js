@@ -137,7 +137,7 @@ Request
 
 What to look at before you decide (read-only; R = ${R})
 - What is already made, so you do not repeat it: every title in R/output/drafts/*/metadata.json.
-- How this channel's videos did: R/data/trends/channel_${o.channel}.json (or R/data/trends/channel.json) and, when it exists, R/docs/forgeif-playbook.md. Make more of what held viewers and less of what did not.
+- How this channel's videos did: R/data/trends/channel_${o.channel}.json (or R/data/trends/channel.json) and, when it exists, R/docs/forgeif-playbook.md. Make more of what held viewers and less of what did not. In that file each video may carry stayed_percent (the share of viewers who did not swipe away at the start; it decides whether a video gets a second push, so compare how the high and the low ones open) and retention_percent (average share of the video watched). Both are null for a video younger than about 3 days.
 - For the unreal route: R/.claude/skills/forge-short/proven-questions.md.
 - What people watch right now: use WebSearch a few times for what is rising in this channel's kind of video this week. A question or subject may be reused; never a title's wording, a script, shots or a look.
 

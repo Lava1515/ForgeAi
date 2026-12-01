@@ -779,15 +779,16 @@ export default function Growth({ activeChannel }) {
         </div>
         {Array.isArray(channelStats?.videos) && channelStats.videos.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-xs">
+            <table className="w-full min-w-[820px] text-xs">
               <thead><tr className="text-left text-[10px] uppercase tracking-wider text-ink-500 border-b border-ink-800">
-                <th className="py-2 pr-3 font-medium">Video</th><th className="py-2 px-3 font-medium text-right">1 day</th><th className="py-2 px-3 font-medium text-right">2 days</th><th className="py-2 px-3 font-medium text-right">7 days</th><th className="py-2 pl-3 font-medium text-right">Last 24 h</th>
+                <th className="py-2 pr-3 font-medium">Video</th><th className="py-2 px-3 font-medium text-right">1 day</th><th className="py-2 px-3 font-medium text-right">2 days</th><th className="py-2 px-3 font-medium text-right">7 days</th><th className="py-2 px-3 font-medium text-right">Last 24 h</th><th className="py-2 px-3 font-medium text-right" title="Share of viewers who did not swipe away at the start (engaged views out of all views)">Stayed</th><th className="py-2 pl-3 font-medium text-right" title="Average share of the video that was watched">Watched</th>
               </tr></thead>
               <tbody>{channelStats.videos.map((video) => (
                 <tr key={video.video_id} className="border-b border-ink-800/50 last:border-0">
                   <td className="py-2.5 pr-3 max-w-[320px]"><a href={video.url} target="_blank" rel="noreferrer" className="text-ink-200 hover:text-ember-300 truncate block">{video.title || video.video_id}</a><span className="text-[10px] text-ink-500">{video.format === 'short' ? 'Short' : 'Video'}</span></td>
                   {[1, 2, 7].map((days) => { const value = ageViews(video, days); return <td key={days} className="py-2.5 px-3 text-right font-mono text-ink-300">{value == null ? <span className="text-ink-500">Unavailable</span> : formatNumber(value)}</td>; })}
-                  <td className="py-2.5 pl-3 text-right font-mono text-ink-300">{video.views_24h == null ? <span className="text-ink-500">Unavailable</span> : formatNumber(video.views_24h)}</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-ink-300">{video.views_24h == null ? <span className="text-ink-500">Unavailable</span> : formatNumber(video.views_24h)}</td>
+                  {[video.stayed_percent, video.retention_percent].map((value, i) => <td key={i} className={`py-2.5 ${i ? 'pl-3' : 'px-3'} text-right font-mono text-ink-300`}>{value == null ? <span className="text-ink-500">Not yet</span> : `${Math.round(value)}%`}</td>)}
                 </tr>
               ))}</tbody>
             </table>

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getActiveChannel, getAllChannels, isSafeId } from './channelsManager.js';
 import { recordAndAttach, snapshotFile } from '../growth/snapshots.js';
+import { attachAnalytics, fetchVideoAnalytics, hasAnalyticsScope } from '../growth/videoAnalytics.js';
 import { parseIsoDuration } from './trends.js';
 import { firstCommentsRun } from './firstComment.js';
 
@@ -310,6 +311,15 @@ export async function scanChannel(channelOrReq = null) {
   };
   // G3: keep the numbers over time, so videos can be compared at the same age (1, 2, 7, 28 days).
   report.videos = recordAndAttach(snapshotFile(TRENDS_DIR, channelId), report.videos);
+  // Stayed-to-watch and average viewed (owner, 2026-12-01): only with the channel's own sign-in and its Analytics permission.
+  // A failure is logged and the previous scan's numbers are kept; the scan itself never fails because of it.
+  let watchNumbers = null;
+  if (apiKey.bearer && hasAnalyticsScope(targetChannel)) {
+    try { watchNumbers = await fetchVideoAnalytics(apiKey.bearer); report.analytics_scanned_at = report.scanned_at; }
+    catch (err) { console.warn(`Channel scan: watch numbers for ${targetChannel.name || channelId} not read: ${err.message}`); }
+  }
+  if (!report.analytics_scanned_at && cached?.analytics_scanned_at) report.analytics_scanned_at = cached.analytics_scanned_at;
+  report.videos = attachAnalytics(report.videos, watchNumbers, cached?.videos);
 
   const cacheFile = getChannelCacheFile(channelId);
   fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
