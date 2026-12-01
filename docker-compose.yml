@@ -1,6 +1,11 @@
 # ForgeAi services. The dashboard runs on the host, not in Docker, so this file starts only the voice service.
 # To start both, run start.cmd (scripts/start_forgeai.ps1).
 #   docker compose up -d narrative-factory
+# In Git Bash, scripts/forgeai-docker.sh (sourced from ~/.bashrc) makes `docker compose up -d` here start Docker Desktop
+# when it is down and then the dashboard too.
+
+# A fixed project name: without it, opening the folder as /c/code/forgeai (other letter case) gives a "symlink" warning.
+name: forgeai
 
 services:
   # Voice (Qwen3-TTS), word timings and the edit helpers. Listens on 127.0.0.1:5050.

@@ -4,6 +4,14 @@ param([int]$Port = 3000)
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $root
 
+# Docker Desktop does not start on its own at login (its AutoStart is off), so start it here when it is not answering.
+& docker info *> $null
+if ($LASTEXITCODE -ne 0) {
+  Write-Output 'Docker Desktop is not running; starting it (this can take a minute)...'
+  docker desktop start --timeout 300
+  if ($LASTEXITCODE -ne 0) { Write-Output 'Docker Desktop did not start in 5 minutes.'; exit 1 }
+}
+
 Write-Output 'Starting the voice service (docker compose up -d narrative-factory)...'
 docker compose up -d narrative-factory
 if ($LASTEXITCODE -ne 0) { Write-Output 'Docker failed. Is Docker Desktop running?'; exit 1 }
