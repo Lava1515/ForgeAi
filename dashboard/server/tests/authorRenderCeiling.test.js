@@ -3,9 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runAuthorFor } from '../episode/codebuilt/authorLoop.js';
 import { hash, authorArgv } from '../episode/codebuilt/authorCall.js';
-const root='C:/code/ForgeAi/output/agent-jobs/n2-render-ceiling';
+// A scratch folder under output/temp, made here: the old fixed folder under agent-jobs was removed in the 2026-11-21 cleanup and every test below then failed on mkdtemp.
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../output/temp/author-render-ceiling-tests');fs.mkdirSync(root,{recursive:true});
 const spec={version:1}; const code='# scene\n# camera\n# light\n# material\n# world\n# setup\n# timeline\n# layers\n# reusable mesh\n# framing\ndef shot_0(t):\n    pass\n';
 const look=(verdict='pass',codes=['ABCDE'])=>JSON.stringify({look:{sheet_codes:codes,verdict,shots:[{id:'shot-0',sees:'The subject fills the frame.',ok:true}],findings:verdict==='fix'?[{severity:'P1',issue:'Needs a better camera.'}]:[],targets:[],edits:[]},notes:'Remember the subject.'});
 // claude-pro · claude-sonnet-5-5 · 2026-11-18 17:55 +02:00: the loop needs a layout check (check 2 fix 1); this stub reports a clean layout bound to the files it is given.

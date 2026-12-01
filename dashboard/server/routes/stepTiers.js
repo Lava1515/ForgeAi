@@ -59,7 +59,8 @@ export const STEP_TIERS = Object.freeze({
 // a build or a build review: its build on the comparison brief was broken and its report said success. fact_check keeps its own rule.
 export const LIGHT_STEPS = Object.freeze(new Set(['titles', 'tags', 'subtitle_text', 'topic_dedup']));
 export const AGY_FORBIDDEN_STEPS = Object.freeze(new Set(['script', 'script_ending', 'direction', 'build', 'review']));
-export const AGY_LIGHT_MODELS = Object.freeze({ flash_high: 'gemini-3.8-flash-high', flash_low: 'gemini-3.8-flash-low' });
+// 2026-12-01: the Flash ids are gone from agy; the two cheapest ids it lists now take their place (the keys keep their names: tiers and logs use them).
+export const AGY_LIGHT_MODELS = Object.freeze({ flash_high: 'gemini-4-hydrogen-medium', flash_low: 'gemini-4-hydrogen-low' });
 export const isLightStep = (step) => LIGHT_STEPS.has(step);
 
 // Providers to try, in order, for one light-step call. A trigger (Sonnet) skips agy: agy already had its chance.
