@@ -343,7 +343,8 @@ export function codebuiltToDraft({ jobId, channelId, now = () => new Date(), job
       script,
       engine: 'codebuilt',
       made_for_kids: false,
-      ai_disclosure: true,
+      // Off by default (owner, 2026-12-01): these are stylized 3D animations of imagined things. YouTube may still add its own label.
+      ai_disclosure: false,
       generation_details: { draft_version: CODEBUILT_DRAFT_VERSION, path: 'codebuilt', job_id: jobId, ...releaseEvidence({ factCheck, requestedDuration, duration, videoType }), ...(visualLoop ? { visual_loop: visualLoop, ...(visualLoop.visual_check ? { visual_check: visualLoop.visual_check } : {}) } : {}), metadata_source: cleanMeta(premise?.title, 100) ? 'premise' : metadataSource === 'light_router' && cleanMeta(titleOverride, LIMITS.title) ? 'light_router' : 'topic_fallback', ...(cb5 ? { producer: CB5_REPORT_VERSION } : {}), final: { file: 'video.mp4', sha256: files.video.sha256 } },
       codebuilt: { version: 1, job_id: jobId, bundle_sha256: digest, files, links: linksFor(draftId, files) },
       // The marker that seals the bundle (video hash, bundle digest). No review is required to publish.
