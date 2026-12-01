@@ -203,6 +203,9 @@ Rules for every shape:
 - "You" is a library person: `library.model(col, "person_adult_f_01", height=1.0)`, then `library.react_person(...)`
   and `library.pov_hands(...)` every frame (`pose_person` only swings limbs: use it for bystanders)
   (ids `person_adult_f_01..03`, `person_adult_m_01..03`; CC0). Do not use the same person as the last few drafts.
+  Then dress them once: `library.dress_person(you, top="red", bottom="black")` (names in `library.OUTFIT_COLOURS`, or an
+  (r, g, b); 2026-12-01). Every person used to wear the same blue shirt with a printed logo: the logo is gone now, and
+  you pick a top colour the last few drafts did not use and that stands out from this video's sets.
   Parent it to a pivot empty at z = 0.5 so it can tumble around its middle.
 - Keep the person 1 unit tall at the origin. Each set has a root that may scale or move around the person, and a rig
   (lights, a big emissive backdrop sphere) that does not. Park unused sets 30,000 units below. Then only transforms

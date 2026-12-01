@@ -10,6 +10,7 @@ downloaded at render time: `tools/asset_library.py` fetches assets on the host a
     person = library.model(c, "person_adult_f_01", loc=(2, 0, 0), height=1.7)
     library.pose_person(person, arms=(0.4, -0.4), legs=(-0.4, 0.4))   # every frame, from t (walkers, bystanders)
     library.react_person(person, "flinch", to="cover_face", blend=0.5, face="gasp", hands="fist")   # reactions, every frame
+    library.dress_person(person, top="red", bottom="black")   # once, after model: this video's clothes (OUTFIT_COLOURS)
     library.pov_hands(person, cam)       # camera at the person's eyes, looking down at their hands
 
 `catalog()`, `find()` and `picker_text()` need no Blender. Author: claude-pro · claude-fable-5-2, 2026-11-19.
@@ -199,6 +200,7 @@ def model(c, asset_id, loc=(0.0, 0.0, 0.0), height=None, scale=1.0, yaw_deg=0.0,
     root["asset_licence"] = e.get("licence", "")
     if e["kind"] == "person":
         pose_person(root)
+        dress_person(root)
     return root
 
 
@@ -207,6 +209,166 @@ def _rig(root):
         if o.type == 'ARMATURE':
             return o
     raise LibraryError(f"{root.name!r} is not a library person (no armature under the root)")
+
+
+# ---- how a person looks (2026-12-01): the assets come with chalk-pale matte skin, a printed logo on most shirts, and all
+# wear the same blue shirt and jeans. `dress_person` is called once by `model` (logo off, skin and eyes fixed) and may be
+# called again to give this video's person its own clothes colours.
+OUTFIT_COLOURS = {
+    "blue": (0.10, 0.30, 0.60), "red": (0.62, 0.08, 0.07), "green": (0.10, 0.42, 0.20), "yellow": (0.85, 0.60, 0.08),
+    "orange": (0.85, 0.32, 0.05), "white": (0.82, 0.82, 0.80), "black": (0.035, 0.035, 0.04), "grey": (0.30, 0.31, 0.33),
+    "pink": (0.80, 0.30, 0.45), "purple": (0.36, 0.16, 0.55), "teal": (0.05, 0.45, 0.47), "brown": (0.33, 0.19, 0.10),
+}
+# Where the printed logo sits in each suit texture (u0, v0, u1, v1), measured on the images on 2026-12-01.
+_LOGO_BOX = {"female_casualsuit01": (0.68, 0.66, 0.91, 0.88), "female_casualsuit02": (0.68, 0.66, 0.91, 0.88),
+             "male_casualsuit02": (0.46, 0.73, 0.66, 0.93), "male_casualsuit04": (0.46, 0.73, 0.66, 0.93)}
+_SKIN_SLOTS = ("body", "nipple", "lips", "fingernails", "toenails", "ears", "genitals")
+
+
+def _colour(value, what):
+    if value is None:
+        return None
+    if isinstance(value, str):
+        if value not in OUTFIT_COLOURS:
+            raise LibraryError(f"unknown {what} colour {value!r}; one of {sorted(OUTFIT_COLOURS)} or an (r, g, b)")
+        return OUTFIT_COLOURS[value]
+    r, g, b = (float(x) for x in value)
+    return (r, g, b)
+
+
+def _linear(c):
+    return tuple(max(0.0, float(x)) ** 2.2 for x in c)
+
+
+def _split_shirt(o, slot, tex, suit):
+    """Give the shirt faces of a suit mesh their own material slot and return that material (made once).
+
+    A face is shirt when the texture under its middle is the shirt's saturated blue, an orange stripe, or inside the
+    printed logo: read from the image itself, so no hand-made mask can drift from the mesh."""
+    import numpy as np
+    mesh = o.data
+    done = next((m for m in mesh.materials if m and m.get("person_top")), None)
+    if done:
+        return done
+    img = tex.image
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32); img.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+    uv = mesh.uv_layers.active.data
+    box = _LOGO_BOX[suit]
+    top = mesh.materials[slot].copy(); top["person_top"] = True
+    mesh.materials.append(top); top_slot = len(mesh.materials) - 1
+    # Faces are grouped into the pieces the cloth was cut from (UV islands), and a whole piece is shirt or not: a single
+    # face of saturated denim must not turn a patch of the trousers into shirt.
+    parent = {}
+
+    def find(k):
+        while parent.setdefault(k, k) != k:
+            parent[k] = parent[parent[k]]; k = parent[k]
+        return k
+
+    faces = [poly for poly in mesh.polygons if poly.material_index == slot]
+    like = {}
+    for poly in faces:
+        keys = [(mesh.loops[i].vertex_index, round(uv[i].uv[0], 4), round(uv[i].uv[1], 4)) for i in poly.loop_indices]
+        for k in keys[1:]:
+            parent[find(k)] = find(keys[0])
+        u = sum(k[1] for k in keys) / len(keys); v = sum(k[2] for k in keys) / len(keys)
+        r, g, b = (float(x) for x in px[min(h - 1, max(0, int(v * h))), min(w - 1, max(0, int(u * w))), :3])
+        hi, lo = max(r, g, b), min(r, g, b)
+        sat = (hi - lo) / hi if hi > 1e-6 else 0.0
+        like[poly.index] = (keys[0], (b == hi and sat > 0.58) or (r == hi and sat > 0.5 and g > b and hi > 0.5)
+                            or (box[0] < u < box[2] and box[1] < v < box[3]))
+    votes = {}
+    for key, yes in like.values():
+        n = votes.setdefault(find(key), [0, 0]); n[0] += 1; n[1] += yes
+    for poly in faces:
+        n = votes[find(like[poly.index][0])]
+        if n[1] * 2 > n[0]:
+            poly.material_index = top_slot
+    nt = top.node_tree
+    t = next(n for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image == img)
+    rgb = nt.nodes.new("ShaderNodeRGB"); rgb.name = "person_top_colour"
+    rgb.outputs[0].default_value = (*_linear(OUTFIT_COLOURS["blue"]), 1.0)
+    for link in list(t.outputs[0].links):
+        nt.links.new(rgb.outputs[0], link.to_socket)
+    for link in list(t.outputs[1].links):      # the shirt is solid: no texture alpha
+        nt.links.remove(link)
+    return top
+
+
+def _trouser_nodes(mat, tex):
+    """Trousers keep their cloth: a tint, and the pure white blotches painted at the hems are filled with denim."""
+    nt = mat.node_tree
+    tint = nt.nodes.get("person_bottom_tint")
+    if tint:
+        return tint
+    sep = nt.nodes.new("ShaderNodeSeparateColor"); sep.mode = "HSV"; nt.links.new(tex.outputs[0], sep.inputs[0])
+    bright = nt.nodes.new("ShaderNodeMapRange"); bright.interpolation_type = "SMOOTHSTEP"
+    nt.links.new(sep.outputs[2], bright.inputs[0]); bright.inputs[1].default_value = 0.55; bright.inputs[2].default_value = 0.75
+    pale = nt.nodes.new("ShaderNodeMath"); pale.operation = "LESS_THAN"; nt.links.new(sep.outputs[1], pale.inputs[0]); pale.inputs[1].default_value = 0.3
+    both = nt.nodes.new("ShaderNodeMath"); both.operation = "MULTIPLY"; nt.links.new(bright.outputs[0], both.inputs[0]); nt.links.new(pale.outputs[0], both.inputs[1])
+    fill = nt.nodes.new("ShaderNodeMix"); fill.data_type = "RGBA"
+    nt.links.new(both.outputs[0], fill.inputs[0]); nt.links.new(tex.outputs[0], fill.inputs[6]); fill.inputs[7].default_value = (0.075, 0.16, 0.26, 1.0)
+    tint = nt.nodes.new("ShaderNodeMix"); tint.name = "person_bottom_tint"; tint.data_type = "RGBA"; tint.blend_type = "MULTIPLY"
+    tint.inputs[0].default_value = 1.0; tint.inputs[7].default_value = (1.0, 1.0, 1.0, 1.0)
+    for link in list(tex.outputs[0].links):
+        if link.to_node not in (sep, fill):
+            nt.links.new(tint.outputs[2], link.to_socket)
+    for link in list(tex.outputs[1].links):    # frayed hems are cut out with alpha and showed the pale inside of the leg
+        nt.links.remove(link)
+    nt.links.new(fill.outputs[2], tint.inputs[6])
+    return tint
+
+
+def dress_person(root, top=None, bottom=None):
+    """Give a library person plain clothes of your own colours, and skin and eyes that take the light.
+
+    `model` already calls this once, so every person has no printed logo, warm skin with a little subsurface glow and
+    glossy eyes. Call it again right after `model` to choose the clothes: `top` and `bottom` are a name from
+    OUTFIT_COLOURS ("red", "white", "black", ...) or an (r, g, b) as you would pick it on screen; None keeps what is
+    set. The four casual suits take both; `female_elegantsuit01` and `male_casualsuit01` have no plain shirt and are
+    left as they are. `bottom` tints the blue denim, so dark and warm colours work and light ones do not. Use a
+    different top than the last few videos, so "you" is not the same blue shirt every time. Call it once, not per frame.
+    """
+    top, bottom = _colour(top, "top"), _colour(bottom, "bottom")
+    for o in parts(root).values():
+        for slot, mat in enumerate(list(o.data.materials)):
+            if mat is None or not mat.use_nodes or mat.get("person_top"):
+                continue
+            nt = mat.node_tree
+            bsdf = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+            tex = next((n for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image and "diffuse" in n.image.name), None) \
+                or next((n for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image and n.outputs[0].links), None)
+            if bsdf is None:
+                continue
+            image = tex.image.name if tex else ""
+            suit = next((k for k in _LOGO_BOX if image.startswith(k)), None)
+            if suit:
+                shirt = _split_shirt(o, slot, tex, suit)
+                tint = _trouser_nodes(mat, tex)
+                if top:
+                    shirt.node_tree.nodes["person_top_colour"].outputs[0].default_value = (*_linear(top), 1.0)
+                if bottom:
+                    # a multiply over blue denim: lift the tint so the chosen colour stays readable
+                    tint.inputs[7].default_value = (*(min(1.0, c * 3.0 + 0.05) for c in _linear(bottom)), 1.0)
+            elif any(f"_body.{k}" in mat.name for k in _SKIN_SLOTS):
+                if not mat.get("person_skin"):
+                    mat["person_skin"] = True
+                    bsdf.inputs["Roughness"].default_value = 0.46
+                    bsdf.inputs["Subsurface Weight"].default_value = 0.22
+                    bsdf.inputs["Subsurface Radius"].default_value = (1.0, 0.35, 0.18)
+                    bsdf.inputs["Subsurface Scale"].default_value = 0.012 * max(root.scale.z, 1e-6) * 1.6
+                    if tex:   # warm the pale texture a little: under AgX it otherwise reads as chalk
+                        warm = nt.nodes.new("ShaderNodeMix"); warm.data_type = "RGBA"; warm.blend_type = "MULTIPLY"; warm.inputs[0].default_value = 1.0
+                        # the light-skinned textures are almost white; the darker ones only need a touch
+                        warm.inputs[7].default_value = (0.80, 0.58, 0.47, 1.0) if "lightskinned" in image else (0.92, 0.80, 0.72, 1.0)
+                        for link in list(tex.outputs[0].links):
+                            nt.links.new(warm.outputs[2], link.to_socket)
+                        nt.links.new(tex.outputs[0], warm.inputs[6])
+            elif "_eye" in image:
+                bsdf.inputs["Roughness"].default_value = 0.06
+                bsdf.inputs["Coat Weight"].default_value = 1.0; bsdf.inputs["Coat Roughness"].default_value = 0.03
+    return root
 
 
 def pose_person(root, arms_down=1.0, arms=(0.0, 0.0), legs=(0.0, 0.0), head_yaw=0.0):
