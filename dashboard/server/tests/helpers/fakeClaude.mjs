@@ -35,6 +35,19 @@ if (/as the PLANNER/.test(prompt)) {
   if (!/noplan/.test(sentence)) write('plan/plan.json', JSON.stringify({ topic: 'bees', route: 'unreal', length: 60, title: 'T', tags: [], narration: [] }));
   done('Plan: bees, unreal, 60 s.');
 }
+// The reviewer session: it writes only its verdict. "fixme" in the builder's sentence (kept in the job folder) asks for one fix; "noverdict" leaves none.
+if (/as the REVIEWER/.test(prompt)) {
+  const asked = fs.existsSync(path.join(cwd, 'sentence.txt')) ? fs.readFileSync(path.join(cwd, 'sentence.txt'), 'utf8') : '';
+  await sleep(step);
+  if (!/noverdict/.test(asked)) write('review/review.json', JSON.stringify(/fixme/.test(asked) ? { verdict: 'fix', first_second: 'a far figure', weakest_second: '9 s', fixes: [{ second: '0 to 1', problem: 'The figure is small.', change: 'Move the camera closer in shot 1.' }, { second: '9', problem: 'x' }] } : { verdict: 'pass', first_second: 'an eye in a palm', weakest_second: '14 s', fixes: [] }));
+  done('Verdict written.');
+}
+// The builder reopened after the review: it makes the draft (and nothing is built again).
+if (/The reviewer \(/.test(prompt)) {
+  await sleep(step); write('fixed.txt', /Verdict: fix/.test(prompt) ? 'fixed' : 'passed');
+  fs.mkdirSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`), { recursive: true }); fs.writeFileSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`, 'metadata.json'), '{}');
+  done(`Draft cb-${draftId}. Reviewed.`);
+}
 if (/crash/.test(sentence)) { await sleep(step); process.stdout.write('boom: something broke\n'); process.exit(1); }
 if (/slow/.test(sentence)) {
   const kid = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });
@@ -52,5 +65,7 @@ await sleep(step); for (let i = 0; i < 100; i += 1) write(`frames/f_${String(i).
 await sleep(step); write('final.mp4', 'not really a video'); write('final_sheet.jpg', 'not really a picture');
 write('publish.json', JSON.stringify({ title: 'If bees vanished', description: 'First sentence. Second sentence.', tags: ['bees', 'what if'] }));
 if (/inbox/.test(sentence)) { const inbox = path.join(process.env.UPLOADER_SHARE, 'inbox', 'cb-surprise'); fs.mkdirSync(inbox, { recursive: true }); }
+write('sentence.txt', sentence);
+if (/Do NOT run to_draft\.py yet/.test(prompt) && !/eager/.test(sentence)) done('Video ready for review.');
 if (!/nodraft/.test(sentence)) { await sleep(step); fs.mkdirSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`), { recursive: true }); fs.writeFileSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`, 'metadata.json'), '{}'); }
 done(`Draft cb-${draftId}. Weakest: the ending is flat.`);

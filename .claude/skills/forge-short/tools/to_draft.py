@@ -4,6 +4,7 @@
 
 The job folder must hold: final.mp4, final_sheet.jpg, audio/mix.wav, voice/voiceover.wav, voice/timing.json,
 src/build_and_render.py, publish.json (title, description, tags), MAKING-OF.md.
+It refuses a video whose frame at 0, 0.5 or 1 s is black or one flat colour (the first-frame check).
 It stages a copy as output/agent-jobs/<id>/ in the runner layout, then the pipeline's own adapter makes the draft
 `cb-<id>` and the library check is run. It never uploads and never sends anything to the uploader.
 Needs numpy and scipy (host `python`). Author: claude-pro · claude-fable-5-2, 2026-11-21.
@@ -15,6 +16,7 @@ from scipy.io import wavfile
 
 ROOT = Path(__file__).resolve().parents[4]
 JOBS = ROOT / "output/agent-jobs"
+FFMPEG = "C:/Users/Lava/AppData/Local/Microsoft/WinGet/Packages/Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe/ffmpeg-9.0.2-full_build/bin/ffmpeg.exe"
 FFPROBE = "C:/Users/Lava/AppData/Local/Microsoft/WinGet/Packages/Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe/ffmpeg-9.0.2-full_build/bin/ffprobe.exe"
 
 
@@ -39,6 +41,19 @@ def voice_offset(voice, mix):
         s = float(np.dot(a[:n], b[k:k + n]))
         if s > best: best, lag = s, k
     return lag / fs, best
+
+
+def opening_problem(video, ffmpeg=None, times=(0.0, 0.5, 1.0)):
+    """The first second decides whether a viewer stays (owner, 2026-12-01). Returns a sentence when the frame at 0, 0.5 or 1 s is black or one
+    flat colour (a fade-in, an empty set, a title card on black), else None. It cannot tell whether the picture is good: the reviewer does that."""
+    for t in times:
+        raw = subprocess.run([ffmpeg or FFMPEG, "-v", "error", "-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1", "-vf", "scale=90:160,format=gray",
+                              "-f", "rawvideo", "-"], capture_output=True).stdout
+        if len(raw) < 90 * 160: return f"could not read the frame at {t:.1f} s of the video"
+        g = np.frombuffer(raw[:90 * 160], dtype=np.uint8).astype(np.float32)
+        if g.mean() < 14: return f"the frame at {t:.1f} s is black (average brightness {g.mean():.0f} of 255): the video must open on the picture, not on a fade or a dark frame"
+        if g.std() < 6: return f"the frame at {t:.1f} s is one flat colour (contrast {g.std():.1f}): the video must open on the subject, not on an empty frame or a card"
+    return None
 
 
 def stamp(t):
@@ -67,6 +82,8 @@ def main():
     missing = [n for n in need if not (src / n).is_file()]
     if missing: sys.exit(f"missing in the job folder: {missing}")
     pub = json.loads((src / "publish.json").read_text(encoding="utf-8"))
+    bad = opening_problem(src / "final.mp4")
+    if bad: sys.exit(f"the opening fails the first-frame check: {bad}. Redo the opening shot, encode again, then run this again.")
     # Never stage onto the source or inside it, and never replace a folder this tool did not make from this source.
     if src == job or job in src.parents or src in job.parents:
         sys.exit("the job folder and the staging folder overlap; give an --id that is not the job folder's own name")

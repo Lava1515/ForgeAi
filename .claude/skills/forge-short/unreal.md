@@ -195,8 +195,8 @@ Rules for every shape:
   lands every 5 to 8 s, not only at the end.
 - Write your own idea and lines. The three examples show the shapes only: do not reuse their topics or lines.
 - The question may be one that already worked on other channels (2026-11-26, owner approved): nobody owns a
-  question. `.claude/skills/forge-short/proven-questions.md` lists tested ones; on Auto, prefer a question from that
-  list that is not yet in `output/drafts`. Never take another channel's title wording, script lines, shots,
+  question. Choose it fresh from what is being watched now, as SKILL.md section 1 says (owner, 2026-12-01: no fixed
+  list; `proven-questions.md` is only a fallback). Never take another channel's title wording, script lines, shots,
   character, model or look, and never a title already in our drafts.
 
 ## How to build it (worked in all five)

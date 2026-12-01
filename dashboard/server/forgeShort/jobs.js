@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { killTree } from '../episode/codebuilt/lookCall.js';
-import { MODELS, ROUTES, LENGTHS, THINKERS, PLAN_TOOLS, PLAN_FILE, buildPrompt, buildPlanPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
+import { MODELS, ROUTES, LENGTHS, THINKERS, PLAN_TOOLS, PLAN_FILE, TRENDING_FILE, REVIEW_TOOLS, REVIEWERS, REVIEW_FILE, MAX_FIXES, reviewerFor, buildPrompt, buildPlanPrompt, buildReviewPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
 import { buildPolicy } from './guard.js';
 import { craftSkillFiles, skillZonesOf } from './craftSkills.js';
 import { deriveStage, readPublish, servedFile } from './stage.js';
@@ -47,7 +47,7 @@ export class ForgeShortError extends Error { constructor(status, message) { supe
 
 export function createForgeShort({
   root, jobsDir, draftsDir, now = () => Date.now(), spawnImpl = spawn, commandFor = cliCommand, envFor = cliEnv, killTreeFn = killTree,
-  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
+  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, scanMs = 90 * 1000, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
 } = {}) {
   const repo = path.resolve(root).replace(/\\/g, '/');
   const queueDir = path.join(jobsDir, QUEUE_DIRNAME);
@@ -101,7 +101,7 @@ export function createForgeShort({
     return {
       routes: ROUTES, lengths: LENGTHS, models: Object.keys(MODELS), defaultModel: 'sonnet', defaultLength: 30, maxSentence: SENTENCE_MAX,
       voices: [{ id: 'auto', who: 'Auto (the skill chooses)' }, ...voices()], channels: channelIds(), channelNames: channelNames(), maxCount: MAX_COUNT,
-      channelDefaults: channelDefaults(), thinkers: THINKERS, defaultThinker: 'opus',
+      channelDefaults: channelDefaults(), thinkers: THINKERS, defaultThinker: 'opus', reviewers: REVIEWERS, defaultReviewer: 'auto',
     };
   }
 
@@ -149,9 +149,14 @@ export function createForgeShort({
     if (!THINKERS.includes(thinker)) throw new ForgeShortError(400, 'Unknown thinker');
     const lengthAuto = body.length === 'auto';
     if (lengthAuto && thinker === 'none') throw new ForgeShortError(400, 'Length Auto needs a thinker');
+    // The reviewer (owner, 2026-12-01): 'auto' picks a model that is not the builder; a named one must not be the builder (nobody reviews their own work).
+    const reviewerAsked = String(body.reviewer ?? 'none').toLowerCase();
+    if (!REVIEWERS.includes(reviewerAsked)) throw new ForgeShortError(400, 'Unknown reviewer');
     let length = lengthAuto || body.length === undefined || body.length === null ? (defaults.length ?? 30) : Number(body.length);
     if (!ROUTES.includes(route)) throw new ForgeShortError(400, 'Unknown route');
     if (!Object.hasOwn(MODELS, model)) throw new ForgeShortError(400, 'Unknown model');
+    if (reviewerAsked === model) throw new ForgeShortError(400, 'The reviewer must be a different model than the builder');
+    const reviewer = reviewerAsked === 'none' ? null : reviewerAsked === 'auto' ? reviewerFor(model) : reviewerAsked;
     if (!LENGTHS.includes(length)) throw new ForgeShortError(400, 'Length must be 30 or 60 seconds');
     if (voice !== 'auto' && !voices().some((v) => v.id === voice)) throw new ForgeShortError(400, 'Unknown voice');
     if (route === 'auto' && defaults.route) route = defaults.route;
@@ -159,7 +164,7 @@ export function createForgeShort({
     const made = [];
     for (let n = 0; n < rawCount; n += 1) {
       const { id, draftId } = uniqueId(sentence);
-      const job = { version: 1, id, draftId, sentence, options: { route, length, voice, model, channel, ...(thinker !== 'none' ? { thinker, ...(lengthAuto ? { lengthAuto: true } : {}) } : {}) }, ...(thinker !== 'none' ? { phase: 'plan' } : {}), state: 'queued', createdAt: now(), elapsedMs: 0, attempts: 0 };
+      const job = { version: 1, id, draftId, sentence, options: { route, length, voice, model, channel, ...(thinker !== 'none' ? { thinker, ...(lengthAuto ? { lengthAuto: true } : {}) } : {}), ...(reviewer ? { reviewer } : {}) }, ...(thinker !== 'none' ? { phase: 'plan' } : {}), state: 'queued', createdAt: now(), elapsedMs: 0, attempts: 0 };
       jobs.set(id, job);
       save(job);
       made.push(job);
@@ -182,7 +187,37 @@ export function createForgeShort({
 
   function inboxNames() { try { return fs.readdirSync(path.join(share(), 'inbox')); } catch { return []; } }
 
+  // Before the planner: what is being watched right now, read from YouTube by the dashboard (the planner itself has no way to see view counts).
+  // It holds the one running slot while it reads, so no second job starts; a scan that fails only leaves a warning.
+  function scanFirst(job, next) {
+    // The scan has its own short clock and can be stopped: `end` runs once, whichever comes first (the answer, the clock, a cancel, the kill switch).
+    const abort = new AbortController();
+    const slot = { job, child: null, scanning: true, done: false };
+    current = slot;
+    Object.assign(job, { state: 'running', startedAt: job.startedAt ?? now(), runStartedAt: now(), endedAt: undefined, error: undefined, stopped: undefined, trendingTried: true });
+    save(job);
+    const end = (warning) => {
+      if (slot.done) return;
+      slot.done = true; clearT(slot.timer); abort.abort();
+      if (current === slot) current = null;
+      if (warning) job.warnings = [...(job.warnings ?? []), warning];
+      job.elapsedMs = (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0); job.runStartedAt = undefined;
+      if (job.cancelRequested) { job.state = 'cancelled'; job.endedAt = now(); save(job); return pump(); }
+      next();
+    };
+    slot.end = end;
+    slot.timer = setT(() => end('Trending scan took too long and was stopped; the planner searches the web instead.'), scanMs);
+    Promise.resolve().then(() => (slot.done ? null : trendingFn(job.options.channel, { signal: abort.signal }))).then((found) => {
+      if (slot.done || !found?.videos?.length) return end();
+      fs.mkdirSync(path.join(dirOf(job), 'plan'), { recursive: true });
+      fs.writeFileSync(path.join(dirOf(job), TRENDING_FILE), JSON.stringify(found, null, 1));
+      job.trendingReady = true;
+      end(found.errors?.length ? `Trending scan: part of it failed (${found.errors.join('; ').slice(0, 200)}).` : undefined);
+    }).catch((error) => end(`Trending scan failed (${String(error?.message ?? error).slice(0, 200)}); the planner searches the web instead.`));
+  }
+
   function start(job, { resume, continued }) {
+    if (job.phase === 'plan' && trendingFn && !job.trendingTried) return scanFirst(job, () => start(job, { resume, continued }));
     const jobDir = dirOf(job);
     let child;
     try {
@@ -190,12 +225,12 @@ export function createForgeShort({
       if (!job.sessionId || continued) job.sessionId = crypto.randomUUID();
       const craft = craftSkillsFn();
       writeFence(job, null, craft);
-      const planning = job.phase === 'plan';
-      const argv = forgeShortArgv({ model: planning ? job.options.thinker : job.options.model, sessionId: job.sessionId, resume, settingsFile: file(job.id, '.settings.json'), ...(planning ? { tools: PLAN_TOOLS } : {}) });
+      const planning = job.phase === 'plan'; const reviewing = job.phase === 'review';
+      const argv = forgeShortArgv({ model: planning ? job.options.thinker : reviewing ? job.options.reviewer : job.options.model, sessionId: job.sessionId, resume, settingsFile: file(job.id, '.settings.json'), ...(planning ? { tools: PLAN_TOOLS } : reviewing ? { tools: REVIEW_TOOLS } : {}) });
       const cmd = commandFor(argv);
       try { job.logFrom = fs.statSync(file(job.id, '.log')).size; } catch { job.logFrom = 0; }
       const out = fs.openSync(file(job.id, '.log'), 'a');
-      const prompt = planning ? buildPlanPrompt({ job, root: repo, resume, continued, channel: briefOf(job.options.channel) }) : buildPrompt({ job, root: repo, resume, continued, craftSkills: craft, channel: briefOf(job.options.channel) });
+      const prompt = planning ? buildPlanPrompt({ job, root: repo, resume, continued, channel: briefOf(job.options.channel) }) : reviewing ? buildReviewPrompt({ job, root: repo }) : buildPrompt({ job, root: repo, resume, continued, craftSkills: craft, channel: briefOf(job.options.channel) });
       try {
         child = spawnImpl(cmd.bin, cmd.args, { cwd: jobDir, env: envFor({ jobDir, jobId: job.id, root: repo, sessionId: job.sessionId }), shell: cmd.shell, windowsHide: true, stdio: ['pipe', out, out] });
       } finally { fs.closeSync(out); }
@@ -257,8 +292,29 @@ export function createForgeShort({
       save(job);
       return start(job, { resume: false, continued: false });
     }
+    else if (result && !result.is_error && code === 0 && job.phase === 'review') {
+      // The reviewer is done: read its verdict (an unreadable one counts as a pass, with a warning) and reopen the builder's own session.
+      const raw = readJson(path.join(dirOf(job), REVIEW_FILE));
+      const text = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
+      const fixes = raw && raw.verdict === 'fix' && Array.isArray(raw.fixes)
+        ? raw.fixes.filter((f) => f && typeof f === 'object' && text(f.change, 400)).slice(0, MAX_FIXES).map((f) => ({ second: text(f.second, 40), problem: text(f.problem, 300), change: text(f.change, 400) }))
+        : [];
+      if (!raw || !['pass', 'fix'].includes(raw.verdict)) job.warnings = [...(job.warnings ?? []), 'The reviewer ended without a readable verdict; the video goes to the drafts as it is.'];
+      job.review = { by: job.options.reviewer, verdict: fixes.length ? 'fix' : 'pass', fixes, firstSecond: text(raw?.first_second, 300), weakestSecond: text(raw?.weakest_second, 300) };
+      job.reviewDone = true; job.phase = 'finish'; job.sessionId = job.buildSessionId; job.freshTried = undefined; job.endedAt = undefined;
+      save(job);
+      return start(job, { resume: Boolean(job.sessionId), continued: false });
+    }
     else if (result && !result.is_error && code === 0) {
       const stage = deriveStage({ jobDir: dirOf(job), draftsDir, draftId: job.draftId, length: job.options.length });
+      // With a reviewer the builder stops at the finished video: the reviewer looks at it in a session of its own, then the builder makes the draft.
+      if (job.options.reviewer && !job.reviewDone && job.phase !== 'finish' && ['encoded', 'title'].includes(stage.key)) {
+        job.phase = 'review'; job.buildSessionId = job.sessionId; job.sessionId = undefined; job.freshTried = undefined; job.endedAt = undefined;
+        job.lastMessageBuild = job.lastMessage;
+        save(job);
+        return start(job, { resume: false, continued: false });
+      }
+      if (stage.key === 'draft' && job.options.reviewer && !job.reviewDone) job.warnings = [...(job.warnings ?? []), 'The builder made the draft before the review; it was not reviewed.'];
       if (stage.key === 'draft') job.state = 'done';
       else job.error = `The session ended without a finished draft (it got as far as: ${stage.label}). Read its last message below.`;
     } else {
@@ -288,7 +344,8 @@ export function createForgeShort({
     if (job.state === 'stopped') { job.state = 'cancelled'; job.endedAt = now(); job.stopped = undefined; save(job); return view(job); }
     if (job.state !== 'running') throw new ForgeShortError(409, `The job is ${job.state}; nothing to cancel`);
     job.cancelRequested = true; save(job);
-    if (current?.job === job) killTreeFn(current.child); // this job's own process id, nothing else
+    if (current?.job === job && current.scanning) current.end(); // the trending scan: stop waiting for it and free the slot now
+    else if (current?.job === job && current.child) killTreeFn(current.child); // this job's own process id, nothing else
     return view(job);
   }
 
@@ -313,7 +370,7 @@ export function createForgeShort({
 
   function stopAll(reason = 'stopped') {
     for (const job of jobs.values()) if (job.state === 'queued') { job.state = 'cancelled'; job.endedAt = now(); job.error = reason; save(job); }
-    if (current) { current.job.cancelRequested = true; save(current.job); killTreeFn(current.child); }
+    if (current) { const slot = current; slot.job.cancelRequested = true; save(slot.job); if (slot.scanning) slot.end(); else if (slot.child) killTreeFn(slot.child); }
   }
 
   // ---- what the page sees ------------------------------------------------------------------------------------------------------------
@@ -329,13 +386,16 @@ export function createForgeShort({
     const jobDir = dirOf(job);
     if (running || job.state === 'stopped' || job.state === 'failed' || job.state === 'done') {
       const stage = deriveStage({ jobDir, draftsDir, draftId: job.draftId, length: job.options.length });
-      v.stage = job.phase === 'plan' ? { key: 'plan', label: `planning: topic, length and script (${job.options.thinker})` } : stage;
+      v.stage = job.phase === 'plan' ? { key: 'plan', label: current?.job === job && current.scanning ? 'reading what is trending on YouTube' : `planning: topic, length and script (${job.options.thinker})` }
+        : job.phase === 'review' ? { key: 'review', label: `review by ${job.options.reviewer}: first second, weakest second, ending` }
+        : job.phase === 'finish' && stage.key !== 'draft' ? { key: 'finish', label: job.review?.fixes?.length ? `fixing ${job.review.fixes.length} thing${job.review.fixes.length === 1 ? '' : 's'} the reviewer named, then drafting` : 'review passed, drafting' } : stage;
     }
     if (job.state === 'done') v.title = readPublish(jobDir)?.title ?? null; // the list names a finished video by its title
     if (detail) {
       v.tail = logTail(job).map((l) => { const e = parsed(l); return e ? lineOf(e) : l.slice(0, 300); }).filter(Boolean).slice(-TAIL_LINES);
       v.lastMessage = job.lastMessage ?? null;
       v.planSummary = job.planSummary ?? null;
+      v.review = job.review ?? null;
       v.publish = readPublish(jobDir);
       v.hasVideo = Boolean(servedFile(jobDir, 'video')); v.hasSheet = Boolean(servedFile(jobDir, 'sheet'));
       v.draftExists = isDir(path.join(draftsDir, `cb-${job.draftId}`));

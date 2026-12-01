@@ -74,6 +74,9 @@ export default function ChannelModal({
   const [fsVoice, setFsVoice] = useState(fs0.voice || '');
   const [fsCount, setFsCount] = useState(fs0.daily?.count ? String(fs0.daily.count) : '');
   const [fsTime, setFsTime] = useState(fs0.daily?.time || '');
+  // What the planner's trending scan follows (forge_short.trending): one YouTube handle or search phrase per line.
+  const [fsFollow, setFsFollow] = useState((fs0.trending?.channels ?? []).join('\n'));
+  const [fsQueries, setFsQueries] = useState((fs0.trending?.queries ?? []).join('\n'));
   const [fsOptions, setFsOptions] = useState(null);
   useEffect(() => { api.getForgeShortOptions().then(setFsOptions).catch(() => {}); }, []);
 
@@ -121,6 +124,8 @@ export default function ChannelModal({
       setFsVoice(channel.forge_short?.voice || '');
       setFsCount(channel.forge_short?.daily?.count ? String(channel.forge_short.daily.count) : '');
       setFsTime(channel.forge_short?.daily?.time || '');
+      setFsFollow((channel.forge_short?.trending?.channels ?? []).join('\n'));
+      setFsQueries((channel.forge_short?.trending?.queries ?? []).join('\n'));
       setNiche(channel.profile?.niche || '');
       setLanguage(channel.profile?.language || 'en');
       setAvoid(
@@ -147,7 +152,7 @@ export default function ChannelModal({
       setVideoTypes(CHANNEL_VIDEO_TYPES.map(({ id }) => id));
       setGrowthProfilePrompts(false);
       setGrowthTopicPicking(false);
-      setFsRoute(''); setFsLength(''); setFsVoice(''); setFsCount(''); setFsTime('');
+      setFsRoute(''); setFsLength(''); setFsVoice(''); setFsCount(''); setFsTime(''); setFsFollow(''); setFsQueries('');
       setNiche('');
       setLanguage('en');
       setAvoid('');
@@ -205,9 +210,12 @@ export default function ChannelModal({
     // Only what was filled in is sent; the daily On/Off stays as it is. All empty on a channel that had none: the field is left out.
     const oldDaily = channel?.forge_short?.daily ?? {};
     const dailyNew = { ...(typeof oldDaily.enabled === 'boolean' ? { enabled: oldDaily.enabled } : {}), ...(fsCount ? { count: Number(fsCount) } : {}), ...(fsTime ? { time: fsTime } : {}) };
+    const lines = (text) => text.split('\n').map((l) => l.trim()).filter(Boolean);
+    const follow = lines(fsFollow); const queries = lines(fsQueries);
     const forgeShort = {
       ...(fsRoute ? { route: fsRoute } : {}), ...(fsLength ? { length: Number(fsLength) } : {}), ...(fsVoice ? { voice: fsVoice } : {}),
       ...(Object.keys(dailyNew).length ? { daily: dailyNew } : {}),
+      ...(follow.length || queries.length ? { trending: { ...(follow.length ? { channels: follow } : {}), ...(queries.length ? { queries } : {}) } } : {}),
     };
     const payload = {
       ...(Object.keys(forgeShort).length ? { forge_short: forgeShort } : (channel?.forge_short ? { forge_short: null } : {})),
@@ -449,6 +457,17 @@ export default function ChannelModal({
                   <label className="block text-xs font-medium text-ink-300 mb-1.5">Daily time (07:00 to 20:59)</label>
                   <input type="time" min="07:00" max="20:59" value={fsTime} onChange={(e) => setFsTime(e.target.value)} className="w-full px-3.5 py-2.5 bg-ink-950 border border-ink-800 rounded-xl text-sm text-ink-100 focus:outline-none focus:border-ember-500/70 transition shadow-inner" />
                 </div>
+                <div className="col-span-2 sm:col-span-3">
+                  <label className="block text-xs font-medium text-ink-300 mb-1.5">Channels to follow for trending topics (one @handle per line, up to 12)</label>
+                  <textarea rows={3} value={fsFollow} onChange={(e) => setFsFollow(e.target.value)} placeholder="@somechannel" className="w-full px-3.5 py-2.5 bg-ink-950 border border-ink-800 rounded-xl text-sm text-ink-100 focus:outline-none focus:border-ember-500/60 font-mono" />
+                </div>
+                <div className="col-span-2 sm:col-span-2">
+                  <label className="block text-xs font-medium text-ink-300 mb-1.5">Search words for trending topics (one per line, up to 6)</label>
+                  <textarea rows={3} value={fsQueries} onChange={(e) => setFsQueries(e.target.value)} className="w-full px-3.5 py-2.5 bg-ink-950 border border-ink-800 rounded-xl text-sm text-ink-100 focus:outline-none focus:border-ember-500/60 font-mono" />
+                </div>
+                <p className="col-span-2 sm:col-span-5 text-[11px] text-ink-400">
+                  Before the planner picks a topic, the dashboard reads the newest Shorts of these channels and searches these words, and shows the planner what is being watched this week. Each search word costs 100 of YouTube's 10,000 daily request units.
+                </p>
                 <p className="col-span-2 sm:col-span-5 text-[11px] text-ink-400">
                   Used by the Make a short page: Auto picks this route and voice for this channel. The daily switch is on that page and is off until you press it; it makes drafts only.
                 </p>

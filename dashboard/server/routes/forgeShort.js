@@ -2,7 +2,7 @@
 // skill forge-short. Nothing here, and nothing in forgeShort/, publishes or talks to the uploader: a job ends at a draft in the library.
 //   GET  /api/forge-short/options           routes, lengths, voices (from the skill's voices folder), models, channels
 //   GET  /api/forge-short/jobs              all jobs: running first, then stopped, queued (in order), then finished
-//   POST /api/forge-short/jobs              { sentence?, route?, length?, voice?, model?, channel?, count? } -> { job (the first), jobs }; count 1 to 5, only with an empty sentence
+//   POST /api/forge-short/jobs              { sentence?, route?, length?, voice?, model?, channel?, count?, thinker?, reviewer? } -> { job (the first), jobs }; count 1 to 5, only with an empty sentence
 //   GET  /api/forge-short/jobs/:id          one job with the log tail, publish.json, the author's last message
 //   POST /api/forge-short/jobs/:id/cancel   stops this job's own process (and its children); a queued job just leaves the queue
 //   POST /api/forge-short/jobs/:id/resume   continues a job that stopped on the Claude limit (or failed) in the same session
@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { createForgeShort, ForgeShortError, ID_RE } from '../forgeShort/jobs.js';
 import { createDailyMaker } from '../forgeShort/dailyMaker.js';
 import { getAllChannels } from './channelsManager.js';
+import { scanAuth } from './channel.js';
+import { trendingFor } from '../forgeShort/trending.js';
 import { onKillSwitch, pipelineHalt } from './control.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -32,15 +34,20 @@ export function defaultForgeShort() {
     channelNames: () => { try { return Object.fromEntries(getAllChannels().filter((c) => c?.id).map((c) => [c.id, String(c.name || c.id)])); } catch { return {}; } },
     // the channel itself (its forge_short defaults and its public text), read fresh for every job
     channelOf: (id) => getAllChannels().find((c) => c?.id === id) ?? null,
+    // what is being watched right now, for the planner: only for a channel whose forge_short.trending names channels or search words
+    trendingFn: (id, { signal } = {}) => trendingFor(getAllChannels().find((c) => c?.id === id) ?? null, { cacheDir: path.join(root, 'data', 'trends'), authFor: (channel) => scanAuth(channel), signal }),
   });
   return shared;
 }
 
 /** What the Make a short button sends when nothing is chosen (owner, 2026-12-01): a request that does not name a planner gets the default one
  * (Opus), and with a planner a request that names no length leaves the length to the planner. `thinker: 'none'` still switches the planner off. */
-export function withButtonDefaults(body = {}, defaultThinker = 'opus') {
-  if (!body || typeof body !== 'object' || body.thinker !== undefined) return body;
-  return { ...body, thinker: defaultThinker, ...(body.length === undefined || body.length === null ? { length: 'auto' } : {}) };
+export function withButtonDefaults(body = {}, defaultThinker = 'opus', defaultReviewer = 'auto') {
+  if (!body || typeof body !== 'object') return body;
+  // A request that does not name a reviewer gets one (owner, 2026-12-01): a model that is not the builder. `reviewer: 'none'` switches it off.
+  const out = body.reviewer === undefined ? { ...body, reviewer: defaultReviewer } : body;
+  if (out.thinker !== undefined) return out;
+  return { ...out, thinker: defaultThinker, ...(out.length === undefined || out.length === null ? { length: 'auto' } : {}) };
 }
 
 /** The daily maker of this dashboard process. OFF for every channel until the channel's own setting says enabled; Pause and the kill switch hold it. */

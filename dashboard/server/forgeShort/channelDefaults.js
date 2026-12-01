@@ -1,7 +1,9 @@
 // "Make a short" defaults of one channel (the channel field `forge_short`) and what the prompt may say about a channel.
 // claude-pro · claude-sonnet-5-5 · 2026-11-26. No niche is written here: the words come from the channel (name, description, profile).
-// The shape: { route?: one of ROUTES, length?: 30|60, voice?: 'auto' | voice id, daily?: { enabled?: boolean, count?: 1..4, time?: 'HH:MM' } }.
+// The shape: { route?: one of ROUTES, length?: 30|60, voice?: 'auto' | voice id, daily?: { enabled?: boolean, count?: 1..4, time?: 'HH:MM' },
+//   trending?: { channels?: ['@handle' | 'UC...'], queries?: ['search words'] } }  (trending: what the planner's scan follows, see trending.js).
 import { ROUTES, LENGTHS } from './cli.js';
+import { validateTrending } from './trending.js';
 
 export const DAILY_FIRST_HOUR = 7;  // nothing runs overnight (owner, 2026-11-19): no daily time before 07:00 ...
 export const DAILY_LAST_HOUR = 20;  // ... or from 21:00 on: a job takes up to an hour, and a late catch-up must not run into the night
@@ -20,7 +22,7 @@ const only = (obj, keys, what) => { for (const k of Object.keys(obj)) if (!keys.
 export function validateForgeShort(value) {
   if (value === null) return null;
   if (!plain(value)) throw new TypeError('Invalid forge_short');
-  only(value, ['route', 'length', 'voice', 'daily'], 'forge_short');
+  only(value, ['route', 'length', 'voice', 'daily', 'trending'], 'forge_short');
   const out = {};
   if (value.route !== undefined) {
     if (typeof value.route !== 'string' || !ROUTES.includes(value.route)) throw new TypeError(`Invalid forge_short route (one of ${ROUTES.join(', ')})`);
@@ -50,6 +52,10 @@ export function validateForgeShort(value) {
       d.time = value.daily.time;
     }
     out.daily = d;
+  }
+  if (value.trending !== undefined && value.trending !== null) {
+    const t = validateTrending(value.trending);
+    if ((t.channels ?? []).length || (t.queries ?? []).length) out.trending = t;
   }
   return out;
 }
