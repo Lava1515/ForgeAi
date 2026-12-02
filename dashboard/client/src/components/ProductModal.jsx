@@ -7,7 +7,7 @@ const formatLength = (seconds) => (seconds >= 60 ? `${Math.floor(seconds / 60)} 
 
 // "Redo the voice" (owner, 2026-12-02): the same video with another narrator. The picture is not built again; the job waits in the Make a short
 // queue because the voice needs the card. Shown only for a draft made with Make a short that is not on YouTube; the server checks again.
-export const canRedoVoice = (product) => /^cb-hm-/.test(String(product?.folder_name || product?.id || '')) && !product?.youtube;
+export const canRedoVoice = (product) => /^cb-hm-/.test(String(product?.folder_name || product?.id || '')) && !product?.youtube && !product?.upload_attempt;
 
 function RedoVoice({ product, onDone }) {
   const draft = product.folder_name || product.id;

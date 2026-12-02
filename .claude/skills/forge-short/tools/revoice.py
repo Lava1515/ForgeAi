@@ -9,8 +9,11 @@ The picture is not touched. What happens, all inside the job folder:
      revoice/<voice id>/. A take that is already there is used again; --again records a new one.
   3. Every sentence of the new take is made exactly as long as the same sentence of the first take and put at the same
      start time, so the pictures, the burnt-in words and the subtitles still fit. timing.json keeps its times.
-  4. The job's own sound script (src/audio.py) mixes the music and effects again under the new voice.
-  5. final.mp4 gets the new sound; the picture stream is copied, not encoded again.
+  4. The job's own sound script (src/audio.py) mixes the music and effects again under the new voice. It runs on a
+     copy (revoice/<voice id>/stage/), so the job folder is not touched while it works.
+  5. The new sound goes onto the picture of the first version; the picture stream is copied, not encoded again.
+  6. Only then are the job folder's own files replaced, each in one step, final.mp4 first; if one cannot be replaced
+     (the video is open in a player), the ones already replaced are put back and nothing has changed.
 Asking for the voice of the first version puts the first files back exactly.
 
 It prints one JSON line at the end: voice, how much each sentence was sped up or slowed down, and a warning when a
@@ -25,7 +28,7 @@ from scipy.io import wavfile
 
 FFMPEG = "C:/Users/Lava/AppData/Local/Microsoft/WinGet/Packages/Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe/ffmpeg-9.0.2-full_build/bin/ffmpeg.exe"
 CONTAINER = "forgeai-narrative"
-KEEP = ["voice/voiceover.wav", "voice/timing.json", "voice/request.json", "voice/reference.wav", "audio/mix.wav", "audio/report.json", "final.mp4"]
+KEEP = ["final.mp4", "voice/voiceover.wav", "voice/timing.json", "voice/request.json", "voice/reference.wav", "audio/mix.wav", "audio/report.json"]
 NEED = ["final.mp4", "voice/voiceover.wav", "voice/timing.json", "voice/request.json", "audio/mix.wav", "src/audio.py"]
 WARN_RATIO = 0.15
 
@@ -50,7 +53,13 @@ def tempo(x, rate, factor):
     """x played `factor` times faster (under 1: slower) at the same pitch."""
     if abs(factor - 1.0) < 0.015:
         return x
-    r = subprocess.run([ffmpeg(), "-v", "error", "-f", "s16le", "-ar", str(rate), "-ac", "1", "-i", "pipe:0", "-af", f"atempo={factor:.5f}",
+    steps = []  # one atempo step takes 0.5 to 2: chain them for more
+    while factor < 0.5:
+        steps.append(0.5); factor /= 0.5
+    while factor > 2.0:
+        steps.append(2.0); factor /= 2.0
+    chain = ",".join(f"atempo={f:.5f}" for f in steps + [factor])
+    r = subprocess.run([ffmpeg(), "-v", "error", "-f", "s16le", "-ar", str(rate), "-ac", "1", "-i", "pipe:0", "-af", chain,
                         "-f", "s16le", "-ar", str(rate), "-ac", "1", "pipe:1"], input=x.astype(np.int16).tobytes(), capture_output=True)
     if r.returncode != 0 or not r.stdout:
         sys.exit("ffmpeg could not change the speed of a sentence: " + r.stderr.decode("utf-8", "replace")[:300])
@@ -80,10 +89,48 @@ def fit(new_wav, new_timing, old_timing, old_len, rate):
     return out.astype(np.int16), factors
 
 
-def restore(job, orig):
-    for rel in KEEP:
-        if (orig / rel).is_file():
-            shutil.copyfile(orig / rel, job / rel)
+def commit(job, files):
+    """Replace files of the job folder, each in one step, final.mp4 first. files: {relative path: path of the new file}.
+    If one cannot be replaced, the ones already replaced are put back and the tool ends saying nothing was changed."""
+    order = sorted(files, key=lambda rel: rel != "final.mp4")
+    before, done, rel = {}, [], ""
+    try:
+        for rel in order:
+            if (job / rel).is_file():
+                before[rel] = (job / rel).read_bytes()
+        for rel in order:
+            tmp = job / (rel + ".revoice.tmp")
+            shutil.copyfile(files[rel], tmp)
+            os.replace(tmp, job / rel)
+            done.append(rel)
+    except Exception as e:  # noqa: BLE001 - every failure ends the same way: files back, a plain message
+        for d in done:
+            if d in before:
+                (job / d).write_bytes(before[d])
+        for d in order:
+            try:
+                (job / (d + ".revoice.tmp")).unlink()
+            except OSError:
+                pass
+        sys.exit(f"nothing was changed: could not replace {rel} ({type(e).__name__}: {str(e)[:200]}). If the video is open in a player, close it and try again.")
+
+
+def voice_in_mix(voice_wav, mix_wav):
+    """How well the loudness curve of the voice file is found in the mix (1.0 is perfect), searched over the first 3 s."""
+    def env(path):
+        r, x = wavfile.read(str(path)); x = x.astype(np.float32)
+        if x.ndim > 1:
+            x = x.mean(axis=1)
+        step = max(1, r // 8000); x = x[::step]
+        return np.convolve(np.abs(x), np.ones(80) / 80, "same")[::40], (r / step) / 40
+    a, fs = env(voice_wav); b, _ = env(mix_wav)
+    a, b = a / (np.linalg.norm(a) + 1e-9), b / (np.linalg.norm(b) + 1e-9)
+    best = 0.0
+    for k in range(0, int(3 * fs)):
+        n = min(len(a), len(b) - k)
+        if n > 0:
+            best = max(best, float(np.dot(a[:n], b[k:k + n])))
+    return best
 
 
 def main():
@@ -92,7 +139,7 @@ def main():
     ap.add_argument("--again", action="store_true", help="record a new take even when one is there")
     ap.add_argument("--seed", type=int, default=None)
     a = ap.parse_args()
-    if not re.fullmatch(r"[a-z0-9-]{1,40}", a.voice):
+    if not re.fullmatch(r"[a-z0-9-]{1,40}", a.voice) or a.voice == "original":
         sys.exit("--voice must be a voice folder name")
     job = Path(a.folder).resolve()
     missing = [n for n in NEED if not (job / n).is_file()]
@@ -101,7 +148,8 @@ def main():
     orig = job / "revoice" / "original"
     if not orig.is_dir():
         tmp = job / "revoice" / "original.tmp"
-        if tmp.exists(): shutil.rmtree(tmp)
+        if tmp.exists():
+            shutil.rmtree(tmp)
         for rel in KEEP:
             if (job / rel).is_file():
                 (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -113,7 +161,7 @@ def main():
     first_voice = old_timing.get("voice") or old_req.get("voice") or ""
 
     if a.voice == first_voice and not a.again:
-        restore(job, orig)
+        commit(job, {rel: orig / rel for rel in KEEP if (orig / rel).is_file()})
         say("put the first version back")
         print(json.dumps({"ok": True, "voice": a.voice, "restored": True, "factors": [], "warnings": []}))
         return
@@ -122,18 +170,21 @@ def main():
     if a.again or not ((take / "voiceover.wav").is_file() and (take / "timing.json").is_file()):
         take.mkdir(parents=True, exist_ok=True)
         req = {"voice": a.voice, "sentences": old_req["sentences"]}
-        for k in ("pause_s",):
-            if k in old_req: req[k] = old_req[k]
-        if a.seed is not None: req["seed"] = a.seed
-        elif "seed" in old_req: req["seed"] = old_req["seed"]
+        if "pause_s" in old_req:
+            req["pause_s"] = old_req["pause_s"]
+        if a.seed is not None:
+            req["seed"] = a.seed
+        elif "seed" in old_req:
+            req["seed"] = old_req["seed"]
         (take / "request.json").write_text(json.dumps(req, indent=1, ensure_ascii=False), encoding="utf-8")
         for n in ("voiceover.wav", "timing.json"):
-            if (take / n).exists(): (take / n).unlink()
+            if (take / n).exists():
+                (take / n).unlink()
         say(f"recording the sentences in the voice {a.voice} (about two minutes)")
         cp = container_path(job) + f"/revoice/{a.voice}/request.json"
         r = subprocess.run(["docker", "exec", CONTAINER, "python3", "/forgeai/.claude/skills/forge-short/tools/voice.py", cp],
                            capture_output=True, text=True, encoding="utf-8", errors="replace", env={**os.environ, "MSYS_NO_PATHCONV": "1"})
-        if r.returncode != 0 or not (take / "voiceover.wav").is_file():
+        if r.returncode != 0 or not (take / "voiceover.wav").is_file() or not (take / "timing.json").is_file():
             sys.exit("the voice take failed: " + (r.stderr or r.stdout or "").strip()[-600:])
         say((r.stdout or "").strip().splitlines()[-1] if (r.stdout or "").strip() else "take recorded")
     new_timing = json.loads((take / "timing.json").read_text(encoding="utf-8"))
@@ -142,38 +193,45 @@ def main():
 
     rate, new_wav = wavfile.read(str(take / "voiceover.wav"))
     old_rate, old_wav = wavfile.read(str(orig / "voice/voiceover.wav"))
-    if new_wav.ndim > 1: new_wav = new_wav[:, 0]
+    if new_wav.ndim > 1:
+        new_wav = new_wav[:, 0]
     if rate != old_rate:
         sys.exit(f"the takes have different sample rates ({rate} and {old_rate})")
     fitted, factors = fit(new_wav, new_timing, old_timing, len(old_wav), rate)
     wavfile.write(str(take / "fitted.wav"), rate, fitted)
     say("sentence speed against the natural take: " + ", ".join(f"{f:.2f}" for f in factors))
 
-    # From here the job folder changes; anything that fails puts the files back as they were before this run.
-    before = {rel: (job / rel).read_bytes() for rel in KEEP if (job / rel).is_file()}
-    try:
-        shutil.copyfile(take / "fitted.wav", job / "voice/voiceover.wav")
-        if (take / "reference.wav").is_file(): shutil.copyfile(take / "reference.wav", job / "voice/reference.wav")
-        timing = dict(old_timing); timing["voice"] = a.voice
-        timing["revoice"] = {"first_voice": first_voice, "sentence_speed": factors}
-        (job / "voice/timing.json").write_text(json.dumps(timing, indent=1, ensure_ascii=False), encoding="utf-8")
-        (job / "voice/request.json").write_text(json.dumps({**old_req, "voice": a.voice}, indent=1, ensure_ascii=False), encoding="utf-8")
-        say("mixing the music and effects under the new voice")
-        r = subprocess.run([sys.executable, str(job / "src/audio.py")], cwd=str(job), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
-        if r.returncode != 0:
-            raise RuntimeError("the job's sound script failed: " + (r.stderr or r.stdout or "").strip()[-600:])
-        say("putting the new sound on the video")
-        new_mp4 = job / "revoice" / "final.new.mp4"
-        r = subprocess.run([ffmpeg(), "-v", "error", "-y", "-i", str(orig / "final.mp4"), "-i", str(job / "audio/mix.wav"), "-map", "0:v:0", "-map", "1:a:0",
-                            "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
-                            "-shortest", str(new_mp4)], capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if r.returncode != 0 or not new_mp4.is_file() or new_mp4.stat().st_size < 10000:
-            raise RuntimeError("ffmpeg could not write the video: " + (r.stderr or "").strip()[-400:])
-        os.replace(new_mp4, job / "final.mp4")
-    except Exception as e:  # noqa: BLE001 - every failure ends the same way: files back, a plain message
-        for rel, data in before.items():
-            (job / rel).write_bytes(data)
-        sys.exit(f"nothing was changed: {e}")
+    # The mix is made on a copy, so the job folder stays as it is until everything is ready.
+    for f in sorted((job / "src").glob("*.py")):
+        if f"agent-jobs/{job.name}" in f.read_text(encoding="utf-8", errors="replace").replace("\\", "/"):
+            sys.exit(f"nothing was changed: src/{f.name} names its own job folder by its full path, so the sound cannot be mixed on a copy")
+    stage = take / "stage"
+    if stage.exists():
+        shutil.rmtree(stage)
+    shutil.copytree(job / "src", stage / "src", ignore=shutil.ignore_patterns("__pycache__"))
+    (stage / "voice").mkdir(); (stage / "audio").mkdir()
+    shutil.copyfile(take / "fitted.wav", stage / "voice/voiceover.wav")
+    if (take / "reference.wav").is_file():
+        shutil.copyfile(take / "reference.wav", stage / "voice/reference.wav")
+    timing = dict(old_timing); timing["voice"] = a.voice
+    timing["revoice"] = {"first_voice": first_voice, "sentence_speed": factors}
+    (stage / "voice/timing.json").write_text(json.dumps(timing, indent=1, ensure_ascii=False), encoding="utf-8")
+    (stage / "voice/request.json").write_text(json.dumps({**old_req, "voice": a.voice}, indent=1, ensure_ascii=False), encoding="utf-8")
+    say("mixing the music and effects under the new voice")
+    r = subprocess.run([sys.executable, str(stage / "src/audio.py")], cwd=str(stage), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
+    if r.returncode != 0 or not (stage / "audio/mix.wav").is_file():
+        sys.exit("nothing was changed: the job's sound script failed on the copy: " + (r.stderr or r.stdout or "no mix was written").strip()[-600:])
+    score = voice_in_mix(stage / "voice/voiceover.wav", stage / "audio/mix.wav")
+    if score < 0.9:
+        sys.exit(f"nothing was changed: the new voice is not what the sound script mixed (match {score:.2f})")
+    say("putting the new sound on the video")
+    new_mp4 = stage / "final.mp4"
+    r = subprocess.run([ffmpeg(), "-v", "error", "-y", "-i", str(orig / "final.mp4"), "-i", str(stage / "audio/mix.wav"), "-map", "0:v:0", "-map", "1:a:0",
+                        "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+                        "-shortest", str(new_mp4)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0 or not new_mp4.is_file() or new_mp4.stat().st_size < 10000:
+        sys.exit("nothing was changed: ffmpeg could not write the video: " + (r.stderr or "").strip()[-400:])
+    commit(job, {rel: stage / rel for rel in KEEP if (stage / rel).is_file()})
     warnings = [f"sentence {i + 1} was {'sped up' if f > 1 else 'slowed down'} by {abs(f - 1) * 100:.0f}%" for i, f in enumerate(factors) if abs(f - 1) > WARN_RATIO]
     print(json.dumps({"ok": True, "voice": a.voice, "restored": False, "factors": factors, "warnings": warnings}))
 

@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { killTree } from '../episode/codebuilt/lookCall.js';
 import { MODELS, ROUTES, LENGTHS, THINKERS, PLAN_TOOLS, PLAN_FILE, TRENDING_FILE, REVIEW_TOOLS, REVIEWERS, REVIEW_FILE, MAX_FIXES, reviewerFor, buildPrompt, buildPlanPrompt, buildReviewPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
@@ -32,6 +32,14 @@ const ACTIVE = new Set(['queued', 'running']);
 export const REVOICE_DRAFT_RE = /^cb-(hm-[a-z0-9-]{3,48})$/;
 export const REVOICE_NEEDS = ['final.mp4', 'voice/voiceover.wav', 'voice/timing.json', 'voice/request.json', 'audio/mix.wav', 'src/audio.py'];
 export const REVOICE_MAX_MS = 30 * 60 * 1000;
+// Stopping the tool on the host does not stop the voice take it started inside the container, which would keep the card while the next job starts.
+// This ends every voice take of that one job folder (matched by its path in the command line) and answers when it is gone or after 20 s.
+const STOP_TAKE = "import os,signal,sys\nm=sys.argv[1]\nfor p in os.listdir('/proc'):\n    if p.isdigit() and int(p)!=os.getpid():\n        try:\n            c=open('/proc/'+p+'/cmdline','rb').read().decode('utf-8','replace')\n            if 'voice.py' in c and m in c: os.kill(int(p),signal.SIGKILL)\n        except Exception: pass\n";
+export function defaultStopRevoiceTake(source, { container = 'forgeai-narrative' } = {}) {
+  return new Promise((resolve) => {
+    execFile('docker', ['exec', container, 'python3', '-c', STOP_TAKE, `/agent-jobs/${path.basename(source)}/revoice/`], { windowsHide: true, timeout: 20000 }, () => resolve());
+  });
+}
 
 const pad = (n) => String(n).padStart(2, '0');
 const stamp = (d) => `${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
@@ -51,7 +59,7 @@ export class ForgeShortError extends Error { constructor(status, message) { supe
 
 export function createForgeShort({
   root, jobsDir, draftsDir, now = () => Date.now(), spawnImpl = spawn, commandFor = cliCommand, envFor = cliEnv, killTreeFn = killTree,
-  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, revoiceCommand = null, applyRevoice = null, revoiceMaxMs = REVOICE_MAX_MS, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, scanMs = 90 * 1000, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
+  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, revoiceCommand = null, applyRevoice = null, revoiceMaxMs = REVOICE_MAX_MS, stopRevoiceTake = defaultStopRevoiceTake, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, scanMs = 90 * 1000, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
 } = {}) {
   const repo = path.resolve(root).replace(/\\/g, '/');
   const queueDir = path.join(jobsDir, QUEUE_DIRNAME);
@@ -60,6 +68,11 @@ export function createForgeShort({
   const jobs = new Map();
   let loaded = false;
   let current = null; // { job, child, timer }
+  let settling = 0; // voice takes of stopped voice jobs still being ended inside the container: no job starts until this is 0
+  const settle = (job) => {
+    settling += 1;
+    Promise.resolve().then(() => stopRevoiceTake(job.source)).catch(() => {}).then(() => { settling -= 1; pump(); });
+  };
 
   const file = (id, ext) => path.join(queueDir, `${id}${ext}`);
   const save = (job) => {
@@ -83,6 +96,7 @@ export function createForgeShort({
       jobs.set(job.id, job);
       if (job.state === 'running') {
         const stray = Number.isInteger(job.pid) && pidAlive(job.pid);
+        if (job.kind === 'revoice' && typeof job.source === 'string') settle(job); // its voice take may still hold the card
         Object.assign(job, { state: 'failed', endedAt: now(), runStartedAt: undefined, error: `Dashboard restarted while this job was running.${stray ? ` The old session (process ${job.pid}) may still be running; check Task Manager before you press Resume.` : ''}`, elapsedMs: (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0) });
         save(job);
       }
@@ -188,14 +202,23 @@ export function createForgeShort({
     return REVOICE_NEEDS.every((n) => { try { return fs.statSync(path.join(source, n)).isFile(); } catch { return false; } }) ? source : null;
   }
 
+  // Why a draft may not get a new voice right now, or null. Asked when the button is pressed, again when the job starts, and again before the draft is
+  // changed: the owner may have published it while the job waited. An upload that was cut off counts too (the video may already be on YouTube).
+  function revoiceBlock(draftId) {
+    const meta = readJson(path.join(draftsDir, `cb-${draftId}`, 'metadata.json'));
+    if (!meta) return { status: 404, message: 'This draft is not in the library' };
+    if (meta.youtube || meta.upload_attempt) return { status: 409, message: 'This video is already on YouTube (uploaded, scheduled or being uploaded). Its sound cannot be changed there.' };
+    return null;
+  }
+
   function revoice(body = {}) {
     load();
     const m = REVOICE_DRAFT_RE.exec(String(body.draft ?? ''));
     if (!m) throw new ForgeShortError(400, 'Unknown draft');
     const draftId = m[1];
+    const block = revoiceBlock(draftId);
+    if (block) throw new ForgeShortError(block.status, block.message);
     const meta = readJson(path.join(draftsDir, `cb-${draftId}`, 'metadata.json'));
-    if (!meta) throw new ForgeShortError(404, 'This draft is not in the library');
-    if (meta.youtube) throw new ForgeShortError(409, 'This video is already on YouTube (uploaded or scheduled). Its sound cannot be changed there.');
     const voice = String(body.voice ?? '');
     if (!voices().some((v) => v.id === voice)) throw new ForgeShortError(400, 'Unknown voice');
     const source = revoiceSource(draftId);
@@ -215,6 +238,8 @@ export function createForgeShort({
   // The tool does the take, the fit, the mix and the new sound on the video inside the job folder; it holds the one running slot like a video job,
   // because the voice needs the card. Only after it ends well is the draft in the library given the new video, sound and voice name.
   function startRevoice(job) {
+    const block = revoiceBlock(job.draftId);
+    if (block) return fail(job, block.message);
     let child;
     try {
       fs.mkdirSync(queueDir, { recursive: true });
@@ -241,6 +266,7 @@ export function createForgeShort({
       if (job.cancelRequested) { job.state = 'cancelled'; job.error = undefined; }
       else if (slot.timedOut) job.error = `Stopped after ${Math.round(revoiceMaxMs / 60000)} minutes: the voice took too long.`;
       else if (spawnError) job.error = `Could not start the voice tool: ${String(spawnError.message).slice(0, 200)}`;
+      else if (code === 0 && result && revoiceBlock(job.draftId)) job.error = `The new sound is in the job folder, but the draft was not changed: ${revoiceBlock(job.draftId).message}`;
       else if (code === 0 && result) {
         try {
           applyRevoice?.({ draftsDir, draftId: job.draftId, source: job.source, voice: job.options.voice, result });
@@ -252,6 +278,8 @@ export function createForgeShort({
         }
       } else job.error = (lines.filter((l) => !l.startsWith('{')).slice(-3).join(' ') || `The voice tool exited with code ${code}`).slice(0, 500);
       save(job);
+      // A tool that was stopped (cancel, the clock, the kill switch) may have left its voice take running inside the container: end it before the next job.
+      if (job.cancelRequested || slot.timedOut) return settle(job);
       pump();
     };
     child.on('error', (error) => end(null, error));
@@ -439,14 +467,14 @@ export function createForgeShort({
     const job = jobs.get(id);
     if (!job) throw new ForgeShortError(404, 'No such job');
     if (!['stopped', 'failed'].includes(job.state)) throw new ForgeShortError(409, 'Only a stopped or failed job can be resumed');
-    if (current) { job.state = 'queued'; job.error = undefined; job.createdAt = now(); job.resumeNext = true; save(job); return view(job); }
+    if (current || settling) { job.state = 'queued'; job.error = undefined; job.createdAt = now(); job.resumeNext = true; save(job); return view(job); }
     start(job, { resume: Boolean(job.sessionId && job.attempts > 0), continued: false });
     return view(job);
   }
   // The one door every queued job (new, or resumed while another ran) goes through.
   function pump() {
     load();
-    if (current) return;
+    if (current || settling) return;
     const next = [...jobs.values()].filter((j) => j.state === 'queued').sort((a, b) => a.createdAt - b.createdAt)[0];
     if (!next) return;
     const again = next.resumeNext; next.resumeNext = undefined;
@@ -514,5 +542,5 @@ export function createForgeShort({
     return servedFile(dirOf(jobs.get(id)), kind);
   }
 
-  return { options, create, createMany, revoice, list, get, cancel, resume, stopAll, fileOf, recover: load, pump, isBusy: () => Boolean(current), queueDir, _jobs: jobs };
+  return { options, create, createMany, revoice, list, get, cancel, resume, stopAll, fileOf, recover: load, pump, isBusy: () => Boolean(current) || settling > 0, queueDir, _jobs: jobs };
 }
