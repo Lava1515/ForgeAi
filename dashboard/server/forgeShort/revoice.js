@@ -48,18 +48,19 @@ export async function applyRevoiceToDraft({ draftsDir, draftId, source, voice, r
   } catch (error) {
     // A draft that went to YouTube meanwhile is left exactly as it is now (also when its metadata cannot be read). Otherwise put back what was
     // touched (a held file is tried for a few seconds), then the seal, only when every file is back. The first error is the one reported.
-    let nowLive = true; try { nowLive = live(readJson(metaFile)); } catch { /* unreadable: leave everything */ }
-    if (!nowLive) {
+    // Asked again before every single write of the put-back: the waits in it are long enough for a Publish to land.
+    const nowLive = () => { try { return live(readJson(metaFile)); } catch { return true; /* unreadable: leave everything */ } };
+    if (!nowLive()) {
       let allBack = true;
       for (const name of touched.map((role) => FILES[role])) {
         const tmp = path.join(folder, `.${name}.back.tmp`);
         let back = false;
-        for (let n = 0; n < 10 && !back; n += 1) {
+        for (let n = 0; n < 10 && !back && !nowLive(); n += 1) {
           try { fs.writeFileSync(tmp, before[name]); fs.renameSync(tmp, path.join(folder, name)); back = true; } catch { await sleep(stepMs); }
         }
         if (!back) { allBack = false; try { fs.unlinkSync(tmp); } catch { /* not made */ } }
       }
-      if (allBack) {
+      if (allBack && !nowLive()) {
         const tmp = path.join(folder, '.metadata.json.back.tmp');
         try { fs.writeFileSync(tmp, before['metadata.json']); fs.renameSync(tmp, metaFile); } catch { try { fs.unlinkSync(tmp); } catch { /* not made */ } }
       }
