@@ -464,6 +464,16 @@ test('redo the voice: the draft gets all three files or stays as it was', async 
   assert.deepEqual(fs.readdirSync(folder).filter((n) => n.includes('.tmp')), []);
   await applyRevoiceToDraft({ draftsDir, draftId: 'hm-0102-atom', source: src, voice: 'woman', revise: held(3), waitMs: 2000, stepMs: 10 });
   assert.equal(fs.readFileSync(path.join(folder, 'video.mp4'), 'utf8'), 'new video');
+  // published while it waited for the file: nothing of the draft is changed, and its YouTube record is not written over
+  for (const [n, t] of Object.entries(old)) fs.writeFileSync(path.join(folder, n), t);
+  const publishedMeanwhile = (draft, role, bytes) => { fs.writeFileSync(path.join(folder, 'metadata.json'), '{"a":1,"youtube":{"video_id":"live"}}'); throw Object.assign(new Error('x'), { code: 'EPERM' }); };
+  await assert.rejects(() => applyRevoiceToDraft({ draftsDir, draftId: 'hm-0102-atom', source: src, voice: 'woman', revise: publishedMeanwhile, waitMs: 500, stepMs: 10 }), /YouTube/);
+  assert.equal(fs.readFileSync(path.join(folder, 'video.mp4'), 'utf8'), 'old video');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'metadata.json'), 'utf8')).youtube.video_id, 'live');
+  // Cancel during the wait
+  for (const [n, t] of Object.entries(old)) fs.writeFileSync(path.join(folder, n), t);
+  await assert.rejects(() => applyRevoiceToDraft({ draftsDir, draftId: 'hm-0102-atom', source: src, voice: 'woman', revise: held(1e9), waitMs: 5000, stepMs: 10, stopped: (() => { let n = 0; return () => (n += 1) > 3; })() }), /cancelled/);
+  assert.equal(fs.readFileSync(path.join(folder, 'video.mp4'), 'utf8'), 'old video');
   for (const [n, t] of Object.entries(old)) fs.writeFileSync(path.join(folder, n), t);
   await applyRevoiceToDraft({ draftsDir, draftId: 'hm-0102-atom', source: src, voice: 'woman', revise: revise(null) });
   assert.equal(fs.readFileSync(path.join(folder, 'video.mp4'), 'utf8'), 'new video');
