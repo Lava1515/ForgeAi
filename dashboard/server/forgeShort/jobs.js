@@ -272,7 +272,7 @@ export function createForgeShort({
         try {
           applyRevoice?.({ draftsDir, draftId: job.draftId, source: job.source, voice: job.options.voice, result });
           job.state = 'done';
-          job.warnings = [...(job.warnings ?? []), ...(Array.isArray(result.warnings) ? result.warnings.map((w) => `${String(w).slice(0, 160)}: it may sound rushed or dragged there.`) : [])];
+          job.warnings = [...(job.warnings ?? []), ...(Array.isArray(result.warnings) ? result.warnings.map((w) => `${String(w).slice(0, 160)}.`) : [])];
           job.lastMessage = result.restored ? 'The first voice is back.' : `New voice: ${job.options.voice}. The picture was not changed.`;
         } catch (error) {
           job.error = `The new sound is in the job folder, but the draft in the library could not be updated: ${String(error?.code ?? error?.message ?? error).slice(0, 200)}`;
