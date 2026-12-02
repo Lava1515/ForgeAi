@@ -62,6 +62,8 @@ const channelName = (options, id) => options?.channelNames?.[id] ?? id;
 
 function Facts({ job, options }) {
   const o = job.options;
+  // A voice-only job (the Library's "Redo the voice"): it has no route, length or builder to show.
+  if (job.kind === 'revoice') return <div className="flex flex-wrap gap-1.5"><Badge>New voice only</Badge><Badge>voice: {voiceName(options, o.voice)}</Badge><Badge>for {channelName(options, o.channel)}</Badge></div>;
   return (
     <div className="flex flex-wrap gap-1.5">
       <Badge>{ROUTE_LABELS[o.route] ?? o.route}</Badge><Badge>{o.lengthAuto && job.state === 'queued' ? 'length: Auto' : `${o.length} s`}</Badge>{o.thinker && <Badge>plan: {MODEL_LABELS[o.thinker] ?? o.thinker}</Badge>}<Badge>voice: {o.voice === 'auto' ? 'Auto' : voiceName(options, o.voice)}</Badge><Badge>{MODEL_LABELS[o.model] ?? o.model}</Badge><Badge>for {channelName(options, o.channel)}</Badge>

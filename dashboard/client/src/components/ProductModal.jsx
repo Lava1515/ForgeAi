@@ -1,9 +1,69 @@
 import React, { useState, useEffect } from 'react';
-import { X, Clapperboard, Tag, Check, Copy, Trash2, Volume2, Download } from 'lucide-react';
+import { X, Clapperboard, Tag, Check, Copy, Trash2, Volume2, Download, Mic } from 'lucide-react';
 import * as api from '../services/api.js';
 import PublishYouTube from './PublishYouTube.jsx';
 
 const formatLength = (seconds) => (seconds >= 60 ? `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s` : `${Math.round(seconds)} s`);
+
+// "Redo the voice" (owner, 2026-12-02): the same video with another narrator. The picture is not built again; the job waits in the Make a short
+// queue because the voice needs the card. Shown only for a draft made with Make a short that is not on YouTube; the server checks again.
+export const canRedoVoice = (product) => /^cb-hm-/.test(String(product?.folder_name || product?.id || '')) && !product?.youtube;
+
+function RedoVoice({ product, onDone }) {
+  const draft = product.folder_name || product.id;
+  const [voices, setVoices] = useState([]);
+  const [voice, setVoice] = useState('');
+  const [job, setJob] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    api.getForgeShortOptions().then((o) => {
+      if (!alive) return;
+      const list = (o.voices ?? []).filter((v) => v.id !== 'auto');
+      setVoices(list); setVoice((v) => v || list[0]?.id || '');
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  // While the job waits or runs, ask about it every few seconds; when it is done the video on the left is loaded again.
+  const active = job && ['queued', 'running'].includes(job.state);
+  useEffect(() => {
+    if (!active) return undefined;
+    const t = setInterval(() => {
+      api.getForgeShortJob(job.id).then((r) => { setJob(r.job); if (r.job.state === 'done') onDone?.(); }).catch(() => {});
+    }, 4000);
+    return () => clearInterval(t);
+  }, [active, job?.id, onDone]);
+
+  const start = async () => {
+    setBusy(true); setError('');
+    try { setJob((await api.redoForgeShortVoice(draft, voice)).job); } catch (err) { setError(err.message); }
+    setBusy(false);
+  };
+
+  if (!voices.length) return null;
+  return (
+    <div data-cy="redo-voice" className="p-4 rounded-xl border border-ink-800 bg-ink-950/60 space-y-2">
+      <span className="text-xs font-medium text-ink-300 flex items-center gap-1.5"><Mic className="w-3.5 h-3.5 text-ember-400" />Redo the voice</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <select value={voice} disabled={busy || active} onChange={(e) => setVoice(e.target.value)} aria-label="Voice" className="flex-1 min-w-[180px] rounded-lg bg-ink-900 border border-ink-700 px-3 py-2 text-sm text-ink-100">
+          {voices.map((v) => <option key={v.id} value={v.id}>{v.who}</option>)}
+        </select>
+        <button type="button" onClick={start} disabled={busy || active || !voice} className="btn btn-secondary text-xs">{active ? 'Working...' : 'Redo the voice'}</button>
+      </div>
+      <p className="text-[11px] text-ink-400" role="status">
+        {error ? <span className="text-rose-400">{error}</span>
+          : !job ? 'Same video and same words, another narrator. Takes about three minutes; the picture is not built again.'
+          : job.state === 'queued' ? `Waiting in the Make a short queue${job.queuePosition ? ` (place ${job.queuePosition})` : ''}.`
+          : job.state === 'running' ? 'Recording the new voice and mixing the sound again.'
+          : job.state === 'done' ? `Done: this video now has the new voice.${(job.warnings ?? []).length ? ` ${job.warnings.join(' ')}` : ''}`
+          : <span className="text-rose-400">{job.error || `The voice job ended as ${job.state}.`}</span>}
+      </p>
+    </div>
+  );
+}
 
 // One finished video from the Library: watch it, publish it, copy its script and tags, download or delete it.
 export default function ProductModal({ product, onClose, onDelete }) {
@@ -15,6 +75,7 @@ export default function ProductModal({ product, onClose, onDelete }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [videoTurn, setVideoTurn] = useState(0); // goes up when the voice was redone, so the player loads the new file
 
   useEffect(() => {
     setCurrentProduct(product);
@@ -98,8 +159,8 @@ export default function ProductModal({ product, onClose, onDelete }) {
           {/* Left: the video */}
           <div className="md:col-span-5 flex flex-col space-y-3">
             <video
-              key={currentProduct.video_url}
-              src={currentProduct.video_url}
+              key={`${currentProduct.video_url}#${videoTurn}`}
+              src={videoTurn ? `${currentProduct.video_url}${currentProduct.video_url.includes('?') ? '&' : '?'}voice=${videoTurn}` : currentProduct.video_url}
               controls
               autoPlay
               loop
@@ -118,6 +179,8 @@ export default function ProductModal({ product, onClose, onDelete }) {
             </div>
 
             {currentProduct.video_url && <PublishYouTube product={currentProduct} />}
+
+            {currentProduct.video_url && canRedoVoice(currentProduct) && <RedoVoice product={currentProduct} onDone={() => setVideoTurn((n) => n + 1)} />}
 
             {currentProduct.script && (
               <div className="space-y-2">

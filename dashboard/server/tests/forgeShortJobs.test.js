@@ -394,3 +394,40 @@ test('trending: only Shorts of the last two weeks, fastest first, never our own 
   assert.ok(seen.every(([url, h]) => !url.includes('TOKEN') && h === 'Bearer TOKEN'));
   await assert.rejects(() => scanTrending({ settings: {}, auth: { bearer: 'T' }, fetchFn, now }), /follows no channels/);
 });
+
+// "Redo the voice" (owner, 2026-12-02). Real damage guarded: a video that is already on YouTube is never touched, a draft is only changed after the
+// tool ended well, and the voice job holds the one running slot (the voice needs the card a video job is using).
+test('redo the voice: refuses a draft on YouTube or without its job folder; the draft is changed only after the tool ends well', async () => {
+  const mk = (id, meta) => { fs.mkdirSync(path.join(draftsDir, `cb-${id}`), { recursive: true }); fs.writeFileSync(path.join(draftsDir, `cb-${id}`, 'metadata.json'), JSON.stringify({ channel_id: 'default', ...meta })); };
+  const source = (id, name, full = true) => {
+    const dir = path.join(jobsDir, name);
+    for (const f of full ? ['final.mp4', 'voice/voiceover.wav', 'voice/timing.json', 'voice/request.json', 'audio/mix.wav', 'src/audio.py'] : ['final.mp4']) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), 'x'); }
+    fs.mkdirSync(path.join(jobsDir, id), { recursive: true }); fs.writeFileSync(path.join(jobsDir, id, 'import.json'), JSON.stringify({ id, source: dir }));
+    return dir;
+  };
+  mk('hm-0101-live', { youtube: { video_id: 'abc' } }); source('hm-0101-live', 'fs-0101-live');
+  mk('hm-0101-bare', {}); source('hm-0101-bare', 'fs-0101-bare', false);
+  mk('hm-0101-good', {}); const good = source('hm-0101-good', 'fs-0101-good');
+  mk('hm-0101-bad', {}); source('hm-0101-bad', 'fs-0101-bad');
+  mk('hm-0101-away', {}); fs.mkdirSync(path.join(jobsDir, 'hm-0101-away'), { recursive: true }); fs.writeFileSync(path.join(jobsDir, 'hm-0101-away', 'import.json'), JSON.stringify({ source: base }));
+  const applied = [];
+  const q = make({
+    applyRevoice: (a) => applied.push(a),
+    revoiceCommand: (src, voice) => ({ bin: process.execPath, args: ['-e', src.endsWith('bad') ? 'console.log("the take failed"); process.exit(1)' : `setTimeout(() => console.log(JSON.stringify({ ok: true, voice: ${JSON.stringify(voice)}, factors: [1.2], warnings: ["sentence 1 was sped up by 20%"] })), 150)`] }),
+  });
+  assert.throws(() => q.revoice({ draft: 'cb-hm-0101-live', voice: 'woman' }), (e) => e.status === 409 && /YouTube/.test(e.message));
+  assert.throws(() => q.revoice({ draft: 'cb-hm-0101-bare', voice: 'woman' }), (e) => e.status === 409);
+  assert.throws(() => q.revoice({ draft: 'cb-hm-0101-away', voice: 'woman' }), (e) => e.status === 409); // a source outside the jobs folder
+  assert.throws(() => q.revoice({ draft: 'cb-hm-0101-good', voice: 'nobody' }), (e) => e.status === 400);
+  assert.throws(() => q.revoice({ draft: '../x', voice: 'woman' }), (e) => e.status === 400);
+  const job = q.revoice({ draft: 'cb-hm-0101-good', voice: 'woman' });
+  assert.equal(job.kind, 'revoice'); assert.equal(job.state, 'running');
+  assert.throws(() => q.revoice({ draft: 'cb-hm-0101-good', voice: 'woman' }), (e) => e.status === 409); // one voice job per video
+  const behind = q.revoice({ draft: 'cb-hm-0101-bad', voice: 'woman' });
+  assert.equal(behind.state, 'queued'); assert.equal(applied.length, 0); // the slot is held; nothing in the library has changed yet
+  await until(() => state(q, job.id) === 'done');
+  assert.deepEqual(applied.map((a) => [a.draftId, a.source, a.voice]), [['hm-0101-good', good, 'woman']]);
+  assert.match(q.get(job.id).warnings.join(' '), /sped up by 20%/);
+  await until(() => state(q, behind.id) === 'failed');
+  assert.equal(applied.length, 1); assert.match(q.get(behind.id).error, /the take failed/);
+});
