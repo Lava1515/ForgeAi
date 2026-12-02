@@ -54,6 +54,7 @@ export function mountVoiceLab(app, lab = defaultVoiceLab()) {
   app.post('/api/voice-lab/test', wrap(async (req, res) => res.json({ item: await lab.test(req.body ?? {}) })));
   app.post('/api/voice-lab/candidates/:id/keep', wrap((req, res) => res.json({ voice: lab.keep(String(req.params.id), req.body ?? {}) })));
   app.delete('/api/voice-lab/candidates/:id', wrap((req, res) => res.json(lab.removeCandidate(String(req.params.id)))));
+  app.post('/api/voice-lab/voices/:id/name', wrap((req, res) => res.json({ voice: lab.rename(String(req.params.id), req.body ?? {}) })));
   app.delete('/api/voice-lab/voices/:id', wrap((req, res) => res.json(lab.removeVoice(String(req.params.id)))));
   app.post('/api/voice-lab/removed/:name/restore', wrap((req, res) => res.json({ voice: lab.restore(String(req.params.name)) })));
   app.get('/api/voice-lab/audio/:kind/:id/:which', wrap((req, res) => {

@@ -115,7 +115,7 @@ export function createVoiceLab({
     if (!v || !isFile(path.join(dir, 'reference.wav'))) return null;
     const test = readJson(path.join(testDir(id), 'test.json'));
     return {
-      id, who: String(v.who ?? id).slice(0, 200), description: String(v.voice_description ?? ''), referenceText: String(v.reference_text ?? ''),
+      id, name: String(v.name ?? '').slice(0, 40), who: String(v.who ?? id).slice(0, 200), description: String(v.voice_description ?? ''), referenceText: String(v.reference_text ?? ''),
       kind: v.kind === 'own' ? 'own' : 'designed', keptOn: v.accepted_by_owner ?? null,
       test: test ? { state: test.state, text: test.text, error: test.error ?? null, at: test.at ?? null } : null,
     };
@@ -378,6 +378,25 @@ export function createVoiceLab({
     }
   };
 
+  /** Give a kept voice a person's name (owner, 2026-12-02), or change it. Only the shown name changes: the folder id that jobs and drafts use stays.
+   * An empty name takes the name away. Writes voice.json in one step. */
+  function rename(id, body = {}) {
+    load();
+    if (!VOICE_ID_RE.test(String(id)) || !voiceOf(id)) throw new VoiceLabError(404, 'No such voice');
+    const name = clean(body.name, 60);
+    if (name.length > 40) throw new VoiceLabError(400, 'The name can be up to 40 characters.');
+    if (name && !/^[\p{L}][\p{L}\p{N} .'-]*$/u.test(name)) throw new VoiceLabError(400, "A name starts with a letter and has only letters, digits, spaces, dots, hyphens and apostrophes.");
+    if (name && voices().some((v) => v.id !== id && v.name.toLowerCase() === name.toLowerCase())) throw new VoiceLabError(409, `Another voice is already called "${name}".`);
+    const file = path.join(voicesDir, id, 'voice.json');
+    const v = readJson(file);
+    if (name) v.name = name; else delete v.name;
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(v, null, 1)}
+`);
+    fs.renameSync(tmp, file);
+    return voiceOf(id);
+  }
+
   /** Delete a kept voice: it is moved to voice-lab/removed/, so "Put back" can undo it. */
   function removeVoice(id) {
     load();
@@ -418,5 +437,5 @@ export function createVoiceLab({
     if (current) { current.cancelled = true; try { current.child.kill(); } catch { /* already gone */ } }
   }
 
-  return { list, createDesigned, createOwn, test, keep, removeCandidate, removeVoice, restore, audioFile, stopAll, labDir, voicesDir, isBusy: () => Boolean(current) || queue.length > 0 };
+  return { list, createDesigned, createOwn, test, keep, rename, removeCandidate, removeVoice, restore, audioFile, stopAll, labDir, voicesDir, isBusy: () => Boolean(current) || queue.length > 0 };
 }

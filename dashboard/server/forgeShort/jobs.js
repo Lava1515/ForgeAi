@@ -109,7 +109,8 @@ export function createForgeShort({
       for (const e of fs.readdirSync(voicesDir, { withFileTypes: true })) {
         if (!e.isDirectory() || !/^[a-z0-9-]{1,40}$/.test(e.name)) continue;
         const v = readJson(path.join(voicesDir, e.name, 'voice.json'));
-        if (v) out.push({ id: e.name, who: String(v.who ?? e.name).slice(0, 200) });
+        // A voice with a person's name (Voices page, Rename) is listed as "Name (who it is)": the page shows the part before the bracket as the short name.
+        if (v) out.push({ id: e.name, who: `${typeof v.name === 'string' && v.name.trim() ? `${v.name.trim().slice(0, 40)} (` : ''}${String(v.who ?? e.name).slice(0, 200)}${typeof v.name === 'string' && v.name.trim() ? ')' : ''}` });
       }
     } catch { /* no voices folder */ }
     return out;
