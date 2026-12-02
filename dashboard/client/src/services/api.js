@@ -315,6 +315,11 @@ export async function startForgeShortJob(body) {
   return request('/api/forge-short/jobs', { method: 'POST', body: JSON.stringify(body) });
 }
 
+// The same video with another narrator (the picture is not built again). -> { job }
+export async function redoForgeShortVoice(draft, voice) {
+  return request('/api/forge-short/revoice', { method: 'POST', body: JSON.stringify({ draft, voice }) });
+}
+
 export async function cancelForgeShortJob(id) {
   return request('/api/forge-short/jobs/' + encodeURIComponent(id) + '/cancel', { method: 'POST' });
 }

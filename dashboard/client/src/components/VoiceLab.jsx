@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Mic, Plus, Trash2, Check, RotateCcw, Copy, Undo2, Volume2 } from 'lucide-react';
+import { Mic, Plus, Trash2, Check, RotateCcw, Copy, Undo2, Volume2, Pencil } from 'lucide-react';
 import PageHeader from '../ui/PageHeader.jsx';
 import Panel from '../ui/Panel.jsx';
 import Button from '../ui/Button.jsx';
@@ -61,6 +61,7 @@ export default function VoiceLab() {
   const [own, setOwn] = useState({ name: '', referenceText: '', mine: false, file: null });
   const [sending, setSending] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [renaming, setRenaming] = useState(null); // { id, name } while the name of one voice is being typed
   const formRef = useRef(null);
 
   const asked = useRef(0);
@@ -189,7 +190,19 @@ export default function VoiceLab() {
             {voices.map((v) => (
               <div key={v.id} className="rounded-2xl border border-ink-800 bg-ink-900/50 p-5 space-y-3">
                 <div className="min-w-0">
-                  <h3 className="font-semibold text-sm text-ink-50 break-words">{v.who}</h3>
+                  {renaming?.id === v.id ? (
+                    <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); const name = renaming.name.trim(); setRenaming(null); act(() => post(`/api/voice-lab/voices/${v.id}/name`, { name }), name ? `This voice is now called "${name}".` : 'The name was taken away.'); }}>
+                      <input autoFocus className={`${FIELD} max-w-[220px]`} maxLength={40} value={renaming.name} onChange={(e) => setRenaming({ id: v.id, name: e.target.value })} placeholder="A name, for example Leo" aria-label="Name of this voice" />
+                      <Button type="submit" variant="primary" size="sm" icon={Check}>Save</Button>
+                      <Button size="sm" onClick={() => setRenaming(null)}>Cancel</Button>
+                    </form>
+                  ) : (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-semibold text-sm text-ink-50 break-words">{v.name || v.who}</h3>
+                      <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setRenaming({ id: v.id, name: v.name || '' })}>{v.name ? 'Rename' : 'Give a name'}</Button>
+                    </div>
+                  )}
+                  {v.name && <p className="text-xs text-ink-300 break-words">{v.who}</p>}
                   <div className="mt-1 flex flex-wrap gap-1.5">
                     <Badge tone="accent">{v.id}</Badge>
                     <Badge tone={v.kind === 'own' ? 'warn' : 'neutral'}>{v.kind === 'own' ? 'my own voice' : 'invented'}</Badge>

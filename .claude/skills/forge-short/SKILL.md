@@ -219,6 +219,12 @@ draft and runs the library check. It also refuses a video whose frame at 0, 0.5 
 1 s is black or one flat colour: redo the opening shot and encode again. If it prints `check {"ok":true...}` you are done. Send nothing anywhere.
 The `--id` must be new: the tool refuses a folder it did not stage from this same job folder.
 
+The owner can later give the finished video another narrator with the Library's "Redo the voice" button
+(`tools/revoice.py`): it records the same sentences in another voice, fits each one to your sentence times and runs
+your sound script again; the picture is not rendered again. For that to work, keep the sound script as
+`src/audio.py`, runnable alone with host python, reading `voice/voiceover.wav` and writing `audio/mix.wav`, and take
+every time from `voice/timing.json` (never type a spoken time into the script by hand).
+
 ## 11. Making-of and last message
 
 `MAKING-OF.md`: the sentence you were given; idea and why; fact table with links; script and word count; voice;

@@ -394,3 +394,69 @@ test('trending: only Shorts of the last two weeks, fastest first, never our own 
   assert.ok(seen.every(([url, h]) => !url.includes('TOKEN') && h === 'Bearer TOKEN'));
   await assert.rejects(() => scanTrending({ settings: {}, auth: { bearer: 'T' }, fetchFn, now }), /follows no channels/);
 });
+
+// "Redo the voice" (owner, 2026-12-02). Real damage guarded: a video that is already on YouTube is never touched, a draft is only changed after the
+// tool ended well, and the voice job holds the one running slot (the voice needs the card a video job is using).
+test('redo the voice: refuses a draft on YouTube or without its job folder; the draft is changed only after the tool ends well', async () => {
+  const mk = (id, meta) => { fs.mkdirSync(path.join(draftsDir, `cb-${id}`), { recursive: true }); fs.writeFileSync(path.join(draftsDir, `cb-${id}`, 'metadata.json'), JSON.stringify({ channel_id: 'default', ...meta })); };
+  const source = (id, name, full = true) => {
+    const dir = path.join(jobsDir, name);
+    for (const f of full ? ['final.mp4', 'voice/voiceover.wav', 'voice/timing.json', 'voice/request.json', 'audio/mix.wav', 'src/audio.py'] : ['final.mp4']) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), 'x'); }
+    fs.mkdirSync(path.join(jobsDir, id), { recursive: true }); fs.writeFileSync(path.join(jobsDir, id, 'import.json'), JSON.stringify({ id, source: dir }));
+    return dir;
+  };
+  mk('hm-0101-live', { youtube: { video_id: 'abc' } }); source('hm-0101-live', 'fs-0101-live');
+  mk('hm-0101-bare', {}); source('hm-0101-bare', 'fs-0101-bare', false);
+  mk('hm-0101-good', {}); const good = source('hm-0101-good', 'fs-0101-good');
+  mk('hm-0101-bad', {}); source('hm-0101-bad', 'fs-0101-bad');
+  mk('hm-0101-away', {}); fs.mkdirSync(path.join(jobsDir, 'hm-0101-away'), { recursive: true }); fs.writeFileSync(path.join(jobsDir, 'hm-0101-away', 'import.json'), JSON.stringify({ source: base }));
+  mk('hm-0101-cut', { upload_attempt: { at: 1 } }); source('hm-0101-cut', 'fs-0101-cut');
+  mk('hm-0101-late', {}); source('hm-0101-late', 'fs-0101-late');
+  const applied = []; const stopped = [];
+  const q = make({
+    applyRevoice: (a) => applied.push(a), stopRevoiceTake: async (src) => { stopped.push(path.basename(src)); },
+    revoiceCommand: (src, voice) => ({ bin: process.execPath, args: ['-e', src.endsWith('bad') ? 'console.log("the take failed"); process.exit(1)' : `setTimeout(() => console.log(JSON.stringify({ ok: true, voice: ${JSON.stringify(voice)}, factors: [1.2], warnings: ["sentence 1 was sped up by 20%"] })), 150)`] }),
+  });
+  assert.throws(() => q.revoice({ draft: 'cb-hm-0101-live', voice: 'woman' }), (e) => e.status === 409 && /YouTube/.test(e.message));
+  assert.throws(() => q.revoice({ draft: 'cb-hm-0101-cut', voice: 'woman' }), (e) => e.status === 409 && /YouTube/.test(e.message)); // an upload that was cut off
+  assert.throws(() => q.revoice({ draft: 'cb-hm-0101-bare', voice: 'woman' }), (e) => e.status === 409);
+  assert.throws(() => q.revoice({ draft: 'cb-hm-0101-away', voice: 'woman' }), (e) => e.status === 409); // a source outside the jobs folder
+  assert.throws(() => q.revoice({ draft: 'cb-hm-0101-good', voice: 'nobody' }), (e) => e.status === 400);
+  assert.throws(() => q.revoice({ draft: '../x', voice: 'woman' }), (e) => e.status === 400);
+  const job = q.revoice({ draft: 'cb-hm-0101-good', voice: 'woman' });
+  assert.equal(job.kind, 'revoice'); assert.equal(job.state, 'running');
+  assert.throws(() => q.revoice({ draft: 'cb-hm-0101-good', voice: 'woman' }), (e) => e.status === 409); // one voice job per video
+  const behind = q.revoice({ draft: 'cb-hm-0101-bad', voice: 'woman' });
+  assert.equal(behind.state, 'queued'); assert.equal(applied.length, 0); // the slot is held; nothing in the library has changed yet
+  await until(() => state(q, job.id) === 'done');
+  assert.deepEqual(applied.map((a) => [a.draftId, a.source, a.voice]), [['hm-0101-good', good, 'woman']]);
+  assert.match(q.get(job.id).warnings.join(' '), /sped up by 20%/);
+  await until(() => state(q, behind.id) === 'failed');
+  assert.equal(applied.length, 1); assert.match(q.get(behind.id).error, /the take failed/);
+  // published while the voice job ran: the draft is not changed
+  const late = q.revoice({ draft: 'cb-hm-0101-late', voice: 'woman' });
+  mk('hm-0101-late', { youtube: { video_id: 'now-live' } });
+  await until(() => state(q, late.id) === 'failed');
+  assert.equal(applied.length, 1); assert.match(q.get(late.id).error, /YouTube/);
+  // cancelled while running: the take inside the container is ended before the next job may start
+  mk('hm-0101-good', {});
+  const again = q.revoice({ draft: 'cb-hm-0101-good', voice: 'woman' });
+  q.cancel(again.id);
+  await until(() => state(q, again.id) === 'cancelled' && stopped.includes('fs-0101-good'));
+});
+
+test('redo the voice: the draft gets all three files or stays as it was', async () => {
+  const { applyRevoiceToDraft } = await import('../forgeShort/revoice.js');
+  const folder = path.join(draftsDir, 'cb-hm-0102-atom'); const src = path.join(jobsDir, 'fs-0102-atom');
+  fs.mkdirSync(folder, { recursive: true }); fs.mkdirSync(path.join(src, 'audio'), { recursive: true });
+  const old = { 'metadata.json': '{"a":1}', 'video.mp4': 'old video', 'audio.wav': 'old audio', 'report.json': '{"narrator_voice":"first"}' };
+  for (const [n, t] of Object.entries(old)) fs.writeFileSync(path.join(folder, n), t);
+  fs.writeFileSync(path.join(src, 'final.mp4'), 'new video'); fs.writeFileSync(path.join(src, 'audio/mix.wav'), 'new audio');
+  const names = { video: 'video.mp4', audio: 'audio.wav', report: 'report.json' };
+  const revise = (failAt) => (draft, role, bytes) => { if (role === failAt) throw new Error('refused'); fs.writeFileSync(path.join(draft.folder, names[role]), bytes); return { meta: draft.meta }; };
+  assert.throws(() => applyRevoiceToDraft({ draftsDir, draftId: 'hm-0102-atom', source: src, voice: 'woman', revise: revise('report') }), /refused/);
+  for (const [n, t] of Object.entries(old)) assert.equal(fs.readFileSync(path.join(folder, n), 'utf8'), t);
+  applyRevoiceToDraft({ draftsDir, draftId: 'hm-0102-atom', source: src, voice: 'woman', revise: revise(null) });
+  assert.equal(fs.readFileSync(path.join(folder, 'video.mp4'), 'utf8'), 'new video');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'report.json'), 'utf8')).narrator_voice, 'woman');
+});

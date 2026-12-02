@@ -3,6 +3,7 @@
 //   GET  /api/forge-short/options           routes, lengths, voices (from the skill's voices folder), models, channels
 //   GET  /api/forge-short/jobs              all jobs: running first, then stopped, queued (in order), then finished
 //   POST /api/forge-short/jobs              { sentence?, route?, length?, voice?, model?, channel?, count?, thinker?, reviewer? } -> { job (the first), jobs }; count 1 to 5, only with an empty sentence
+//   POST /api/forge-short/revoice           { draft: "cb-hm-...", voice } -> { job }: the same video with another narrator; the picture is not built again
 //   GET  /api/forge-short/jobs/:id          one job with the log tail, publish.json, the author's last message
 //   POST /api/forge-short/jobs/:id/cancel   stops this job's own process (and its children); a queued job just leaves the queue
 //   POST /api/forge-short/jobs/:id/resume   continues a job that stopped on the Claude limit (or failed) in the same session
@@ -15,6 +16,7 @@ import { createDailyMaker } from '../forgeShort/dailyMaker.js';
 import { getAllChannels } from './channelsManager.js';
 import { scanAuth } from './channel.js';
 import { trendingFor } from '../forgeShort/trending.js';
+import { applyRevoiceToDraft } from '../forgeShort/revoice.js';
 import { onKillSwitch, pipelineHalt } from './control.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -35,6 +37,7 @@ export function defaultForgeShort() {
     // the channel itself (its forge_short defaults and its public text), read fresh for every job
     channelOf: (id) => getAllChannels().find((c) => c?.id === id) ?? null,
     // what is being watched right now, for the planner: only for a channel whose forge_short.trending names channels or search words
+    applyRevoice: applyRevoiceToDraft,
     trendingFn: (id, { signal } = {}) => trendingFor(getAllChannels().find((c) => c?.id === id) ?? null, { cacheDir: path.join(root, 'data', 'trends'), authFor: (channel) => scanAuth(channel), signal }),
   });
   return shared;
@@ -81,6 +84,7 @@ export function mountForgeShort(app, forgeShort = defaultForgeShort(), { daily =
   app.get('/api/forge-short/options', wrap((req, res) => res.json({ ...forgeShort.options(), daily: daily ? daily.status() : [] })));
   app.get('/api/forge-short/jobs', wrap((req, res) => res.json({ jobs: forgeShort.list() })));
   app.post('/api/forge-short/jobs', wrap((req, res) => { const jobs = forgeShort.createMany(withButtonDefaults(req.body ?? {})); res.status(201).json({ job: jobs[0], jobs }); }));
+  app.post('/api/forge-short/revoice', wrap((req, res) => res.status(201).json({ job: forgeShort.revoice(req.body ?? {}) })));
   app.get('/api/forge-short/jobs/:id', wrap((req, res) => res.json({ job: forgeShort.get(idOf(req)) })));
   app.post('/api/forge-short/jobs/:id/cancel', wrap((req, res) => res.json({ job: forgeShort.cancel(idOf(req)) })));
   app.post('/api/forge-short/jobs/:id/resume', wrap((req, res) => res.json({ job: forgeShort.resume(idOf(req)) })));

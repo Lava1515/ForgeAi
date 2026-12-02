@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { killTree } from '../episode/codebuilt/lookCall.js';
 import { MODELS, ROUTES, LENGTHS, THINKERS, PLAN_TOOLS, PLAN_FILE, TRENDING_FILE, REVIEW_TOOLS, REVIEWERS, REVIEW_FILE, MAX_FIXES, reviewerFor, buildPrompt, buildPlanPrompt, buildReviewPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
@@ -28,6 +28,18 @@ const SENTENCE_MAX = 300;
 const TAIL_BYTES = 256 * 1024;
 const TAIL_LINES = 40;
 const ACTIVE = new Set(['queued', 'running']);
+// "Redo the voice" (owner, 2026-12-02): a finished short gets another narrator, the picture stays. What the job folder must still hold for that.
+export const REVOICE_DRAFT_RE = /^cb-(hm-[a-z0-9-]{3,48})$/;
+export const REVOICE_NEEDS = ['final.mp4', 'voice/voiceover.wav', 'voice/timing.json', 'voice/request.json', 'audio/mix.wav', 'src/audio.py'];
+export const REVOICE_MAX_MS = 30 * 60 * 1000;
+// Stopping the tool on the host does not stop the voice take it started inside the container, which would keep the card while the next job starts.
+// This ends every voice take of that one job folder (matched by its path in the command line) and answers when it is gone or after 20 s.
+const STOP_TAKE = "import os,signal,sys\nm=sys.argv[1]\nfor p in os.listdir('/proc'):\n    if p.isdigit() and int(p)!=os.getpid():\n        try:\n            c=open('/proc/'+p+'/cmdline','rb').read().decode('utf-8','replace')\n            if 'voice.py' in c and m in c: os.kill(int(p),signal.SIGKILL)\n        except Exception: pass\n";
+export function defaultStopRevoiceTake(source, { container = 'forgeai-narrative' } = {}) {
+  return new Promise((resolve) => {
+    execFile('docker', ['exec', container, 'python3', '-c', STOP_TAKE, `/agent-jobs/${path.basename(source)}/revoice/`], { windowsHide: true, timeout: 20000 }, () => resolve());
+  });
+}
 
 const pad = (n) => String(n).padStart(2, '0');
 const stamp = (d) => `${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
@@ -47,7 +59,7 @@ export class ForgeShortError extends Error { constructor(status, message) { supe
 
 export function createForgeShort({
   root, jobsDir, draftsDir, now = () => Date.now(), spawnImpl = spawn, commandFor = cliCommand, envFor = cliEnv, killTreeFn = killTree,
-  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, scanMs = 90 * 1000, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
+  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, revoiceCommand = null, applyRevoice = null, revoiceMaxMs = REVOICE_MAX_MS, stopRevoiceTake = defaultStopRevoiceTake, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, scanMs = 90 * 1000, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
 } = {}) {
   const repo = path.resolve(root).replace(/\\/g, '/');
   const queueDir = path.join(jobsDir, QUEUE_DIRNAME);
@@ -56,6 +68,11 @@ export function createForgeShort({
   const jobs = new Map();
   let loaded = false;
   let current = null; // { job, child, timer }
+  let settling = 0; // voice takes of stopped voice jobs still being ended inside the container: no job starts until this is 0
+  const settle = (job) => {
+    settling += 1;
+    Promise.resolve().then(() => stopRevoiceTake(job.source)).catch(() => {}).then(() => { settling -= 1; pump(); });
+  };
 
   const file = (id, ext) => path.join(queueDir, `${id}${ext}`);
   const save = (job) => {
@@ -79,6 +96,7 @@ export function createForgeShort({
       jobs.set(job.id, job);
       if (job.state === 'running') {
         const stray = Number.isInteger(job.pid) && pidAlive(job.pid);
+        if (job.kind === 'revoice' && typeof job.source === 'string') settle(job); // its voice take may still hold the card
         Object.assign(job, { state: 'failed', endedAt: now(), runStartedAt: undefined, error: `Dashboard restarted while this job was running.${stray ? ` The old session (process ${job.pid}) may still be running; check Task Manager before you press Resume.` : ''}`, elapsedMs: (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0) });
         save(job);
       }
@@ -91,7 +109,8 @@ export function createForgeShort({
       for (const e of fs.readdirSync(voicesDir, { withFileTypes: true })) {
         if (!e.isDirectory() || !/^[a-z0-9-]{1,40}$/.test(e.name)) continue;
         const v = readJson(path.join(voicesDir, e.name, 'voice.json'));
-        if (v) out.push({ id: e.name, who: String(v.who ?? e.name).slice(0, 200) });
+        // A voice with a person's name (Voices page, Rename) is listed as "Name (who it is)": the page shows the part before the bracket as the short name.
+        if (v) out.push({ id: e.name, who: `${typeof v.name === 'string' && v.name.trim() ? `${v.name.trim().slice(0, 40)} (` : ''}${String(v.who ?? e.name).slice(0, 200)}${typeof v.name === 'string' && v.name.trim() ? ')' : ''}` });
       }
     } catch { /* no voices folder */ }
     return out;
@@ -174,8 +193,102 @@ export function createForgeShort({
   }
   const create = (body = {}) => createMany(body)[0];
 
+  // ---- "Redo the voice": one finished draft, another voice, the same picture ----------------------------------------------------------
+  // The job folder a draft was made from: the staging folder's import.json names it. Only a folder directly under the jobs folder counts.
+  function revoiceSource(draftId) {
+    const spec = readJson(path.join(jobsDir, draftId, 'import.json'));
+    if (!spec || typeof spec.source !== 'string') return null;
+    const source = path.resolve(spec.source);
+    if (path.dirname(source).toLowerCase() !== path.resolve(jobsDir).toLowerCase() || !isDir(source)) return null;
+    return REVOICE_NEEDS.every((n) => { try { return fs.statSync(path.join(source, n)).isFile(); } catch { return false; } }) ? source : null;
+  }
+
+  // Why a draft may not get a new voice right now, or null. Asked when the button is pressed, again when the job starts, and again before the draft is
+  // changed: the owner may have published it while the job waited. An upload that was cut off counts too (the video may already be on YouTube).
+  function revoiceBlock(draftId) {
+    const meta = readJson(path.join(draftsDir, `cb-${draftId}`, 'metadata.json'));
+    if (!meta) return { status: 404, message: 'This draft is not in the library' };
+    if (meta.youtube || meta.upload_attempt) return { status: 409, message: 'This video is already on YouTube (uploaded, scheduled or being uploaded). Its sound cannot be changed there.' };
+    return null;
+  }
+
+  function revoice(body = {}) {
+    load();
+    const m = REVOICE_DRAFT_RE.exec(String(body.draft ?? ''));
+    if (!m) throw new ForgeShortError(400, 'Unknown draft');
+    const draftId = m[1];
+    const block = revoiceBlock(draftId);
+    if (block) throw new ForgeShortError(block.status, block.message);
+    const meta = readJson(path.join(draftsDir, `cb-${draftId}`, 'metadata.json'));
+    const voice = String(body.voice ?? '');
+    if (!voices().some((v) => v.id === voice)) throw new ForgeShortError(400, 'Unknown voice');
+    const source = revoiceSource(draftId);
+    if (!source) throw new ForgeShortError(409, 'The voice of this video cannot be redone alone: it was not made with Make a short, or its job folder no longer has the sound script.');
+    if ([...jobs.values()].some((j) => ACTIVE.has(j.state) && j.draftId === draftId)) throw new ForgeShortError(409, 'A job for this video is already waiting or running');
+    if ([...jobs.values()].filter((j) => j.state === 'queued').length + 1 > MAX_QUEUED) throw new ForgeShortError(429, `${MAX_QUEUED} jobs are already waiting`);
+    let id = null;
+    for (let n = 1; n < 100 && !id; n += 1) { const c = `fs-${stamp(new Date(now()))}-voice-${n}`; if (!jobs.has(c) && !isDir(path.join(jobsDir, c))) id = c; }
+    if (!id) throw new ForgeShortError(409, 'Too many voice jobs today');
+    const job = { version: 1, id, kind: 'revoice', draftId, source, sentence: '', options: { route: 'revoice', voice, channel: String(meta.channel_id ?? 'default') }, state: 'queued', createdAt: now(), elapsedMs: 0, attempts: 0 };
+    jobs.set(id, job);
+    save(job);
+    pump();
+    return view(job);
+  }
+
+  // The tool does the take, the fit, the mix and the new sound on the video inside the job folder; it holds the one running slot like a video job,
+  // because the voice needs the card. Only after it ends well is the draft in the library given the new video, sound and voice name.
+  function startRevoice(job) {
+    const block = revoiceBlock(job.draftId);
+    if (block) return fail(job, block.message);
+    let child;
+    try {
+      fs.mkdirSync(queueDir, { recursive: true });
+      const cmd = (revoiceCommand ?? ((source, voice) => ({ bin: process.env.FORGEAI_PYTHON || 'python', args: [path.join(repo, '.claude', 'skills', 'forge-short', 'tools', 'revoice.py'), source, '--voice', voice] })))(job.source, job.options.voice);
+      const out = fs.openSync(file(job.id, '.log'), 'a');
+      try {
+        child = spawnImpl(cmd.bin, cmd.args, { cwd: repo, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' }, shell: false, windowsHide: true, stdio: ['ignore', out, out] });
+      } finally { fs.closeSync(out); }
+      Object.assign(job, { state: 'running', startedAt: job.startedAt ?? now(), runStartedAt: now(), endedAt: undefined, error: undefined, stopped: undefined, pid: child.pid, attempts: (job.attempts ?? 0) + 1 });
+      save(job);
+    } catch (error) {
+      return fail(job, `Could not start the voice tool: ${String(error?.message ?? error).slice(0, 200)}`);
+    }
+    const slot = { job, child, timer: setT(() => { slot.timedOut = true; killTreeFn(child); }, revoiceMaxMs) };
+    current = slot;
+    const end = (code, spawnError) => {
+      if (slot.done) return;
+      slot.done = true; clearT(slot.timer);
+      if (current === slot) current = null;
+      const lines = logTail(job);
+      job.elapsedMs = (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0);
+      job.runStartedAt = undefined; job.pid = undefined; job.endedAt = now(); job.state = 'failed';
+      const result = [...lines].reverse().map(parsed).find((e) => e && e.ok === true) ?? null;
+      if (job.cancelRequested) { job.state = 'cancelled'; job.error = undefined; }
+      else if (slot.timedOut) job.error = `Stopped after ${Math.round(revoiceMaxMs / 60000)} minutes: the voice took too long.`;
+      else if (spawnError) job.error = `Could not start the voice tool: ${String(spawnError.message).slice(0, 200)}`;
+      else if (code === 0 && result && revoiceBlock(job.draftId)) job.error = `The new sound is in the job folder, but the draft was not changed: ${revoiceBlock(job.draftId).message}`;
+      else if (code === 0 && result) {
+        try {
+          applyRevoice?.({ draftsDir, draftId: job.draftId, source: job.source, voice: job.options.voice, result });
+          job.state = 'done';
+          job.warnings = [...(job.warnings ?? []), ...(Array.isArray(result.warnings) ? result.warnings.map((w) => `${String(w).slice(0, 160)}: it may sound rushed or dragged there.`) : [])];
+          job.lastMessage = result.restored ? 'The first voice is back.' : `New voice: ${job.options.voice}. The picture was not changed.`;
+        } catch (error) {
+          job.error = `The new sound is in the job folder, but the draft in the library could not be updated: ${String(error?.code ?? error?.message ?? error).slice(0, 200)}`;
+        }
+      } else job.error = (lines.filter((l) => !l.startsWith('{')).slice(-3).join(' ') || `The voice tool exited with code ${code}`).slice(0, 500);
+      save(job);
+      // A tool that was stopped (cancel, the clock, the kill switch) may have left its voice take running inside the container: end it before the next job.
+      if (job.cancelRequested || slot.timedOut) return settle(job);
+      pump();
+    };
+    child.on('error', (error) => end(null, error));
+    child.on('close', (code) => end(code));
+  }
+
   // ---- running one session ----------------------------------------------------------------------------------------------------------
-  const dirOf = (job) => path.join(jobsDir, job.id);
+  const dirOf = (job) => (job.kind === 'revoice' ? job.source : path.join(jobsDir, job.id));
 
   function writeFence(job, rootPid, craft = []) {
     const jobDir = dirOf(job);
@@ -217,6 +330,7 @@ export function createForgeShort({
   }
 
   function start(job, { resume, continued }) {
+    if (job.kind === 'revoice') return startRevoice(job);
     if (job.phase === 'plan' && trendingFn && !job.trendingTried) return scanFirst(job, () => start(job, { resume, continued }));
     const jobDir = dirOf(job);
     let child;
@@ -354,14 +468,14 @@ export function createForgeShort({
     const job = jobs.get(id);
     if (!job) throw new ForgeShortError(404, 'No such job');
     if (!['stopped', 'failed'].includes(job.state)) throw new ForgeShortError(409, 'Only a stopped or failed job can be resumed');
-    if (current) { job.state = 'queued'; job.error = undefined; job.createdAt = now(); job.resumeNext = true; save(job); return view(job); }
+    if (current || settling) { job.state = 'queued'; job.error = undefined; job.createdAt = now(); job.resumeNext = true; save(job); return view(job); }
     start(job, { resume: Boolean(job.sessionId && job.attempts > 0), continued: false });
     return view(job);
   }
   // The one door every queued job (new, or resumed while another ran) goes through.
   function pump() {
     load();
-    if (current) return;
+    if (current || settling) return;
     const next = [...jobs.values()].filter((j) => j.state === 'queued').sort((a, b) => a.createdAt - b.createdAt)[0];
     if (!next) return;
     const again = next.resumeNext; next.resumeNext = undefined;
@@ -377,13 +491,26 @@ export function createForgeShort({
   function view(job, { detail = false } = {}) {
     const running = job.state === 'running';
     const v = {
-      id: job.id, draftId: job.draftId, libraryDraftId: `cb-${job.draftId}`, sentence: job.sentence, options: job.options, state: job.state,
+      id: job.id, ...(job.kind ? { kind: job.kind } : {}), draftId: job.draftId, libraryDraftId: `cb-${job.draftId}`, sentence: job.sentence, options: job.options, state: job.state,
       createdAt: job.createdAt, startedAt: job.startedAt ?? null, endedAt: job.endedAt ?? null,
       elapsedMs: (job.elapsedMs ?? 0) + (running && job.runStartedAt ? now() - job.runStartedAt : 0),
       attempts: job.attempts ?? 0, error: job.error ?? null, stopped: job.stopped ?? null, warnings: job.warnings ?? [],
       queuePosition: job.state === 'queued' ? [...jobs.values()].filter((j) => j.state === 'queued').sort((a, b) => a.createdAt - b.createdAt).findIndex((j) => j.id === job.id) + 1 : null,
     };
     const jobDir = dirOf(job);
+    if (job.kind === 'revoice') {
+      // A voice job has no stages of its own to read from disk: it names the video and what it is doing.
+      v.title = readPublish(jobDir)?.title ?? null;
+      if (running) v.stage = { key: 'revoice', label: `recording and fitting the voice ${job.options.voice}` };
+      else if (job.state === 'done') v.stage = { key: 'draft', label: 'the draft has the new voice' };
+      if (detail) {
+        v.tail = logTail(job).filter((l) => !l.startsWith('{')).map((l) => l.slice(0, 300)).slice(-TAIL_LINES);
+        v.lastMessage = job.lastMessage ?? null; v.publish = readPublish(jobDir);
+        v.hasVideo = Boolean(servedFile(jobDir, 'video')); v.hasSheet = Boolean(servedFile(jobDir, 'sheet'));
+        v.draftExists = isDir(path.join(draftsDir, `cb-${job.draftId}`)); v.canResume = job.state === 'failed';
+      }
+      return v;
+    }
     if (running || job.state === 'stopped' || job.state === 'failed' || job.state === 'done') {
       const stage = deriveStage({ jobDir, draftsDir, draftId: job.draftId, length: job.options.length });
       v.stage = job.phase === 'plan' ? { key: 'plan', label: current?.job === job && current.scanning ? 'reading what is trending on YouTube' : `planning: topic, length and script (${job.options.thinker})` }
@@ -416,5 +543,5 @@ export function createForgeShort({
     return servedFile(dirOf(jobs.get(id)), kind);
   }
 
-  return { options, create, createMany, list, get, cancel, resume, stopAll, fileOf, recover: load, pump, isBusy: () => Boolean(current), queueDir, _jobs: jobs };
+  return { options, create, createMany, revoice, list, get, cancel, resume, stopAll, fileOf, recover: load, pump, isBusy: () => Boolean(current) || settling > 0, queueDir, _jobs: jobs };
 }

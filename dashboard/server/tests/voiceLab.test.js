@@ -144,3 +144,20 @@ test('a deleted running candidate keeps its turn until its worker is really gone
   assert.throws(() => lab.keep(b.id), (e) => e.status === 400);
   assert.equal(lab.keep(b.id, { name: 'calm man' }).id, 'calm-man');
 });
+
+// A person's name for a kept voice (owner, 2026-12-02): only the shown name changes, never the folder id that jobs and drafts point at.
+test('a kept voice can be given a name and renamed; the id stays; bad and double names are refused', async () => {
+  const base = fs.mkdtempSync(path.join(SCRATCH, 'name-'));
+  const dir = path.join(base, '.claude/skills/forge-short/voices');
+  for (const id of ['man-young', 'woman-calm']) { fs.mkdirSync(path.join(dir, id), { recursive: true }); fs.writeFileSync(path.join(dir, id, 'reference.wav'), 'x'); fs.writeFileSync(path.join(dir, id, 'voice.json'), JSON.stringify({ who: `${id} who`, reference_text: 'hello there' })); }
+  const lab = createVoiceLab({ root: base, jobsDir: path.join(base, 'jobs'), busyCheck: async () => null });
+  assert.equal(lab.rename('man-young', { name: ' Leo ' }).name, 'Leo');
+  const stored = JSON.parse(fs.readFileSync(path.join(dir, 'man-young/voice.json'), 'utf8'));
+  assert.equal(stored.name, 'Leo'); assert.equal(stored.who, 'man-young who'); assert.equal(stored.reference_text, 'hello there');
+  assert.deepEqual(lab.list().voices.map((v) => [v.id, v.name]), [['man-young', 'Leo'], ['woman-calm', '']]);
+  assert.throws(() => lab.rename('woman-calm', { name: 'leo' }), (e) => e.status === 409);
+  assert.throws(() => lab.rename('woman-calm', { name: '<b>x' }), (e) => e.status === 400);
+  assert.throws(() => lab.rename('../x', { name: 'Maya' }), (e) => e.status === 404);
+  assert.equal(lab.rename('man-young', { name: '' }).name, '');
+  assert.equal('name' in JSON.parse(fs.readFileSync(path.join(dir, 'man-young/voice.json'), 'utf8')), false);
+});
