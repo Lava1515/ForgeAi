@@ -269,14 +269,18 @@ export function createForgeShort({
       else if (spawnError) job.error = `Could not start the voice tool: ${String(spawnError.message).slice(0, 200)}`;
       else if (code === 0 && result && revoiceBlock(job.draftId)) job.error = `The new sound is in the job folder, but the draft was not changed: ${revoiceBlock(job.draftId).message}`;
       else if (code === 0 && result) {
-        try {
-          applyRevoice?.({ draftsDir, draftId: job.draftId, source: job.source, voice: job.options.voice, result });
+        // The draft's video may still be open in the page's player; the update waits for it without holding the server, so this job is
+        // still "running" until the draft has its three files (or the wait gave up). The running slot is already free.
+        job.state = 'running'; job.endedAt = undefined;
+        Promise.resolve().then(() => applyRevoice?.({ draftsDir, draftId: job.draftId, source: job.source, voice: job.options.voice, result })).then(() => {
           job.state = 'done';
           job.warnings = [...(job.warnings ?? []), ...(Array.isArray(result.warnings) ? result.warnings.map((w) => `${String(w).slice(0, 160)}.`) : [])];
           job.lastMessage = result.restored ? 'The first voice is back.' : `New voice: ${job.options.voice}. The picture was not changed.`;
-        } catch (error) {
-          job.error = `The new sound is in the job folder, but the draft in the library could not be updated: ${String(error?.code ?? error?.message ?? error).slice(0, 200)}`;
-        }
+        }, (error) => {
+          job.state = 'failed';
+          job.error = `The new sound is in the job folder, but the draft in the library could not be updated: ${String(error?.message || error?.code || error).slice(0, 200)}`;
+        }).then(() => { job.endedAt = now(); save(job); pump(); });
+        return;
       } else job.error = (lines.filter((l) => !l.startsWith('{')).slice(-3).join(' ') || `The voice tool exited with code ${code}`).slice(0, 500);
       save(job);
       // A tool that was stopped (cancel, the clock, the kill switch) may have left its voice take running inside the container: end it before the next job.

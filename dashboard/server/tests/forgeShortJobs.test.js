@@ -454,9 +454,18 @@ test('redo the voice: the draft gets all three files or stays as it was', async 
   fs.writeFileSync(path.join(src, 'final.mp4'), 'new video'); fs.writeFileSync(path.join(src, 'audio/mix.wav'), 'new audio');
   const names = { video: 'video.mp4', audio: 'audio.wav', report: 'report.json' };
   const revise = (failAt) => (draft, role, bytes) => { if (role === failAt) throw new Error('refused'); fs.writeFileSync(path.join(draft.folder, names[role]), bytes); return { meta: draft.meta }; };
-  assert.throws(() => applyRevoiceToDraft({ draftsDir, draftId: 'hm-0102-atom', source: src, voice: 'woman', revise: revise('report') }), /refused/);
+  await assert.rejects(() => applyRevoiceToDraft({ draftsDir, draftId: 'hm-0102-atom', source: src, voice: 'woman', revise: revise('report') }), /refused/);
   for (const [n, t] of Object.entries(old)) assert.equal(fs.readFileSync(path.join(folder, n), 'utf8'), t);
-  applyRevoiceToDraft({ draftsDir, draftId: 'hm-0102-atom', source: src, voice: 'woman', revise: revise(null) });
+  // the bug of 2026-12-02: the video was open in the page's player, the replace gave EPERM, and the job failed. Now it waits for the file,
+  // and a file that never comes free ends with a plain sentence and an untouched draft.
+  const held = (free) => { let n = 0; return (draft, role, bytes) => { if (role === 'video' && (n += 1) <= free) throw Object.assign(new Error('x'), { code: 'EPERM' }); return revise(null)(draft, role, bytes); }; };
+  await assert.rejects(() => applyRevoiceToDraft({ draftsDir, draftId: 'hm-0102-atom', source: src, voice: 'woman', revise: held(1e9), waitMs: 60, stepMs: 10 }), /open in a player/);
+  for (const [n, t] of Object.entries(old)) assert.equal(fs.readFileSync(path.join(folder, n), 'utf8'), t);
+  assert.deepEqual(fs.readdirSync(folder).filter((n) => n.includes('.tmp')), []);
+  await applyRevoiceToDraft({ draftsDir, draftId: 'hm-0102-atom', source: src, voice: 'woman', revise: held(3), waitMs: 2000, stepMs: 10 });
+  assert.equal(fs.readFileSync(path.join(folder, 'video.mp4'), 'utf8'), 'new video');
+  for (const [n, t] of Object.entries(old)) fs.writeFileSync(path.join(folder, n), t);
+  await applyRevoiceToDraft({ draftsDir, draftId: 'hm-0102-atom', source: src, voice: 'woman', revise: revise(null) });
   assert.equal(fs.readFileSync(path.join(folder, 'video.mp4'), 'utf8'), 'new video');
   assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'report.json'), 'utf8')).narrator_voice, 'woman');
 });
