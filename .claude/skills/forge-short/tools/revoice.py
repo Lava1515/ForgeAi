@@ -7,8 +7,11 @@ The picture is not touched. What happens, all inside the job folder:
      audio/report.json, final.mp4). They are never changed after that.
   2. The same sentences are spoken in the new voice (tools/voice.py inside the forgeai-narrative container), into
      revoice/<voice id>/. A take that is already there is used again; --again records a new one.
-  3. Every sentence of the new take is made exactly as long as the same sentence of the first take and put at the same
-     start time, so the pictures, the burnt-in words and the subtitles still fit. timing.json keeps its times.
+  3. Every sentence of the new take starts where the same sentence of the first take started, so the pictures, the
+     burnt-in words and the subtitles still fit; timing.json keeps its times. A sentence is slowed down by at most
+     10% and sped up by at most 12% to match the first take's length. A faster voice then simply ends its sentence
+     early (a short pause follows); a slower one may run into the pause before the next sentence, and is sped up
+     further only when it would otherwise run into that sentence.
   4. The job's own sound script (src/audio.py) mixes the music and effects again under the new voice. It runs on a
      copy (revoice/<voice id>/stage/), so the job folder is not touched while it works.
   5. The new sound goes onto the picture of the first version; the picture stream is copied, not encoded again.
@@ -17,7 +20,7 @@ The picture is not touched. What happens, all inside the job folder:
 Asking for the voice of the first version puts the first files back exactly.
 
 It prints one JSON line at the end: voice, how much each sentence was sped up or slowed down, and a warning when a
-sentence had to change by more than 15% (it may sound rushed or dragged). It changes nothing in the drafts library:
+sentence had to be sped up by more than 15% (it may sound rushed) or ends more than 0.7 s before its words on screen. It changes nothing in the drafts library:
 the dashboard's "Redo the voice" button does that after this tool ends well. It never uploads.
 Needs numpy and scipy (host python), ffmpeg, and the voice container. Author: claude-pro · claude-fable-5-2.
 """
@@ -31,6 +34,9 @@ CONTAINER = "forgeai-narrative"
 KEEP = ["final.mp4", "voice/voiceover.wav", "voice/timing.json", "voice/request.json", "voice/reference.wav", "audio/mix.wav", "audio/report.json"]
 NEED = ["final.mp4", "voice/voiceover.wav", "voice/timing.json", "voice/request.json", "audio/mix.wav", "src/audio.py"]
 WARN_RATIO = 0.15
+MAX_SLOW, MAX_FAST = 1.10, 1.12   # the most a sentence is stretched or squeezed just to match the first take's length
+MIN_GAP = 0.06                    # seconds kept free before the next sentence starts
+EARLY_WARN = 0.7                  # seconds a sentence may end before its last burnt-in word without a warning
 
 
 def say(msg):
@@ -67,15 +73,24 @@ def tempo(x, rate, factor):
 
 
 def fit(new_wav, new_timing, old_timing, old_len, rate):
-    """The new take with every sentence at the first take's start and length. -> (int16 samples, tempo factor per sentence)"""
+    """The new take with every sentence at the first take's start. -> (int16 samples, tempo factor per sentence, seconds each sentence ends early)"""
     out = np.zeros(old_len, dtype=np.float64)
-    factors = []
+    factors, early = [], []
     fade = int(0.004 * rate)
-    for new, old in zip(new_timing["sentences"], old_timing["sentences"]):
+    olds = old_timing["sentences"]
+    for i, (new, old) in enumerate(zip(new_timing["sentences"], olds)):
         seg = new_wav[int(new["start"] * rate):int(new["end"] * rate)]
-        want = int(round((old["end"] - old["start"]) * rate))
-        if len(seg) < rate // 10 or want < rate // 10:
+        natural, first = len(seg) / rate, old["end"] - old["start"]
+        if natural < 0.1 or first < 0.1:
             sys.exit("a sentence is shorter than a tenth of a second; the timing file is not usable")
+        room = (olds[i + 1]["start"] - MIN_GAP if i + 1 < len(olds) else old_len / rate) - old["start"]
+        if natural <= first:
+            target = min(first, natural * MAX_SLOW)          # a faster voice: slowed a little at most, then it ends early
+        elif natural / first <= MAX_FAST:
+            target = first                                   # a little slower: squeezed to the first take's length
+        else:
+            target = max(first, min(natural / MAX_FAST, room))  # much slower: use the pause that follows, squeeze only to stay inside it
+        want = int(round(target * rate))
         factor = len(seg) / want
         y = tempo(seg, rate, factor).astype(np.float64)
         y = y[:want] if len(y) >= want else np.concatenate([y, np.zeros(want - len(y))])
@@ -83,10 +98,10 @@ def fit(new_wav, new_timing, old_timing, old_len, rate):
         a = int(round(old["start"] * rate))
         y = y[:max(0, old_len - a)]
         out[a:a + len(y)] += y
-        factors.append(round(factor, 3))
+        factors.append(round(factor, 3)); early.append(round(first - target, 2))
     peak = float(np.abs(out).max()) or 1.0
     out *= 0.89 * 32767 / peak
-    return out.astype(np.int16), factors
+    return out.astype(np.int16), factors, early
 
 
 def commit(job, files):
@@ -197,9 +212,10 @@ def main():
         new_wav = new_wav[:, 0]
     if rate != old_rate:
         sys.exit(f"the takes have different sample rates ({rate} and {old_rate})")
-    fitted, factors = fit(new_wav, new_timing, old_timing, len(old_wav), rate)
+    fitted, factors, early = fit(new_wav, new_timing, old_timing, len(old_wav), rate)
     wavfile.write(str(take / "fitted.wav"), rate, fitted)
     say("sentence speed against the natural take: " + ", ".join(f"{f:.2f}" for f in factors))
+    say("seconds each sentence ends before the first take did: " + ", ".join(f"{e:.2f}" for e in early))
 
     # The mix is made on a copy, so the job folder stays as it is until everything is ready.
     for f in sorted((job / "src").glob("*.py")):
@@ -214,7 +230,7 @@ def main():
     if (take / "reference.wav").is_file():
         shutil.copyfile(take / "reference.wav", stage / "voice/reference.wav")
     timing = dict(old_timing); timing["voice"] = a.voice
-    timing["revoice"] = {"first_voice": first_voice, "sentence_speed": factors}
+    timing["revoice"] = {"first_voice": first_voice, "sentence_speed": factors, "sentence_ends_early_s": early}
     (stage / "voice/timing.json").write_text(json.dumps(timing, indent=1, ensure_ascii=False), encoding="utf-8")
     (stage / "voice/request.json").write_text(json.dumps({**old_req, "voice": a.voice}, indent=1, ensure_ascii=False), encoding="utf-8")
     say("mixing the music and effects under the new voice")
@@ -232,8 +248,9 @@ def main():
     if r.returncode != 0 or not new_mp4.is_file() or new_mp4.stat().st_size < 10000:
         sys.exit("nothing was changed: ffmpeg could not write the video: " + (r.stderr or "").strip()[-400:])
     commit(job, {rel: stage / rel for rel in KEEP if (stage / rel).is_file()})
-    warnings = [f"sentence {i + 1} was {'sped up' if f > 1 else 'slowed down'} by {abs(f - 1) * 100:.0f}%" for i, f in enumerate(factors) if abs(f - 1) > WARN_RATIO]
-    print(json.dumps({"ok": True, "voice": a.voice, "restored": False, "factors": factors, "warnings": warnings}))
+    warnings = [f"sentence {i + 1} was sped up by {(f - 1) * 100:.0f}% and may sound rushed" for i, f in enumerate(factors) if f - 1 > WARN_RATIO]
+    warnings += [f"sentence {i + 1} ends {e:.1f} s before its last words show on screen" for i, e in enumerate(early) if e > EARLY_WARN]
+    print(json.dumps({"ok": True, "voice": a.voice, "restored": False, "factors": factors, "early": early, "warnings": warnings}))
 
 
 if __name__ == "__main__":
