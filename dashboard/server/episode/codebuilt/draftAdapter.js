@@ -444,7 +444,10 @@ export function reviseCodebuiltDraft(draft, role, bytes, { fsApi = fs } = {}) {
     fsApi.renameSync(tmp, path.join(draft.folder, spec.to));
   } catch (error) {
     try { fsApi.unlinkSync(tmp); } catch { /* not created */ }
-    throw error instanceof CodebuiltDraftError ? error : new CodebuiltDraftError('internal');
+    if (error instanceof CodebuiltDraftError) throw error;
+    const wrapped = new CodebuiltDraftError('internal');
+    wrapped.cause = error; // the file system's own error (for example EPERM: the file is open), for a caller that can wait and try again
+    throw wrapped;
   }
   return resealCodebuiltDraft(draft, { fsApi });
 }

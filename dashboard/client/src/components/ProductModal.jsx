@@ -9,7 +9,7 @@ const formatLength = (seconds) => (seconds >= 60 ? `${Math.floor(seconds / 60)} 
 // queue because the voice needs the card. Shown only for a draft made with Make a short that is not on YouTube; the server checks again.
 export const canRedoVoice = (product) => /^cb-hm-/.test(String(product?.folder_name || product?.id || '')) && !product?.youtube && !product?.upload_attempt;
 
-function RedoVoice({ product, onDone }) {
+function RedoVoice({ product, onDone, onActive }) {
   const draft = product.folder_name || product.id;
   const [voices, setVoices] = useState([]);
   const [voice, setVoice] = useState('');
@@ -28,7 +28,9 @@ function RedoVoice({ product, onDone }) {
   }, []);
 
   // While the job waits or runs, ask about it every few seconds; when it is done the video on the left is loaded again.
-  const active = job && ['queued', 'running'].includes(job.state);
+  const active = Boolean(job && ['queued', 'running'].includes(job.state));
+  // The player lets go of the video file while the voice job works: Windows cannot replace a file that is being played.
+  useEffect(() => { onActive?.(active); }, [active, onActive]);
   useEffect(() => {
     if (!active) return undefined;
     const t = setInterval(() => {
@@ -76,6 +78,7 @@ export default function ProductModal({ product, onClose, onDelete }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [videoTurn, setVideoTurn] = useState(0); // goes up when the voice was redone, so the player loads the new file
+  const [voiceBusy, setVoiceBusy] = useState(false); // a voice job is waiting or running for this video: the player is taken away meanwhile
 
   useEffect(() => {
     setCurrentProduct(product);
@@ -158,6 +161,9 @@ export default function ProductModal({ product, onClose, onDelete }) {
         <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-12 gap-6">
           {/* Left: the video */}
           <div className="md:col-span-5 flex flex-col space-y-3">
+            {voiceBusy ? (
+              <div className="w-full aspect-[9/16] max-h-[60vh] flex items-center justify-center text-center p-6 text-sm text-ink-300 bg-ink-950 border border-ink-800 rounded-xl">The new voice is being made. The video comes back here when it is done.</div>
+            ) : (
             <video
               key={`${currentProduct.video_url}#${videoTurn}`}
               src={videoTurn ? `${currentProduct.video_url}${currentProduct.video_url.includes('?') ? '&' : '?'}voice=${videoTurn}` : currentProduct.video_url}
@@ -167,6 +173,7 @@ export default function ProductModal({ product, onClose, onDelete }) {
               playsInline
               className="w-full max-h-[60vh] aspect-[9/16] object-contain bg-ink-950 border border-ink-800 rounded-xl"
             />
+            )}
           </div>
 
           {/* Right: publish, script, tags */}
@@ -180,7 +187,7 @@ export default function ProductModal({ product, onClose, onDelete }) {
 
             {currentProduct.video_url && <PublishYouTube product={currentProduct} />}
 
-            {currentProduct.video_url && canRedoVoice(currentProduct) && <RedoVoice product={currentProduct} onDone={() => setVideoTurn((n) => n + 1)} />}
+            {currentProduct.video_url && canRedoVoice(currentProduct) && <RedoVoice product={currentProduct} onDone={() => setVideoTurn((n) => n + 1)} onActive={setVoiceBusy} />}
 
             {currentProduct.script && (
               <div className="space-y-2">

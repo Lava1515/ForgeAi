@@ -96,7 +96,8 @@ export function createForgeShort({
       jobs.set(job.id, job);
       if (job.state === 'running') {
         const stray = Number.isInteger(job.pid) && pidAlive(job.pid);
-        if (job.kind === 'revoice' && typeof job.source === 'string') settle(job); // its voice take may still hold the card
+        if (job.kind === 'revoice' && typeof job.source === 'string' && !job.applying) settle(job); // its voice take may still hold the card
+        job.applying = undefined;
         Object.assign(job, { state: 'failed', endedAt: now(), runStartedAt: undefined, error: `Dashboard restarted while this job was running.${stray ? ` The old session (process ${job.pid}) may still be running; check Task Manager before you press Resume.` : ''}`, elapsedMs: (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0) });
         save(job);
       }
@@ -259,7 +260,6 @@ export function createForgeShort({
     const end = (code, spawnError) => {
       if (slot.done) return;
       slot.done = true; clearT(slot.timer);
-      if (current === slot) current = null;
       const lines = logTail(job);
       job.elapsedMs = (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0);
       job.runStartedAt = undefined; job.pid = undefined; job.endedAt = now(); job.state = 'failed';
@@ -269,15 +269,24 @@ export function createForgeShort({
       else if (spawnError) job.error = `Could not start the voice tool: ${String(spawnError.message).slice(0, 200)}`;
       else if (code === 0 && result && revoiceBlock(job.draftId)) job.error = `The new sound is in the job folder, but the draft was not changed: ${revoiceBlock(job.draftId).message}`;
       else if (code === 0 && result) {
-        try {
-          applyRevoice?.({ draftsDir, draftId: job.draftId, source: job.source, voice: job.options.voice, result });
+        // The draft's video may still be open in the page's player; the update waits for it without holding the server. This job keeps the
+        // running slot until the draft has its three files (or the wait gave up), so no other job and no Resume can start beside it, and
+        // Cancel and the kill switch still find it. The record on disk says so (applying), so a restart during the wait fails it cleanly.
+        job.state = 'running'; job.endedAt = undefined; job.applying = true;
+        save(job);
+        Promise.resolve().then(() => applyRevoice?.({ draftsDir, draftId: job.draftId, source: job.source, voice: job.options.voice, result, stopped: () => Boolean(job.cancelRequested) })).then(() => {
+          if (job.cancelRequested) { job.state = 'cancelled'; job.warnings = [...(job.warnings ?? []), 'Cancel came after the draft already had the new voice.']; return; }
           job.state = 'done';
           job.warnings = [...(job.warnings ?? []), ...(Array.isArray(result.warnings) ? result.warnings.map((w) => `${String(w).slice(0, 160)}.`) : [])];
           job.lastMessage = result.restored ? 'The first voice is back.' : `New voice: ${job.options.voice}. The picture was not changed.`;
-        } catch (error) {
-          job.error = `The new sound is in the job folder, but the draft in the library could not be updated: ${String(error?.code ?? error?.message ?? error).slice(0, 200)}`;
-        }
+        }, (error) => {
+          if (job.cancelRequested) { job.state = 'cancelled'; return; }
+          job.state = 'failed';
+          job.error = `The new sound is in the job folder, but the draft in the library could not be updated: ${String(error?.message || error?.code || error).slice(0, 200)}`;
+        }).then(() => { job.endedAt = now(); job.applying = undefined; if (current === slot) current = null; save(job); pump(); });
+        return;
       } else job.error = (lines.filter((l) => !l.startsWith('{')).slice(-3).join(' ') || `The voice tool exited with code ${code}`).slice(0, 500);
+      if (current === slot) current = null;
       save(job);
       // A tool that was stopped (cancel, the clock, the kill switch) may have left its voice take running inside the container: end it before the next job.
       if (job.cancelRequested || slot.timedOut) return settle(job);
