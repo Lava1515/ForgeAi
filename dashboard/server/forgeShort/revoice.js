@@ -46,21 +46,23 @@ export async function applyRevoiceToDraft({ draftsDir, draftId, source, voice, r
   try {
     await put('video', video); await put('audio', audio); await put('report', Buffer.from(`${JSON.stringify(report, null, 2)}\n`));
   } catch (error) {
-    // Put back what was touched (a held file is tried for a few seconds), then the seal: only when every file is back, and never over a draft
-    // that went to YouTube meanwhile. The first error is the one that is reported.
-    let allBack = true;
-    for (const name of touched.map((role) => FILES[role])) {
-      const tmp = path.join(folder, `.${name}.back.tmp`);
-      let back = false;
-      for (let n = 0; n < 10 && !back; n += 1) {
-        try { fs.writeFileSync(tmp, before[name]); fs.renameSync(tmp, path.join(folder, name)); back = true; } catch { await sleep(stepMs); }
+    // A draft that went to YouTube meanwhile is left exactly as it is now (also when its metadata cannot be read). Otherwise put back what was
+    // touched (a held file is tried for a few seconds), then the seal, only when every file is back. The first error is the one reported.
+    let nowLive = true; try { nowLive = live(readJson(metaFile)); } catch { /* unreadable: leave everything */ }
+    if (!nowLive) {
+      let allBack = true;
+      for (const name of touched.map((role) => FILES[role])) {
+        const tmp = path.join(folder, `.${name}.back.tmp`);
+        let back = false;
+        for (let n = 0; n < 10 && !back; n += 1) {
+          try { fs.writeFileSync(tmp, before[name]); fs.renameSync(tmp, path.join(folder, name)); back = true; } catch { await sleep(stepMs); }
+        }
+        if (!back) { allBack = false; try { fs.unlinkSync(tmp); } catch { /* not made */ } }
       }
-      if (!back) { allBack = false; try { fs.unlinkSync(tmp); } catch { /* not made */ } }
-    }
-    let nowLive = true; try { nowLive = live(readJson(metaFile)); } catch { /* unreadable: leave it */ }
-    if (allBack && !nowLive) {
-      const tmp = path.join(folder, '.metadata.json.back.tmp');
-      try { fs.writeFileSync(tmp, before['metadata.json']); fs.renameSync(tmp, metaFile); } catch { try { fs.unlinkSync(tmp); } catch { /* not made */ } }
+      if (allBack) {
+        const tmp = path.join(folder, '.metadata.json.back.tmp');
+        try { fs.writeFileSync(tmp, before['metadata.json']); fs.renameSync(tmp, metaFile); } catch { try { fs.unlinkSync(tmp); } catch { /* not made */ } }
+      }
     }
     throw heldCode(error) ? new Error(OPEN_MESSAGE) : error;
   }
