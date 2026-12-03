@@ -1,8 +1,20 @@
 const BASE_URL = import.meta.env?.VITE_API_BASE_URL || '';
 
+// The one place the active channel is stored. Before 2026-12-03 App.jsx also wrote 'forgeai.channel.activeId';
+// that key is read once below (copied over when this one is missing) and never written again.
+export const ACTIVE_CHANNEL_KEY = 'forgeai_active_channel_id';
+const LEGACY_ACTIVE_CHANNEL_KEY = 'forgeai.channel.activeId';
+
 let currentActiveChannelId = (() => {
   try {
-    return localStorage.getItem('forgeai_active_channel_id') || 'default';
+    const stored = localStorage.getItem(ACTIVE_CHANNEL_KEY);
+    if (stored) return stored;
+    const legacy = localStorage.getItem(LEGACY_ACTIVE_CHANNEL_KEY);
+    if (legacy) {
+      localStorage.setItem(ACTIVE_CHANNEL_KEY, legacy);
+      return legacy;
+    }
+    return 'default';
   } catch {
     return 'default';
   }
@@ -13,7 +25,7 @@ export const getActiveChannelId = () => currentActiveChannelId;
 export function setActiveChannelId(id) {
   currentActiveChannelId = id || 'default';
   try {
-    localStorage.setItem('forgeai_active_channel_id', currentActiveChannelId);
+    localStorage.setItem(ACTIVE_CHANNEL_KEY, currentActiveChannelId);
   } catch {}
 }
 
