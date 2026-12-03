@@ -80,7 +80,7 @@ export default function VoiceLab() {
         actions={<Button onClick={load} icon={RotateCcw}>Refresh</Button>}
       />
 
-      {error && <Banner tone="error" onDismiss={() => setError(null)}>{error}</Banner>}
+      {error && data && <Banner tone="error" onDismiss={() => setError(null)}>{error}</Banner>}
       {notice && <Banner tone="success" onDismiss={() => setNotice(null)}>{notice}</Banner>}
 
       <div ref={formRef}>
@@ -92,7 +92,7 @@ export default function VoiceLab() {
 
       <Panel title={`Voices you can use in Make a short (${voices.length})`}>
         {!data ? (
-          error ? <ErrorState title="Could not load your voices" message="The list of voices did not load." onRetry={() => { setError(null); load(); }} />
+          error ? <ErrorState title="Could not load your voices" message={error || 'The list of voices did not load.'} onRetry={() => { setError(null); load(); }} />
             : <div className="flex justify-center py-8"><Spinner size="lg" label="Loading voices" /></div>
         ) : voices.length === 0 ? (
           <EmptyState icon={Mic} title="No voices yet" description="Make a voice above and keep it." />

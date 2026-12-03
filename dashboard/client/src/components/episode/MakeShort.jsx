@@ -30,7 +30,7 @@ export default function MakeShort() {
   const polledAt = useRef(Date.now());
   const openRef = useRef(openIds); openRef.current = openIds;
 
-  const loadOptions = () => api.getForgeShortOptions().then(setOptions).catch((e) => setError(e.message));
+  const loadOptions = () => api.getForgeShortOptions().then((o) => { setOptions(o); setError(''); }).catch((e) => setError(e.message)); // a load that works clears the message of the one that failed
   useEffect(() => { loadOptions(); }, []);
   // New voices that are made but not kept yet cannot be chosen here; say so, with the way to them.
   const [waitingVoices, setWaitingVoices] = useState(0);
