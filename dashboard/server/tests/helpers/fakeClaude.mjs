@@ -3,7 +3,6 @@
 //   (none)     a normal run to a finished draft          limit   stops on the account limit ("resets 9pm"), finishes when resumed
 //   crash      exits 1 with a plain error line           nodraft exits 0 without making the draft
 //   slow       writes a little, then waits (and starts a child process) until it is killed
-//   inbox      also writes into the uploader's inbox (the tripwire must notice)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -64,7 +63,6 @@ await sleep(step); write('test1/sheet_a.jpg');
 await sleep(step); for (let i = 0; i < 100; i += 1) write(`frames/f_${String(i).padStart(4, '0')}.jpg`, '');
 await sleep(step); write('final.mp4', 'not really a video'); write('final_sheet.jpg', 'not really a picture');
 write('publish.json', JSON.stringify({ title: 'If bees vanished', description: 'First sentence. Second sentence.', tags: ['bees', 'what if'] }));
-if (/inbox/.test(sentence)) { const inbox = path.join(process.env.UPLOADER_SHARE, 'inbox', 'cb-surprise'); fs.mkdirSync(inbox, { recursive: true }); }
 write('sentence.txt', sentence);
 if (/Do NOT run to_draft\.py yet/.test(prompt) && !/eager/.test(sentence)) done('Video ready for review.');
 if (!/nodraft/.test(sentence)) { await sleep(step); fs.mkdirSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`), { recursive: true }); fs.writeFileSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`, 'metadata.json'), '{}'); }

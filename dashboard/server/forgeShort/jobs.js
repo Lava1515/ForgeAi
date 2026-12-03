@@ -1,6 +1,6 @@
 // "Make a short": the queue and the runner. One headless Claude CLI session at a time makes one short with the skill forge-short.
-// claude-pro · claude-sonnet-5-5 · 2026-11-21. This file never imports the uploader routes and never calls the uploader: a job ends at a draft in
-// the library; "Send to uploader" stays the owner's button on the draft.
+// claude-pro · claude-sonnet-5-5 · 2026-11-21. This file never imports the YouTube routes and never publishes: a job ends at a draft in
+// the library; Publish and Schedule stay the owner's buttons on the draft.
 //
 // Records are small JSON files in <agent-jobs>/_forge-short-queue/ so that they survive a dashboard restart:
 //   <id>.json (the record)  <id>.log (the CLI's raw stream-json, kept)  <id>.policy.json + <id>.settings.json (the fence of that session)
@@ -64,7 +64,6 @@ export function createForgeShort({
   const repo = path.resolve(root).replace(/\\/g, '/');
   const queueDir = path.join(jobsDir, QUEUE_DIRNAME);
   const voicesDir = path.join(repo, '.claude', 'skills', 'forge-short', 'voices');
-  const share = () => path.resolve(process.env.UPLOADER_SHARE || path.join(repo, 'output', 'uploader-share'));
   const jobs = new Map();
   let loaded = false;
   let current = null; // { job, child, timer }
@@ -307,8 +306,6 @@ export function createForgeShort({
     fs.writeFileSync(file(job.id, '.settings.json'), JSON.stringify(settings, null, 1));
   }
 
-  function inboxNames() { try { return fs.readdirSync(path.join(share(), 'inbox')); } catch { return []; } }
-
   // Before the planner: what is being watched right now, read from YouTube by the dashboard (the planner itself has no way to see view counts).
   // It holds the one running slot while it reads, so no second job starts; a scan that fails only leaves a warning.
   function scanFirst(job, next) {
@@ -357,7 +354,7 @@ export function createForgeShort({
       try {
         child = spawnImpl(cmd.bin, cmd.args, { cwd: jobDir, env: envFor({ jobDir, jobId: job.id, root: repo, sessionId: job.sessionId }), shell: cmd.shell, windowsHide: true, stdio: ['pipe', out, out] });
       } finally { fs.closeSync(out); }
-      Object.assign(job, { state: 'running', startedAt: job.startedAt ?? now(), runStartedAt: now(), endedAt: undefined, error: undefined, stopped: undefined, pid: child.pid, attempts: (job.attempts ?? 0) + 1, inboxBefore: inboxNames(), lastRun: { resume, continued } });
+      Object.assign(job, { state: 'running', startedAt: job.startedAt ?? now(), runStartedAt: now(), endedAt: undefined, error: undefined, stopped: undefined, pid: child.pid, attempts: (job.attempts ?? 0) + 1, lastRun: { resume, continued } });
       if (Number.isInteger(child.pid)) writeFence(job, child.pid, craft);
       save(job);
       child.stdin?.on('error', () => {});
@@ -397,8 +394,6 @@ export function createForgeShort({
     job.elapsedMs = (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0);
     job.runStartedAt = undefined; job.pid = undefined; job.endedAt = now();
     job.lastMessage = resultText ? resultText.slice(0, 6000) : job.lastMessage;
-    const added = inboxNames().filter((n) => !(job.inboxBefore ?? []).includes(n));
-    if (added.length) job.warnings = [...(job.warnings ?? []), `The uploader inbox changed while this job ran (${added.join(', ').slice(0, 200)}). Check it; this job does not send anything.`];
     job.state = 'failed';
     if (job.cancelRequested) { job.state = 'cancelled'; job.error = undefined; }
     else if (slot.timedOut) job.error = `Stopped after ${Math.round(maxRunMs / 3600000)} hours: the session took too long.`;

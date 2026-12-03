@@ -14,13 +14,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRATCH = path.resolve(HERE, '../../../output/temp/forge-short-tests');
 fs.mkdirSync(SCRATCH, { recursive: true });
 const base = fs.mkdtempSync(path.join(SCRATCH, 't-'));
-const jobsDir = path.join(base, 'output/agent-jobs'); const draftsDir = path.join(base, 'output/drafts'); const share = path.join(base, 'share');
+const jobsDir = path.join(base, 'output/agent-jobs'); const draftsDir = path.join(base, 'output/drafts');
 fs.mkdirSync(jobsDir, { recursive: true }); fs.mkdirSync(draftsDir, { recursive: true });
 fs.mkdirSync(path.join(base, '.claude/skills/forge-short/voices/woman'), { recursive: true });
 fs.writeFileSync(path.join(base, '.claude/skills/forge-short/voices/woman/voice.json'), JSON.stringify({ who: 'woman, early thirties, warm' }));
 process.env.CLAUDE_HOME = path.join(base, 'claude-home'); fs.mkdirSync(process.env.CLAUDE_HOME, { recursive: true });
 process.env.ANTHROPIC_API_KEY = 'sk-must-not-reach-the-session';
-process.env.UPLOADER_SHARE = share; process.env.FORGEAI_DRAFTS_DIR = draftsDir;
+process.env.FORGEAI_DRAFTS_DIR = draftsDir;
 const STUB = path.join(HERE, 'helpers/fakeClaude.mjs');
 
 const { createForgeShort, ForgeShortError } = await import('../forgeShort/jobs.js');
@@ -31,7 +31,7 @@ const { mountForgeShort } = await import('../routes/forgeShort.js');
 const make = (extra = {}) => createForgeShort({
   root: base, jobsDir, draftsDir, channelIds: () => ['default', 'ch2'],
   commandFor: (argv) => ({ bin: process.execPath, args: [STUB, ...argv], shell: false }),
-  envFor: (o) => ({ ...cliEnv(o), FAKE_STEP_MS: '30', FORGEAI_DRAFTS_DIR: draftsDir, UPLOADER_SHARE: share }),
+  envFor: (o) => ({ ...cliEnv(o), FAKE_STEP_MS: '30', FORGEAI_DRAFTS_DIR: draftsDir }),
   ...extra,
 });
 const until = async (fn, ms = 20000) => { const t = Date.now(); for (;;) { const v = fn(); if (v) return v; if (Date.now() - t > ms) throw new Error(`timed out waiting: ${fn}`); await new Promise((r) => setTimeout(r, 25)); } };
@@ -143,16 +143,12 @@ test('a restart does not leave a job "running": it becomes failed; waiting jobs 
   await until(() => state(fsx, 'fs-0101-was-waiting') === 'done');
 });
 
-test('a job can never reach the uploader: no code path to it, and a change in its inbox is reported', async () => {
+test('a job can never reach the uploader or YouTube: no code path to it', () => {
   const forgeShortDir = path.resolve(HERE, '../forgeShort');
   const sources = [...fs.readdirSync(forgeShortDir).map((f) => path.join(forgeShortDir, f)), path.resolve(HERE, '../routes/forgeShort.js')].map((f) => fs.readFileSync(f, 'utf8'));
   for (const src of sources) assert.doesNotMatch(src, /from ['"][^'"]*(?:routes\/uploader|uploader\/server|youtube)[^'"]*['"]|\/api\/uploader\/send|\/api\/youtube\/publish/);
   const client = path.resolve(HERE, '../../client/src/components/episode/MakeShort.jsx');
   if (fs.existsSync(client)) assert.doesNotMatch(fs.readFileSync(client, 'utf8'), /sendToUploader|\/api\/uploader|publishToYoutube/);
-  const fsx = make();
-  const job = fsx.create({ sentence: 'inbox surprise' });
-  await until(() => state(fsx, job.id) === 'done');
-  assert.match(fsx.get(job.id).warnings.join(' '), /uploader inbox changed/);
 });
 
 test('the routes: create, list, detail, video with ranges, cancel; bad ids and bad input are refused', async () => {
