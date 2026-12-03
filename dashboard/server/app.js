@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { getStatusHandler, postControlHandler } from './routes/control.js';
 import { getProductsHandler, getMediaHandler, deleteProductHandler, updateProductHandler } from './routes/products.js';
-import { sseEventsHandler, activeRunsHandler, broadcastEvent } from './routes/runs.js';
-import { onGeminiFallback, clearLastGeminiFallback, resetAgyBlock } from './routes/gemini.js';
+import { sseEventsHandler } from './routes/runs.js';
+import { resetAgyBlock } from './routes/gemini.js';
 import { getAgyHandler, setAgyHandler, agyLoginHandler, agyCallbackHandler, testAgyHandler, setOnAgyLoginSuccess } from './routes/antigravityCli.js';
 import { getClaudeHandler, setClaudeHandler, startClaudeLoginHandler, claudeLoginCodeHandler, testClaudeHandler } from './routes/claudeCli.js';
 import { getChannelHandler, scanChannelHandler } from './routes/channel.js';
@@ -34,7 +34,6 @@ import {
   updateChannelHandler,
   deleteChannelHandler,
   switchChannelHandler,
-  researchRulesHandler,
 } from './routes/channelsRoutes.js';
 import { mountForgeShort } from './routes/forgeShort.js';
 import { mountVoiceLab } from './routes/voiceLab.js';
@@ -59,14 +58,6 @@ const releaseLogHandler = (req, res, next) => {
   return res.status(501).json({ error: 'Release log handler not loaded' });
 };
 
-onGeminiFallback((fallback) => {
-  broadcastEvent('gemini_fallback', fallback);
-  broadcastEvent('log', {
-    level: 'warn',
-    source: 'GEMINI',
-    message: fallback.message || `Gemini HTTP 503: fell back from ${fallback.from_model} to ${fallback.to_model}`,
-  });
-});
 setOnAgyLoginSuccess(() => resetAgyBlock());
 
 // ---- Logging and error hygiene (KAN-443) ----------------------------------------------------------------------
@@ -169,7 +160,6 @@ export function createApp() {
   app.put('/api/channels/:id', updateChannelHandler);
   app.delete('/api/channels/:id', deleteChannelHandler);
   app.post('/api/channels/switch', switchChannelHandler);
-  app.post('/api/channels/research-rules', researchRulesHandler);
   app.get('/api/channel', getChannelHandler);
   app.post('/api/channel/scan', scanChannelHandler);
 
@@ -178,10 +168,6 @@ export function createApp() {
   // Status, kill switch, and the model CLI logins
   app.get('/api/status', getStatusHandler);
   app.post('/api/control', postControlHandler);
-  app.post('/api/gemini/dismiss-fallback', (req, res) => {
-    clearLastGeminiFallback();
-    res.json({ ok: true });
-  });
   app.get('/api/agy', getAgyHandler);
   app.put('/api/agy', setAgyHandler);
   app.get('/api/agy/login', agyLoginHandler);
@@ -206,7 +192,6 @@ export function createApp() {
   app.get('/api/drafts/media/:draftId/:filename', getMediaHandler);
 
   // Live log feed
-  app.get('/api/runs/active', activeRunsHandler);
   app.get('/api/events', sseEventsHandler);
 
   // YouTube publishing (OAuth sign-in once, then upload drafts)

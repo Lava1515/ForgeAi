@@ -9,7 +9,6 @@ import {
   deleteChannel,
   sanitizeChannel,
 } from './channelsManager.js';
-import { researchChannelPsychologyRules } from './psychologyResearch.js';
 
 export async function getChannelsHandler(req, res) {
   try {
@@ -72,16 +71,5 @@ export async function switchChannelHandler(req, res) {
     res.json({ success: true, active_channel_id: id, channel: sanitizeChannel(active) });
   } catch (err) {
     res.status(400).json({ error: err.message });
-  }
-}
-
-export async function researchRulesHandler(req, res) {
-  try {
-    const { genre, name, description } = req.body || {};
-    if (!genre) return res.status(400).json({ error: 'genre is required for psychology research' });
-    const researched = await researchChannelPsychologyRules({ genre, name, description });
-    res.json(researched);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
   }
 }

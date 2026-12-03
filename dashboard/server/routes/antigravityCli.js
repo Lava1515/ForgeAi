@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { readJson } from '../lib/objects.js';
 
-// Antigravity CLI (agy) logged in with a Google account (AI Pro quota) is askGemini's main path; the API is the backup.
+// Antigravity CLI (agy) logged in with a Google account (AI Pro quota) is askGemini's second path, after the Claude CLI (routes/gemini.js).
 // Everything lives in AGY_HOME (data/agy in docker), used as agy's HOME: its .gemini/antigravity-cli/ login, plus
 // forgeai.json with the account set in the dashboard. A call only runs when agy is logged in as exactly that account.
 const home = () => process.env.AGY_HOME;
@@ -100,7 +100,7 @@ const OTHER_AUTH_ENV = [
   'GOOGLE_APPLICATION_CREDENTIALS', 'GOOGLE_CLOUD_PROJECT', 'GOOGLE_CLOUD_PROJECT_ID',
 ];
 const AGY_TIMEOUT_S = Number(process.env.AGY_TIMEOUT_S) || 600;
-// agy can't run at all (not set up, wrong account, not installed): the only agy failure askGemini hands to the API.
+// agy can't run at all (not set up, wrong account, not installed).
 const unavailable = (message) => Object.assign(new Error(message), { unavailable: true });
 
 // agy is an agent: headless mode denies every tool that needs approval, and a denied tool means an empty answer.
@@ -111,9 +111,10 @@ export const agyPrompt = (instruction, { search = false } = {}) => `${instructio
   : 'Answer directly from your own knowledge with only the JSON object described above. Do not use any tools and do not read or write files.'}`;
 
 // Resolves with the model's raw answer text. Rejects without starting agy when the account doesn't match.
-// model (optional, KAN-930): one of the trusted light ids, passed as --model; anything else is refused before agy starts.
-// 2026-12-01: agy now lists only gemini-4-hydrogen-(low|medium|high|xhigh) (`agy models`); the flash ids are refused by agy itself.
-const AGY_MODEL_RE = /^gemini-[0-9]+(\.[0-9]+)*-(flash-(high|low)|hydrogen-(low|medium|high|xhigh))$/;
+// model (optional, KAN-930): one of the trusted ids, passed as --model; anything else is refused before agy starts.
+// 2026-12-01: agy lists only gemini-4-hydrogen-(low|medium|high|xhigh) (`agy models`) and refuses the gemini-3.8-flash ids, so those are no longer accepted here.
+// No live call passes a model today (askGemini never forwards one), so agy picks its own default.
+const AGY_MODEL_RE = /^gemini-[0-9]+(\.[0-9]+)*-hydrogen-(low|medium|high|xhigh)$/;
 export function askAgy(instruction, { search = false, timeoutMs = (AGY_TIMEOUT_S + 10) * 1000, graceMs = 5000, spawnFn = spawn, model } = {}) {
   if (model !== undefined && (typeof model !== 'string' || !AGY_MODEL_RE.test(model))) return Promise.reject(new TypeError('Invalid agy model name'));
   const status = getAgyStatus();
