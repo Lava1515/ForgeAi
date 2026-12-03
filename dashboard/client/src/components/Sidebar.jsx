@@ -1,16 +1,20 @@
 import React from 'react';
 import { Terminal, RefreshCw } from 'lucide-react';
 import { NAV_ITEMS, navHostOf } from '../nav.js';
+import { useApp } from '../app/AppContext.jsx';
+import IconButton from '../ui/IconButton.jsx';
 import ChannelSwitcher from './ChannelSwitcher.jsx';
 import PipelineControls from './PipelineControls.jsx';
 import AntigravityAccount from './AntigravityAccount.jsx';
 import ClaudeAccount from './ClaudeAccount.jsx';
 
-export default function Sidebar({
-  activeTab, setActiveTab, status, isRunning,
-  channels, activeChannel, onSwitchChannel, onOpenChannelModal,
-  isLoggerOpen, onToggleLogger, logCount = 0, onControlAction, onRefresh,
-}) {
+export default function Sidebar() {
+  const {
+    activeTab, setActiveTab, status, isRunning,
+    channels, activeChannel, onSwitchChannel, onOpenChannelModal,
+    isLoggerOpen, onToggleLogger, logCount, onControlAction, onRefresh,
+  } = useApp();
+
   return (
     // Only the groups scroll: an overflow container would clip the channel dropdown, which opens sideways in rail mode.
     <nav aria-label="Main" className="w-16 lg:w-56 shrink-0 h-full flex flex-col bg-ink-900 border-r border-ink-800 px-2 lg:px-3 py-3 gap-1">
@@ -20,6 +24,7 @@ export default function Sidebar({
       {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
         const isActive = navHostOf(activeTab) === id;
         return (
+          // A sidebar entry: no shared Button looks like it (full width, no border, left aligned), so it keeps its classes.
           <button
             key={id}
             type="button"
@@ -27,11 +32,11 @@ export default function Sidebar({
             aria-current={isActive ? 'page' : undefined}
             aria-label={label}
             title={label}
-            className={`w-full flex items-center justify-center lg:justify-start gap-2.5 h-9 px-2.5 rounded-lg text-[13px] transition-colors ${
+            className={`w-full flex items-center justify-center lg:justify-start gap-2.5 h-9 px-2.5 rounded-lg text-compact transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/70 ${
               isActive ? 'bg-ember-500/10 text-ember-300 font-medium' : 'text-ink-400 hover:text-ink-100 hover:bg-ink-850'
             }`}
           >
-            <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-ember-400' : 'text-ink-500'}`} aria-hidden="true" />
+            <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-ember-400' : 'text-ink-400'}`} aria-hidden="true" />
             <span className="hidden lg:inline flex-1 text-left truncate">{label}</span>
           </button>
         );
@@ -45,17 +50,17 @@ export default function Sidebar({
         <ClaudeAccount />
 
         <div className="hidden lg:flex items-center justify-end px-1">
-          <button type="button" onClick={onRefresh} className="hidden lg:flex h-8 w-8 items-center justify-center rounded-lg text-ink-400 hover:text-ink-100 hover:bg-ink-850" aria-label="Refresh dashboard data" title="Refresh dashboard data">
-            <RefreshCw className="w-3.5 h-3.5" />
-          </button>
+          <IconButton size="sm" icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />} onClick={onRefresh} aria-label="Refresh dashboard data" />
         </div>
 
+        {/* The Logs switch: three looks (open, running, idle) that no shared part has, so it keeps its classes. */}
         <button
           type="button"
           onClick={onToggleLogger}
           aria-label={`Logs${logCount ? ` ${logCount}` : ''}`}
+          aria-pressed={isLoggerOpen}
           title="Toggle live execution logs"
-          className={`w-full flex items-center justify-center lg:justify-start gap-2 h-9 px-2.5 rounded-lg text-xs font-mono border transition-colors ${
+          className={`w-full flex items-center justify-center lg:justify-start gap-2 h-9 px-2.5 rounded-lg text-xs font-mono border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/70 ${
             isLoggerOpen ? 'bg-ink-800 border-ink-700 text-ember-400'
               : isRunning ? 'bg-ember-500/10 border-ember-500/30 text-ember-300'
               : 'border-transparent text-ink-400 hover:text-ink-200 hover:bg-ink-850'

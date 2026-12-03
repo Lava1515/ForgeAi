@@ -1,16 +1,10 @@
 :root {
   color-scheme: dark;
-  --color-canvas: #0E0D0C;
-  --color-surface: #181716;
+  /* Colours, radii, shadow and sizes are named in tailwind.config.js and read here with theme(). The one value with no
+     token is the border colour of panels (#383530), so it keeps a variable. */
   --color-border: #383530;
-  --color-text: #EDE9E3;
-  --color-accent: #FF7740;
   --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono', 'JetBrains Mono', ui-monospace, monospace;
-  --type-title: 1.5rem;
-  --radius-control: 0.625rem;
-  --radius-panel: 1rem;
-  --shadow-panel: 0 18px 42px -30px rgb(0 0 0 / 0.78), inset 0 1px 0 rgb(237 233 227 / 0.035);
 }
 
 @tailwind base;
@@ -19,8 +13,8 @@
 
 @layer base {
   body {
-    background-color: var(--color-canvas);
-    color: var(--color-text);
+    background-color: theme('colors.ink.950');
+    color: theme('colors.ink.100');
     font-family: var(--font-sans);
     letter-spacing: -0.005em;
     overflow-x: hidden;
@@ -28,9 +22,9 @@
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   .font-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-  input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color: var(--color-accent); }
+  input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color: theme('colors.ember.400'); }
   button:not(:disabled), summary, [role='button'] { cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid theme('colors.ember.400'); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;
@@ -70,10 +64,10 @@
   .mobile-nav-item-active { @apply bg-ember-500/10 text-ember-300 font-medium; }
   .label { @apply font-mono text-[11px] uppercase tracking-[0.12em] text-ink-400; }
   .panel, .card {
-    background: var(--color-surface);
+    background: theme('colors.ink.900');
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-panel);
+    border-radius: theme('borderRadius.panel');
+    box-shadow: theme('boxShadow.panel');
   }
   .modal-backdrop { @apply fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/80 backdrop-blur-sm animate-in; }
   .modal-panel { @apply card !bg-ink-900 max-w-md w-full p-6 border-ink-700 shadow-2xl animate-in; }
@@ -113,7 +107,7 @@
   }
   .chip-active { @apply bg-ember-500/15 border-ember-500/60 text-ember-200 hover:border-ember-500/80 hover:text-ember-100; }
   .input {
-    @apply bg-ink-950 border border-ink-700 rounded-[var(--radius-control)] px-3.5 h-11 text-sm text-ink-100 placeholder-ink-400
+    @apply bg-ink-950 border border-ink-700 rounded-control px-3.5 h-11 text-sm text-ink-100 placeholder-ink-400
       transition-[background-color,border-color,box-shadow] duration-150
       hover:border-ink-600 focus:outline-none focus:border-ember-400 focus:ring-2 focus:ring-ember-500/25
       disabled:opacity-50 disabled:cursor-not-allowed;
@@ -128,12 +122,10 @@
 .placeholder-ink-600::placeholder, .placeholder\:text-ink-600::placeholder { --tw-placeholder-opacity: 1; color: rgb(142 137 128 / var(--tw-placeholder-opacity, 1)); }
 .placeholder-ink-500::placeholder { color: #8E8980; }
 .ui-badge { min-height: 1.375rem; }
-.ui-banner { min-height: 2.75rem; border-radius: var(--radius-panel); }
-.ui-empty-state { border-color: var(--color-border); border-radius: var(--radius-panel); }
-.modal-panel { background: var(--color-surface); border-color: var(--color-border); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
-.page-title { font-size: var(--type-title); }
-.ui-stat-tile { background: var(--color-surface); border-color: var(--color-border); border-radius: var(--radius-control); }
-.ui-stat-tile-value { font-size: var(--type-title); }
+.ui-banner { min-height: 2.75rem; border-radius: theme('borderRadius.panel'); }
+.ui-empty-state { border-color: var(--color-border); border-radius: theme('borderRadius.panel'); }
+.modal-panel { background: theme('colors.ink.900'); border-color: var(--color-border); border-radius: theme('borderRadius.panel'); box-shadow: theme('boxShadow.panel'); }
+.ui-stat-tile { background: theme('colors.ink.900'); border-color: var(--color-border); border-radius: theme('borderRadius.control'); }
 [role="alert"] button, [role="status"] button { min-height: 32px; }
 
 /* The `.grid[class*="grid-cols-N"]` rule below is TO REMOVE once every page sets its own mobile columns
