@@ -179,6 +179,10 @@ export function createForgeShort({
     if (!LENGTHS.includes(length)) throw new ForgeShortError(400, 'Length must be 30 or 60 seconds');
     if (voice !== 'auto' && !voices().some((v) => v.id === voice)) throw new ForgeShortError(400, 'Unknown voice');
     if (route === 'auto' && defaults.route) route = defaults.route;
+    if (route === 'chain') { // the test route makes 30 s videos only (chain.md)
+      if (!lengthAuto && length !== 30) throw new ForgeShortError(400, 'The chain route makes 30 second videos');
+      length = 30;
+    }
     if (voice === 'auto' && defaults.voice && voices().some((v) => v.id === defaults.voice)) voice = defaults.voice;
     const made = [];
     for (let n = 0; n < rawCount; n += 1) {
@@ -402,7 +406,7 @@ export function createForgeShort({
       // The planner is done: take its route and length when they are valid, then start the builder in a session of its own.
       const plan = readJson(path.join(dirOf(job), PLAN_FILE));
       if (plan && typeof plan === 'object') {
-        if (job.options.lengthAuto && LENGTHS.includes(plan.length)) job.options.length = plan.length;
+        if (job.options.lengthAuto && LENGTHS.includes(plan.length)) job.options.length = job.options.route === 'chain' ? 30 : plan.length;
         if (job.options.route === 'auto' && typeof plan.route === 'string' && ROUTES.includes(plan.route) && plan.route !== 'auto' && plan.route !== 'chain') job.options.route = plan.route; // chain is a test route: only a job that names it uses it
         job.planDone = true; job.planSummary = resultText.slice(0, 1500);
       } else job.warnings = [...(job.warnings ?? []), 'The planner ended without a readable plan; the builder chooses the topic itself.'];

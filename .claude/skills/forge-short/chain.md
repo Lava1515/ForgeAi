@@ -29,7 +29,8 @@ for the rhythm. Take the shape; never a title's wording, a script line, a shot, 
 
 ## 1. The subject: one of four kinds
 
-Your task says which kind. The planner or the sentence gives the topic; if not, pick one from `plan/trending.json`
+The sentence may name the kind (backyard, invented, how-it-works, body); if it names none, pick the kind that fits
+the topic best and say which in the making-of. The planner or the sentence gives the topic; if not, pick one from `plan/trending.json`
 as SKILL.md section 1 says, and check `output/drafts/*/metadata.json` so it is not made yet.
 
 | Kind | What it is | The true fact it ends on |
@@ -50,7 +51,8 @@ The subject must pass all of these:
 
 ## 2. The script
 
-- 80 to 100 words for 30 s (the video may run 30 to 40 s). 60 s is not made on this route during the test.
+- 80 to 100 words for 30 s. The video may run 30 to 40 s: on this route the length check of SKILL.md section 9 is
+  "between 30 and 40 s", not "within 5 s of the target". 60 s is not made on this route during the test.
 - **Line one starts in the middle of the action** and names the thing: "You share a bed with your little brother,
   but he keeps kicking you." No "what if", no greeting, no question to the viewer. The voice starts within 0.1 s.
 - **Then a chain of four to six steps.** Each step is a fix and the new problem it causes, joined with "so", "but
@@ -94,12 +96,13 @@ The subject must pass all of these:
   the channel's face: same man, same orange top in every chain video. (Owner, 2026-12-03: one recurring man. If the
   task names another person id, use that one.)
 - **The channel name on his chest** when you can do it cleanly: the word FORGEIF as a small flat white text object
-  on the chest, parented so it follows the torso in every pose. Check it on the contact sheet. If it slides, clips
+  on the chest, parented to the chest bone of his armature (bone parenting, not to the root empty) so it follows
+  the torso in every pose. Check it on the contact sheet. If it slides, clips
   or floats, leave it off and say so in the making-of. Never a logo of anyone else.
 - **The rival** is another library person in a clearly different top colour, the same one for the whole video.
 - **Faces carry the story.** Every step shows a reaction with `library.react_person` (pose, `face`, `hands`), timed
   to the word: proud after a fix, shocked at the new problem, the rival laughing or gaping. At least 6 shots or
-  moments show a face at 20% of the frame height or more. The arms-out rest pose never appears, and nobody stands
+  moments show a face at 20% of the frame height or more (how-it-works with no people in the process: at least 2). The arms-out rest pose never appears, and nobody stands
   in "stand" for more than about 1.5 s without a move.
 - In a how-it-works video with no people in the process, "you" or an animal still appears at the start and the end
   for scale and a reaction.
@@ -116,9 +119,13 @@ The subject must pass all of these:
 ## 6. Sound
 
 As SKILL.md section 7 (kit only, the bed 18 dB under the voice while the voice speaks), with two changes:
-- **Louder master:** the final mix measures -10.5 to -9.5 LUFS integrated with a true peak of -1.0 dBTP or lower.
-  Reach it with a limiter on the whole mix, not by turning the music up. Measure with ffmpeg `ebur128=peak=true`
-  and write both numbers in the making-of. You cannot hear: say so.
+- **Louder master:** `final.mp4` measures -10.5 to -9.5 LUFS integrated with a true peak of -1.0 dBTP or lower.
+  In the encode command of SKILL.md section 9 use `loudnorm=I=-10:TP=-1.0:LRA=11` in place of
+  `loudnorm=I=-14:TP=-1.5:LRA=11`; change nothing else in that command. Do not turn the music up to get there.
+  Measure `final.mp4` (not `mix.wav`) with ffmpeg `ebur128=peak=true`; if it is outside the range, move the `I=`
+  value by the difference and encode again. Write both numbers in the making-of. You cannot hear: say so.
+  Known limit: "Redo the voice" in the dashboard encodes at -14 LUFS; say in the making-of that a redone voice
+  will be quieter.
 - **Fewer, real sounds:** one effect for what each step shows (the dig, the splash, the crack, the laugh) and a
   light one on each hard cut. 30 s: 12 to 20 effects. Not a hit on every caption.
 
@@ -135,8 +142,9 @@ that list does not have.
 1. Hard cuts: 6 or fewer.
 2. Places: one.
 3. Frame 0: action, subject at least a third of the height, no text other than a caption.
-4. Faces at 20% of the height or more: 6 or more.
+4. Faces at 20% of the height or more: 6 or more (how-it-works with no people in the process: 2 or more).
 5. Steps in the chain, and for each the word that joins it to the one before.
 6. The true fact, its source, and the line that pays off line one.
 7. Loudness (LUFS and true peak), and the bed against the voice (dB).
-8. Which listed trending videos the subject is related to, and how your title and script differ from theirs.
+8. When `plan/trending.json` exists: which listed videos the subject is related to, and how your title and
+   script differ from theirs.
