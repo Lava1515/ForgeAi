@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "start": "node --env-file-if-exists=../../.env index.js",
-    "test": "node --test tests/*.test.js episode/codebuilt/overlaySpec.test.js episode/codebuilt/postOnlyResume.test.js"
+    "start": "node --env-file-if-exists=../../.env ../../scripts/start_dashboard.mjs",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
