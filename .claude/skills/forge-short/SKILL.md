@@ -42,12 +42,16 @@ and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where
 | journey | One visible move, a running number, a scale flip at the end | the last number is hard to believe | `codebuilt-journey` |
 | history | A true moment with a sourced date, place and number | one object or place can carry it | `codebuilt-history`, `historical-worlds` |
 | maps | Where a place is, how big it really is, an odd border | the map itself surprises | `codebuilt-maps` (it says how to import the map kit from `blender_worker/codebuilt/`) |
+| chain | One real or possible problem solved step by step in one bright place, each fix causing the next problem, ending on a true fact (a test, owner 2026-12-03) | the subject gives four steps that each cause the next | read `.claude/skills/forge-short/chain.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10 |
 | unreal | An imagined what-if about "you": one impossible change, it looks like a gift and then costs you, it only gets worse, it loops | the change fits one line and each beat can be worse than the last | read `.claude/skills/forge-short/unreal.md` first; it overrides parts of sections 1, 2, 3 and 5 |
 
 Route "unreal" (owner, 2026-11-23): when your task names the route unreal, read
 `.claude/skills/forge-short/unreal.md` before anything else. When the route is Auto and the sentence is an impossible
 "what if you ..." or "what if your ..." about your body or what happens to you, choose unreal and read it too. A
 route your task names (what-if, teardown, ...) is never replaced by unreal.
+
+Route "chain" (owner, 2026-12-03, a test): only when your task names the route chain. Read
+`.claude/skills/forge-short/chain.md` before anything else; unreal.md does not apply to it. Auto never chooses chain.
 
 Teardown and what-if came out strongest; maps and history looked flat. On a map route, put the map on a physical
 thing in a small lit set (a table map, a globe on a desk) and give the land real surface, or choose another route.
