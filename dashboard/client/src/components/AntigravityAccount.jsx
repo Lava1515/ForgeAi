@@ -158,7 +158,7 @@ export default function AntigravityAccount({ variant = 'sidebar' }) {
                 ? account
                 : configured
                 ? 'CLI blocked'
-                : 'Off (API only)'}
+                : 'Off'}
             </div>
           </div>
         </div>
