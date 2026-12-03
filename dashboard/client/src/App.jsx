@@ -371,15 +371,12 @@ export default function App() {
         setActiveTab={setActiveTab}
         status={status}
         isRunning={isRunning}
-        tasks={tasks}
-        currentStage={currentStage}
         channels={channels}
         activeChannel={activeChannel}
         onSwitchChannel={handleSwitchChannel}
         onOpenChannelModal={handleOpenChannelModal}
         isLoggerOpen={isLoggerOpen}
         onToggleLogger={() => setIsLoggerOpen(!isLoggerOpen)}
-        onOpenLogger={openLogger}
         logCount={logs.length}
         onControlAction={handleControlAction}
         onRefresh={() => { fetchStatus(); fetchChannels(); }}
