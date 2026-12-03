@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { askGemini, GEMINI_LITE_MODEL } from './gemini.js';
+import { askGemini } from './gemini.js';
 import { sendGeneric5xx } from './redact.js';
 import { getAllChannels, getActiveChannel, getChannelToken, saveChannelToken, getChannelById, safeChildDir, isSafeId, setChannelYoutubeChannelId } from './channelsManager.js';
 import { channelSlots, nextFreeSlot, slotProblem, takenTimes, localDay } from './publishSlots.js';
@@ -313,12 +313,13 @@ export async function youtubeSuggestTagsHandler(req, res) {
     const channel = getActiveChannel(req);
     const growthEnabled = channel?.growth_profile_prompts === true;
     const growthGuidance = growthEnabled ? `\nSEO metadata guidance: write a searchable 20-40 character title with the primary keyword first; make the first 125 description characters carry the topic and value; suggest 3-5 relevant hashtags; return 10-12 relevant tags.` : '';
-    const raw = await askGemini(`Suggest YouTube Shorts tags for this video.${growthGuidance}\nTitle: ${title}\nVoice-over: ${script}\n\nReturn ONLY JSON: {"tags": ["..."]} with 10-12 tags. No "#", no spaces inside a tag (join words: dyatlovpass).\nMix: 4-5 about the exact subject (names, places, events), 3-4 for the wider niche, 2-3 broad terms people search.\nNo "fyp", "viral" or "foryou" (they do nothing on YouTube). English, lowercase.`, { model: GEMINI_LITE_MODEL });
-    if (!raw) return res.status(503).json({ error: 'GEMINI_API_KEY is not set.' });
-    const tags = normalizeTags(Array.isArray(raw.tags) ? raw.tags : []);
-    if (tags.length < 2) throw new Error('Gemini returned no usable tags');
+    const raw = await askGemini(`Suggest YouTube Shorts tags for this video.${growthGuidance}\nTitle: ${title}\nVoice-over: ${script}\n\nReturn ONLY JSON: {"tags": ["..."]} with 10-12 tags. No "#", no spaces inside a tag (join words: dyatlovpass).\nMix: 4-5 about the exact subject (names, places, events), 3-4 for the wider niche, 2-3 broad terms people search.\nNo "fyp", "viral" or "foryou" (they do nothing on YouTube). English, lowercase.`);
+    const tags = normalizeTags(Array.isArray(raw?.tags) ? raw.tags : []);
+    if (tags.length < 2) throw new Error('The AI returned no usable tags');
     res.json({ tags });
   } catch (err) {
+    // Neither the Claude CLI nor the Antigravity CLI could answer (not set up, or blocked after a quota stop).
+    if (err?.unavailable) return res.status(503).json({ error: 'No AI command-line tool is ready: sign in to the Claude or Antigravity CLI in the sidebar.' });
     sendGeneric5xx(req, res, 502, err);
   }
 }

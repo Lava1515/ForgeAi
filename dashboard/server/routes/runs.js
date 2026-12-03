@@ -74,13 +74,6 @@ export function getRecentTasks() {
   return recentTasks;
 }
 
-export function activeRunsHandler(req, res) {
-  res.json({
-    active_runs: getActiveRuns(),
-    recent_tasks: getRecentTasks(),
-  });
-}
-
 export function broadcastEvent(type, data = {}) {
   // Redact credentials, e-mail addresses, absolute file paths and stack frames before storing or broadcasting
   if (data) {
