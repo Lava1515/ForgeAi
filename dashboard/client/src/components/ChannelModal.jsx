@@ -17,7 +17,6 @@ const PRESET_GENRES = [
   { id: 'history', label: 'History & Chronicles', icon: '🏛️' },
   { id: 'computers', label: 'Tech & Computers', icon: '💻' },
   { id: 'oddly_satisfying', label: 'Oddly Satisfying', icon: '✨' },
-  { id: 'psychology', label: 'Psychology & Mind', icon: '🧠' },
   { id: 'space', label: 'Space & Astronomy', icon: '🚀' },
   { id: 'science', label: 'Science & Anomalies', icon: '🔬' },
   { id: 'general', label: 'General / Variety', icon: '🎭' },
@@ -48,7 +47,6 @@ export default function ChannelModal({
   const [clientId, setClientId] = useState(channel?.client_id || '');
   const [clientSecret, setClientSecret] = useState(channel?.client_secret || '');
   
-  const [engine, setEngine] = useState(channel?.engine || 'classic');
   const [audioMode, setAudioMode] = useState(channel?.audio_mode || '');
   const [captions, setCaptions] = useState(channel?.captions == null ? '' : String(channel.captions));
   const [madeForKids, setMadeForKids] = useState(channel?.made_for_kids == null ? '' : String(channel.made_for_kids));
@@ -109,7 +107,6 @@ export default function ChannelModal({
       setApiKey(channel.api_key || '');
       setClientId(channel.client_id || '');
       setClientSecret(channel.client_secret || '');
-      setEngine(channel.engine || 'classic');
       setAudioMode(channel.audio_mode || '');
       setCaptions(channel.captions == null ? '' : String(channel.captions));
       setMadeForKids(channel.made_for_kids == null ? '' : String(channel.made_for_kids));
@@ -142,7 +139,6 @@ export default function ChannelModal({
       setApiKey('');
       setClientId('');
       setClientSecret('');
-      setEngine('classic');
       setAudioMode('');
       setCaptions('');
       setMadeForKids('');
@@ -222,7 +218,6 @@ export default function ChannelModal({
       name: name.trim(),
       description: description.trim(),
       genre: effectiveGenre,
-      engine,
       audio_mode: audioMode || null,
       captions: captions === '' ? null : captions === 'true',
       made_for_kids: madeForKids === '' ? null : madeForKids === 'true',

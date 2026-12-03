@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import usePersisted from '../usePersisted.js';
 
-const SOURCE_FILTERS = ['ALL', 'GEMINI', 'COMFYUI', 'TTS', 'EDITOR', 'RESEARCH', 'PACKAGER', 'WARN/ERR'];
+const SOURCE_FILTERS = ['ALL', 'GEMINI', 'TTS', 'WARN/ERR'];
 const DEFAULT_WIDTH = 540;
 const MIN_WIDTH = 340;
 
@@ -221,16 +221,9 @@ export default function GlobalLoggerDrawer({
     const s = source.toUpperCase();
     switch (s) {
       case 'GEMINI':
-      case 'RESEARCH':
         return 'bg-ink-800 text-ink-200 border-ink-700';
-      case 'CREATIVE':
-        return 'bg-ember-500/10 text-ember-300 border-ember-500/30';
-      case 'COMFYUI':
-        return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
       case 'TTS':
         return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
-      case 'PACKAGER':
-        return 'bg-ember-500/10 text-ember-300 border-ember-500/30';
       case 'ERROR':
         return 'bg-rose-500/10 text-rose-400 border-rose-500/30';
       case 'STAGE':
@@ -424,7 +417,7 @@ export default function GlobalLoggerDrawer({
             <p className="text-[11px] text-ink-500 mt-1 max-w-xs">
               {searchQuery || selectedSource !== 'ALL' || selectedTaskId !== 'all'
                 ? 'Nothing matches these filters.'
-                : 'Start a Studio video or a Shorts batch and its logs stream in here.'}
+                : 'Start a Make a short job or run a channel action and server logs stream in here.'}
             </p>
             {(searchQuery || selectedSource !== 'ALL' || selectedTaskId !== 'all') && (
               <button
