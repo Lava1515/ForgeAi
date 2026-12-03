@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Menu, X, Terminal } from 'lucide-react';
 import { NAV_ITEMS, navHostOf } from '../nav.js';
+import { useApp } from '../app/AppContext.jsx';
 import ChannelSwitcher from './ChannelSwitcher.jsx';
 import AntigravityAccount from './AntigravityAccount.jsx';
 import ClaudeAccount from './ClaudeAccount.jsx';
 
-export default function MobileNav({
-  activeTab, setActiveTab, channels, activeChannel, onSwitchChannel, onOpenChannelModal, logCount = 0, onOpenLogger,
-}) {
+export default function MobileNav() {
+  const { activeTab, setActiveTab, channels, activeChannel, onSwitchChannel, onOpenChannelModal, logCount, onOpenLogger } = useApp();
   const [open, setOpen] = useState(false);
   const activeLabel = NAV_ITEMS.find((item) => item.id === navHostOf(activeTab))?.label || 'ForgeAI';
 
@@ -16,7 +16,7 @@ export default function MobileNav({
       <header className="mobile-header md:hidden">
         <button
           type="button"
-          className="mobile-menu-button min-w-[40px] min-h-[40px]"
+          className="mobile-menu-button min-w-control-lg min-h-control-lg"
           onClick={() => setOpen(true)}
           aria-label="Open navigation"
           title="Open navigation"
@@ -38,7 +38,7 @@ export default function MobileNav({
         </div>
         <button
           type="button"
-          className="mobile-menu-button min-w-[40px] min-h-[40px]"
+          className="mobile-menu-button min-w-control-lg min-h-control-lg"
           onClick={onOpenLogger}
           aria-label={`Logs${logCount ? ` ${logCount}` : ''}`}
           title="Toggle live execution logs"
@@ -46,6 +46,7 @@ export default function MobileNav({
           <Terminal className="w-5 h-5" aria-hidden="true" />
         </button>
         <div
+          role="group"
           className="mobile-channel-switcher"
           title={`Switch channel (${activeChannel?.name || 'Default'})`}
           aria-label={`Switch channel (${activeChannel?.name || 'Default'})`}
@@ -61,7 +62,7 @@ export default function MobileNav({
               <span className="text-sm font-semibold text-ink-50">Navigation</span>
               <button
                 type="button"
-                className="mobile-menu-button min-w-[40px] min-h-[40px]"
+                className="mobile-menu-button min-w-control-lg min-h-control-lg"
                 onClick={() => setOpen(false)}
                 aria-label="Close navigation"
                 title="Close navigation"
@@ -94,7 +95,7 @@ export default function MobileNav({
                             data-nav-section={s.id}
                             onClick={() => go(s.id)}
                             aria-current={activeTab === s.id ? 'page' : undefined}
-                            className={`w-full text-left min-h-[36px] px-2 rounded-lg text-sm transition-colors ${
+                            className={`w-full text-left min-h-control px-2 rounded-lg text-sm transition-colors ${
                               activeTab === s.id ? 'text-ember-300 font-medium' : 'text-ink-400 hover:text-ink-100'
                             }`}
                           >
