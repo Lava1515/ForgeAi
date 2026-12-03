@@ -23,14 +23,14 @@ export default function PipelineControls({ status, isRunning, onControlAction })
 
   return (
     <div className="space-y-2">
-      <div data-cy="status-pill" className="flex items-center justify-center lg:justify-start gap-2 px-1" title={`Pipeline ${killSwitch ? 'HALTED' : pipelineStatus}`}>
+      <div data-cy="status-pill" className="flex items-center justify-center lg:justify-start gap-2 px-1" title={`Video jobs ${killSwitch ? 'HALTED' : pipelineStatus}`}>
         <StatusDot tone={tone} pulse={isRunning} />
         <span className="hidden lg:inline font-mono text-[11px] uppercase tracking-wider text-ink-300">{killSwitch ? 'HALTED' : pipelineStatus}</span>
       </div>
 
       <div className="flex flex-col lg:flex-row gap-1.5">
         {pipelineStatus === 'running' ? (
-          <Button size="sm" icon={Pause} aria-label="Pause" title="Pause pipeline" onClick={() => setModal('pause')} className="flex-1 !text-amber-300 !border-amber-500/25 hover:!bg-amber-500/10">
+          <Button size="sm" icon={Pause} aria-label="Pause" title="Pause video jobs" onClick={() => setModal('pause')} className="flex-1 !text-amber-300 !border-amber-500/25 hover:!bg-amber-500/10">
             <span className="hidden lg:inline">Pause</span>
           </Button>
         ) : (
@@ -38,7 +38,7 @@ export default function PipelineControls({ status, isRunning, onControlAction })
             <span className="hidden lg:inline">{pipelineStatus === 'paused' ? 'Resume' : 'Start'}</span>
           </Button>
         )}
-        <Button size="sm" variant="danger" icon={OctagonAlert} aria-label="Kill Switch" title="Kill switch: emergency pipeline halt" disabled={killSwitch} onClick={() => setModal('stop')} className="flex-1">
+        <Button size="sm" variant="danger" icon={OctagonAlert} aria-label="Kill Switch" title="Kill switch: emergency stop for video jobs" disabled={killSwitch} onClick={() => setModal('stop')} className="flex-1">
           <span className="hidden lg:inline whitespace-nowrap">Stop</span>
         </Button>
       </div>
@@ -46,7 +46,7 @@ export default function PipelineControls({ status, isRunning, onControlAction })
       <Modal
         open={modal === 'pause'}
         onClose={close}
-        title={<><Pause className="w-5 h-5 text-amber-400" />Pause Autonomous Pipeline</>}
+        title={<><Pause className="w-5 h-5 text-amber-400" />Pause Video Jobs</>}
         footer={<>
           <Button onClick={close} disabled={busy}>Cancel</Button>
           <Button onClick={() => run('pause', { reason: reason || 'Manual pause from dashboard' })} disabled={busy} className="!bg-amber-500 !border-amber-500 hover:!bg-amber-400 !text-ink-950 font-semibold">
@@ -54,7 +54,7 @@ export default function PipelineControls({ status, isRunning, onControlAction })
           </Button>
         </>}
       >
-        <p className="text-sm text-ink-300 mb-4">Enter an optional reason for audit logging. The pipeline will finish the currently generating item and pause before the next task.</p>
+        <p className="text-sm text-ink-300 mb-4">Enter an optional reason for audit logging. Any running video job will finish first, and no new job will start until resumed.</p>
         <input type="text" aria-label="Pause reason (optional)" className="input w-full" placeholder="e.g. Inspecting draft quality..." value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
       </Modal>
 
@@ -70,7 +70,7 @@ export default function PipelineControls({ status, isRunning, onControlAction })
           </Button>
         </>}
       >
-        <p className="text-sm text-ink-300 mb-4">This triggers immediate emergency halt across all worker processes. A reason is required for governance tracking.</p>
+        <p className="text-sm text-ink-300 mb-4">This immediately stops any running video job and blocks new ones. A reason is required for governance tracking.</p>
         <input type="text" aria-label="Emergency stop reason (required)" className="input w-full !border-rose-500/30 focus:!border-rose-500" placeholder="Reason for emergency stop (required)" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
       </Modal>
     </div>
