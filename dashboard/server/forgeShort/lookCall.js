@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
-import { binPath, claudeEnv, usageFrom } from '../../routes/claudeCli.js';
+import { binPath, claudeEnv, usageFrom } from '../routes/claudeCli.js';
 import { LoopError } from './loopErrors.js';
 
 export const LOOK_TRANSPORT = 'stdin-image-blocks';

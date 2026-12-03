@@ -18,8 +18,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { writeCreationCost, normalizeJobCalls } from '../../perf/creationCost.js';
-import { getChannelById, resolveChannelPolicy } from '../../routes/channelsManager.js';
+import { writeCreationCost, normalizeJobCalls } from '../perf/creationCost.js';
+import { getChannelById, resolveChannelPolicy } from '../routes/channelsManager.js';
 
 // Version of the `episode_draft` marker written into a draft's metadata.
 const EPISODE_MARKER_VERSION = 1;
@@ -52,8 +52,8 @@ export class CodebuiltDraftError extends Error {
 
 const sameName = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 export const draftIdForJob = (jobId) => `cb-${jobId}`;
-export const jobsRoot = () => path.resolve(process.env.FORGEAI_AGENT_JOBS_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../output/agent-jobs'));
-export const draftsRoot = () => path.resolve(process.env.FORGEAI_DRAFTS_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../output/drafts'));
+export const jobsRoot = () => path.resolve(process.env.FORGEAI_AGENT_JOBS_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../output/agent-jobs'));
+export const draftsRoot = () => path.resolve(process.env.FORGEAI_DRAFTS_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../output/drafts'));
 const inside = (a, b) => { const rel = path.relative(a, b); return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
 
 // ---- content checks on the bytes that were copied ---------------------------------------------------------------------------------------------------

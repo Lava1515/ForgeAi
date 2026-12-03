@@ -1,6 +1,6 @@
-// Host dashboard launcher for the code-built path (KAN-931).
-// Why host, not Docker: CB6 policy uses fixed Windows C:/code paths plus host Docker and Python, which a Linux
-// dashboard container cannot compose. This starts only createApp() on 127.0.0.1; it never loads index.js.
+// Host dashboard launcher.
+// Why host, not Docker: the Make a short jobs use the Windows Claude CLI, Blender and the owner's logins, which a Linux
+// dashboard container cannot reach. This starts only createApp() on 127.0.0.1; it never loads index.js.
 // The only timer is the schedule loop below (one pass: releaseDue for owner-made schedules, then auto release, then the read-only stats watcher,
 // which does nothing unless a channel has it switched on AND a daily cap set; both default off); pass --no-auto-release to skip it.
 // It reads only TTS_TOKEN from the root .env when the process did not supply it, never prints the value, and
@@ -58,7 +58,7 @@ const norm = (p) => path.resolve(p).replace(/\\/g, '/');
 export function resolveRoot({ root, env = process.env, scriptDir = HERE } = {}) {
   const explicit = root || env.FORGEAI_PRODUCTION_ROOT;
   if (explicit) return norm(explicit);
-  const derived = norm(path.join(scriptDir, '..', '..'));
+  const derived = norm(path.join(scriptDir, '..'));
   let linkedCheckout = false;
   try { linkedCheckout = fs.statSync(path.join(derived, '.git')).isFile(); } catch { /* absent metadata */ }
   if (linkedCheckout || /\/\.t3\/worktrees\/|\/\.claude\/worktrees\//i.test(derived)) {
@@ -143,7 +143,7 @@ export async function startHostDashboard(opts = {}) {
   });
 }
 
-const HELP = `Usage: node scripts/supervisor/start_codebuilt_dashboard.mjs [--root <repo root>] [--port 3000] [--no-auto-release] [--factory-url ${DEFAULT_FACTORY_URL}]`;
+const HELP = `Usage: node scripts/start_dashboard.mjs [--root <repo root>] [--port 3000] [--no-auto-release] [--factory-url ${DEFAULT_FACTORY_URL}]`;
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   try {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadTtsToken, startHostDashboard } from '../../../scripts/supervisor/start_codebuilt_dashboard.mjs';
+import { loadTtsToken, startHostDashboard } from '../../../scripts/start_dashboard.mjs';
 
 test('launcher loads only TTS_TOKEN using .env syntax when process env omits it', () => {
   const contents = [

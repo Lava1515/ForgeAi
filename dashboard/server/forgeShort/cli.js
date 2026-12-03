@@ -1,10 +1,10 @@
 // "Make a short": how one headless Claude CLI session is started, and how its output is read. claude-pro · claude-sonnet-5-5 · 2026-11-21.
 // Reuses, does not copy: binPath/claudeEnv (the logged-in account, API-key variables removed), LIMIT_TEXT (the one list of usage-limit wording)
 // and usageFrom from routes/claudeCli.js; shellArgs (the Windows .cmd shim rule) and killTree (stops ONE process id and its children,
-// never by program name) from episode/codebuilt/lookCall.js.
+// never by program name) from forgeShort/lookCall.js.
 import path from 'node:path';
 import { binPath, claudeEnv, LIMIT_TEXT } from '../routes/claudeCli.js';
-import { shellArgs } from '../episode/codebuilt/lookCall.js';
+import { shellArgs } from './lookCall.js';
 
 export const MODELS = Object.freeze({ sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', fable: 'claude-fable-5-2' });
 export const ROUTES = Object.freeze(['auto', 'unreal', 'what-if', 'teardown', 'journey', 'history', 'maps']);

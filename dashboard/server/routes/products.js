@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getChannelById, getActiveChannel, safeChildDir } from './channelsManager.js';
 import { escapeXml } from '../lib/objects.js';
-import { isCodebuiltDraft, safeLinks } from '../episode/codebuilt/bundle.js'; // KAN-923
+import { isCodebuiltDraft, safeLinks } from '../drafts/bundle.js'; // KAN-923
 import { readCostSummary } from '../perf/creationCost.js';
 
 const __filename = fileURLToPath(import.meta.url);

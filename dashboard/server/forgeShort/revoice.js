@@ -3,7 +3,7 @@
 // checks each file's kind, seals the draft again, and refuses a draft that is already on YouTube. Nothing here uploads. claude-pro · claude-fable-5-2.
 import fs from 'node:fs';
 import path from 'node:path';
-import { reviseCodebuiltDraft } from '../episode/codebuilt/draftAdapter.js';
+import { reviseCodebuiltDraft } from '../drafts/draftAdapter.js';
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const FILES = { video: 'video.mp4', audio: 'audio.wav', report: 'report.json' };

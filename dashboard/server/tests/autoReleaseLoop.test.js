@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startAutoReleaseLoop } from '../../../scripts/supervisor/start_codebuilt_dashboard.mjs';
+import { startAutoReleaseLoop } from '../../../scripts/start_dashboard.mjs';
 
 test('the loop never overlaps ticks, survives a throwing tick, and stops', async () => {
   const timers = [];
@@ -21,7 +21,7 @@ test('the loop never overlaps ticks, survives a throwing tick, and stops', async
 });
 
 test('one failing part of a loop pass does not block the other', async () => {
-  const { runScheduleLoop } = await import('../../../scripts/supervisor/start_codebuilt_dashboard.mjs');
+  const { runScheduleLoop } = await import('../../../scripts/start_dashboard.mjs');
   const seen = [];
   await runScheduleLoop({ releaseDue: async () => { seen.push('due'); throw new Error('x'); }, autoReleaseRun: async () => { seen.push('auto'); } }, () => {});
   assert.deepEqual(seen, ['due', 'auto']);
