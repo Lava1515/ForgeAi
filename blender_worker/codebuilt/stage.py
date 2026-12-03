@@ -1,4 +1,4 @@
-"""Scene, lights, camera with depth of field, on-screen readouts (runs inside Blender 5.2)."""
+"""Scene, lights, camera with depth of field and 3D text (runs inside Blender 5.2)."""
 import math
 import os
 
@@ -99,7 +99,7 @@ class Camera:
 
     def set(self, pos, target, lens=50, roll=0.0, fstop=None, focus=None):
         """Place at pos looking at target. focus (a point) defaults to target. The target is recorded (self.target and the
-        object property codebuilt_target) so shotcheck.run_qa can judge shot variety from what the camera was aimed at."""
+        object property codebuilt_target)."""
         self.target = tuple(float(v) for v in target)
         self.obj["codebuilt_target"] = list(self.target)
         self.obj.location = pos
@@ -113,14 +113,14 @@ class Camera:
 
 
 def mark_scenery(*objs):
-    """Mark floors, walls, sky or other backdrop objects as scenery (custom property codebuilt_role='scenery'): shotcheck's
-    advisory top-third check ignores them. Unmarked meshes count as subject content. Returns its argument (one object) or the tuple."""
+    """Mark floors, walls, sky or other backdrop objects as scenery (custom property codebuilt_role='scenery').
+    Returns its argument (one object) or the tuple."""
     for o in objs:
         o["codebuilt_role"] = "scenery"
     return objs[0] if len(objs) == 1 else objs
 
 
-# ---------------------------------------------------------------- readouts
+# ---------------------------------------------------------------- text
 _font = [None]
 
 
@@ -145,72 +145,3 @@ def text(c, name, body, size, mat, loc, extrude=0.06, font=None):
     cu.materials.append(mat)
     c.objects.link(o)
     return o
-
-
-def hud(cam, o, x, y, dist, s):
-    """Pin a readout to the camera, fitting its glyphs AND plate to the text safe area.
-
-    x/y are desired offsets at dist; fitting may shrink and shift the readout, never hide it.
-    """
-    q = cam.obj.rotation_quaternion
-    o.rotation_mode = 'QUATERNION'
-    o.rotation_quaternion = q
-    o.location = cam.obj.location + q @ Vector((x, y, -dist))
-    o.scale = (s, s, s)
-    if s == 0 or not o.get('codebuilt_readout', False):
-        return
-    from .shotcheck import BlenderProbe, TEXT_SAFE, MAX_READOUT_FRAME_SHARE
-    probe = BlenderProbe(bpy.context.scene, cam)
-    left, right, bottom, top = (TEXT_SAFE[0] + .002, TEXT_SAFE[1] - .002,
-                                TEXT_SAFE[2] + .002, TEXT_SAFE[3] - .002)
-    for _ in range(4):
-        probe.update()
-        xmin, xmax, ymin, ymax, depth = probe.text_box(o)
-        if depth <= 0:
-            return  # invalid distance: QA must still reject this
-        factor = min(1, (min(right - left, MAX_READOUT_FRAME_SHARE - .004)) / max(xmax - xmin, 1e-9),
-                     (top - bottom) / max(ymax - ymin, 1e-9))
-        if factor < 1:
-            o.scale *= factor * .99
-            continue
-        dx = max(left - xmin, 0) + min(right - xmax, 0)
-        dy = max(bottom - ymin, 0) + min(top - ymax, 0)
-        if not (dx or dy):
-            break
-        frame = cam.obj.data.view_frame(scene=bpy.context.scene)
-        width = max(v.x / -v.z for v in frame) - min(v.x / -v.z for v in frame)
-        height = max(v.y / -v.z for v in frame) - min(v.y / -v.z for v in frame)
-        o.location += q @ Vector((dx * dist * width, dy * dist * height, 0))
-
-
-def fit_text(cam, labels):
-    """After cam.set, before hud: widen the lens to include explicit world labels.
-
-    Preserves labels and their world transforms. Ignores hidden collections and zero-scale
-    parents exactly as QA does. A label behind the camera remains a QA failure.
-    """
-    from .shotcheck import BlenderProbe, text_frame_factor
-    probe = BlenderProbe(bpy.context.scene, cam)
-    probe.update()
-    visible = {o.name for o in probe.text_objects()}
-    factor = min([1.0] + [text_frame_factor(probe.text_box(o)) for o in labels
-                         if o.name in visible and not o.get('codebuilt_readout', False)])
-    # Never fix misplaced text by reducing a normal lens to a pinhole subject.
-    # Preserve an explicitly wider input lens, but do not widen it further.
-    lens = cam.obj.data.lens
-    cam.obj.data.lens = max(min(lens, 14.0), lens * factor)
-
-
-def hud_text(c, name, body, size, mat, w, h, plate_mat):
-    """Readout text on a fitted dark plate, hidden (scale 0) until hud() shows it."""
-    t = text(c, name, body, size, mat, (0, 0, 0))
-    # Blender's evaluated FONT dimensions reflect the actual loaded font and glyphs.
-    bpy.context.view_layer.update()
-    pad = size * 0.2
-    w, h = min(w, t.dimensions.x / 2 + pad), min(h, t.dimensions.y / 2 + pad)
-    t["codebuilt_readout"] = True
-    pl = mk(name + "_pl", [(-w, -h, -0.04), (w, -h, -0.04), (w, h, -0.04), (-w, h, -0.04)],
-            [(0, 1, 2, 3)], plate_mat, c, smooth=False)
-    pl.parent = t
-    t.scale = (0, 0, 0)
-    return t

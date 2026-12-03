@@ -1,10 +1,7 @@
-"""Shared builder for the set modules (runs inside Blender; `offset` is pure)."""
+"""Shared builder for the map-kit set modules (world_map, globe). Runs inside Blender; `offset` is pure."""
 import math
 
 import numpy as np
-
-REQUIRED_HANDLES = ("collection", "origin", "subject", "lights")
-
 
 def offset(origin, p):
     """World position of local point p for a set centred on origin."""
@@ -75,20 +72,6 @@ def point_light(c, name, pos, energy, color=(1, 1, 1), radius=0.4):
 
 
 # ---------------------------------------------------------------- shared materials
-def rockmat(name, c1, c2, scale=2.0, bump=0.7, rough=0.9):
-    from .. import materials
-    return materials.noise_mat(name, c1, c2, rough=rough, scale=scale, bump=bump, sss=0.0, coat=0.0)
-
-
-def text_mats():
-    """Readout text materials: yellow, red, white (emissive)."""
-    from .. import materials
-    return dict(
-        y=materials.pbr("txt_y", (1.0, 0.8, 0.02), 0.35, Emission_Color=(1.0, 0.75, 0.0, 1), Emission_Strength=0.5),
-        r=materials.pbr("txt_r", (0.95, 0.03, 0.03), 0.35, Emission_Color=(1.0, 0.0, 0.0, 1), Emission_Strength=0.6),
-        w=materials.pbr("txt_w", (1, 1, 1), 0.35, Emission_Color=(1, 1, 1, 1), Emission_Strength=0.5))
-
-
 def xray_mat(name, color):
     """Transparent shell glowing at the rim (layer-weight facing)."""
     import bpy
@@ -119,22 +102,6 @@ def xray_mat(name, color):
     except Exception:
         m.blend_method = 'BLEND'
     m.use_backface_culling = True
-    return m
-
-
-def tile_mat(name, c1, c2, scale):
-    """Checker tiles (bathroom floor and wall)."""
-    from .. import materials
-    m = materials.pbr(name, c1, 0.25)
-    nt = m.node_tree
-    b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
-    tc = nt.nodes.new('ShaderNodeTexCoord')
-    ch = nt.nodes.new('ShaderNodeTexChecker')
-    ch.inputs["Color1"].default_value = (*c1, 1)
-    ch.inputs["Color2"].default_value = (*c2, 1)
-    ch.inputs["Scale"].default_value = scale
-    nt.links.new(tc.outputs["Object"], ch.inputs["Vector"])
-    nt.links.new(ch.outputs["Color"], b.inputs["Base Color"])
     return m
 
 
@@ -218,18 +185,6 @@ def earth_surface(ob, name="earth_globe"):
     me.materials.append(mat)
     me.update()
     return True
-
-
-def star_field(b, n, spread_x, spread_z, depth, size, mat):
-    """Camera-facing diamonds scattered on a plane at +Y depth (one mesh)."""
-    from .. import meshes
-    sv, sf = [], []
-    for _ in range(n):
-        x, z, s = b.rng.uniform(-spread_x, spread_x), b.rng.uniform(-spread_z, spread_z), b.rng.uniform(*size)
-        k = len(sv)
-        sv += [(x - s, depth, z), (x, depth, z - s), (x + s, depth, z), (x, depth, z + s)]
-        sf.append((k, k + 1, k + 2, k + 3))
-    return meshes.mk("stars", b.v(sv), sf, mat, b.c, smooth=False)
 
 
 def ring_profile(radius, thickness, n=7):

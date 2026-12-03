@@ -1,12 +1,10 @@
-"""Code-built shorts engine kit (KAN-910, CB1).
+"""Blender helper kit for hand-built shorts (the forge-short skill).
 
-Helpers ported and restated from the chat builds (gum short, earth-stop short):
-mesh tools, materials, lights, camera with depth of field, on-screen readouts,
-figure rigs, the per-frame render loop, preview and contact-sheet tools, and the
-every-frame framing check.
+Live parts: `library` (real CC0 models, skies and people from the git-ignored `assets/` folder; see the skill's
+instructions) and the map kit (`maps`, `sets/world_map`, `sets/globe`, `mapdata/`, with the helpers they import:
+`materials`, `meshes`, `geometry`, `mathx`, `stage`, `paths`). Everything else the old automatic pipeline needed was
+removed on 2026-12-03.
 
-Pure-Python parts (mathx, geometry, paths, timeline, framing, renderloop, sheet)
-import without Blender. The bpy parts (meshes, materials, lights, camera,
-readouts, figures, scene, smoke_scene) run only inside Blender.
-Every path argument must be absolute.
+Pure-Python parts (`mathx`, `geometry`, `paths`, `library`'s catalog functions, the data side of `maps`) import
+without Blender; the rest runs only inside Blender. Every path argument must be absolute.
 """
