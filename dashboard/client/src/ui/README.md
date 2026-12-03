@@ -20,7 +20,7 @@ If a part is missing something your page needs, add a prop to the part in a smal
 | `Select` | native select, same look | `size`, `invalid`, `options` (`['a','b']` or `[{value,label,disabled}]`) or `<option>` children | `<Select value={v} onChange={..} options={routes} aria-label="Route" />` |
 | `Checkbox` | native checkbox + clickable label | `label`, `description`, `tone` accent / success, any checkbox prop | `<Checkbox label="Auto-scroll" checked={on} onChange={..} />` |
 | `Toggle` | on/off switch (`role="switch"`) | `checked`, `onChange(nextBoolean)`, `label`, `disabled`, `aria-label` if no label | `<Toggle checked={on} onChange={setOn} label="Debug logs" />` |
-| `Tabs` + `TabPanel` | the section switch (Library, Insights, Voices); arrow keys, Home, End | `tabs` `[{id,label,icon?,count?}]`, `value`, `onChange(id)`, `label`, `variant` segmented / underline, `idPrefix`; `TabPanel`: `idPrefix`, `id`, `active`, `keepMounted` | `<Tabs label="Library section" tabs={sections} value={s} onChange={setS} idPrefix="lib" />` |
+| `Tabs` + `TabPanel` | the section switch (Library, Insights, Voices); arrow keys, Home, End | `tabs` `[{id,label,icon?,count?}]`, `value`, `onChange(id)`, `label`, `variant` segmented / underline, `idPrefix` (give the same one to `Tabs` and every `TabPanel`, or they are not linked for screen readers); `TabPanel`: `idPrefix`, `id`, `active`, `keepMounted` | `<Tabs label="Library section" tabs={sections} value={s} onChange={setS} idPrefix="lib" />` |
 | `Spinner` | turning ring | `size` sm / md / lg, `label` | `<Spinner label="Loading videos" />` |
 | `Skeleton` | shimmering placeholder (uses `.skeleton`) | `className` (size), `lines` | `<Skeleton className="h-3.5 w-4/5" />` |
 | `EmptyState` | "nothing here" box | `icon`, `title`, `description` (or children), `action` (a node, e.g. a Button), `className` | `<EmptyState title="No videos" action={<Button onClick={go}>New Video</Button>} />` |
@@ -31,13 +31,13 @@ If a part is missing something your page needs, add a prop to the part in a smal
 ### Modal
 
 * `layout="simple"` (default, what `PipelineControls` uses): padded panel, `title`, body, `footer` buttons at the right.
-* `layout="sheet"` (for `ChannelModal`, `ProductModal`, `PublishYouTube`): header bar with `icon`, `title`, `description` and an X; the body scrolls inside the panel (`bodyClassName`, default `p-6`); the footer bar stays at the bottom (`footerAlign` between / end).
+* `layout="sheet"` (for `ChannelModal` and `ProductModal`; `PublishYouTube` itself is a panel inside them, not a pop-up): header bar with `icon`, `title`, `description` and an X; the body scrolls inside the panel (`bodyClassName`, default `p-6`); the footer bar stays at the bottom (`footerAlign` between / end).
 * `size` sm / md / lg / `wide` / xl = max width 24 / 28 / 42 / 48 / 56 rem. `ChannelModal` is `wide`, `ProductModal` is `xl`. The sheet is `max-h-[92vh]`; `ProductModal` was 90vh, pass `className="!max-h-[90vh]"` if you want it identical.
 * `headerSize="sm"` is the `ProductModal` header (small icon box, text-sm title, `description` line under it).
 * `onBeforeClose` is asked before Escape, a backdrop click and the X close it. Return `false` (or a promise of `false`) to keep it open, for "you have unsaved changes".
   It is not asked when you just set `open` to false yourself.
 * `closeTestId` puts a `data-cy` on the X (ProductModal used `modal-x-close`). `data-autofocus` on an element decides what gets focus first.
-* `role="alertdialog"` for the daily-limit confirmation in `PublishYouTube`.
+* `role="alertdialog"` for the daily-limit confirmation in `PublishYouTube`: that one is the default (simple) layout with `size="sm"`, no header bar and no X, not a sheet.
 
 ```jsx
 <Modal layout="sheet" size="wide" icon={Tv} title="Channel settings" description="Name, slots, sign-in."
@@ -78,7 +78,7 @@ Still arbitrary on purpose (each is a layout decision of one page, for the lane 
 | `<input type="checkbox" className="accent-ember-500">` + `<label>` | `<Checkbox label=…>` (`tone="success"` for `accent-emerald-500`) |
 | a button that flips a boolean and looks like a switch | `<Toggle>` |
 | `<button className="btn btn-secondary …">` | `<Button>`; `btn-ember` / `btn-primary` → `variant="primary"`; `btn-danger` → `variant="danger"` |
-| `<button className="chip …">` that is an action | `<Button variant="secondary" size="sm">` |
+| `<button className="chip …">` that is an action | keep the `chip` class (a `Button` is lighter, has another border and no mono font, so it would change the look); only make sure it has `type="button"` and a label |
 | `<button className="p-1.5 … hover:bg-ink-800">` holding only an icon (close, copy, refresh) | `<IconButton aria-label=…>` |
 | `<div role="radiogroup">` of `chip` buttons (`SectionHost`, Library/Insights/Voices) | `<Tabs>` + `<TabPanel>` |
 | the tab strip with `border-b-2 border-ember-500` (ChannelModal) | `<Tabs variant="underline">` |
@@ -86,7 +86,8 @@ Still arbitrary on purpose (each is a layout decision of one page, for the lane 
 | `<div className="skeleton …">` | `<Skeleton>` |
 | a bordered "nothing here" box written by hand | `<EmptyState>` |
 | a `<Banner tone="error">` with a Retry button for a failed load | `<ErrorState>` (page-sized) or keep the Banner (small) |
-| `fixed inset-0 z-50 … bg-ink-950/80 backdrop-blur-sm` + own panel (ChannelModal, ProductModal, PublishYouTube, the daily-limit box) | `<Modal layout="sheet">` |
+| `fixed inset-0 z-50 … bg-ink-950/80 backdrop-blur-sm` + own panel (ChannelModal, ProductModal) | `<Modal layout="sheet">` |
+| the daily-limit box in `PublishYouTube` (`max-w-sm`, `role="alertdialog"`) | `<Modal size="sm" role="alertdialog">` (simple layout) |
 | `text-[11px]` etc. | `text-caption` etc. (table above) |
 
 ## To remove when the pages are converted
@@ -108,3 +109,7 @@ Not done in U1, because pages still depend on them. The first two are marked by 
 * `Field` finds its control through context, so the control may sit inside other markup (an icon wrapper, for example).
 * Do not put a part in a loop of 100+ items without need; they are plain components, but `Tabs`/`Modal` are meant for one or a few instances.
 * Checks: `node --test tests/makeShort.test.mjs tests/ui.test.mjs` and `npm run build` in `dashboard/client`. Before-pictures: `output/agent-jobs/ui-refactor-1203/before/` in the main checkout; take the same set with `node tests/shots.mjs <folder>` (read-only: only GET requests leave the browser).
+
+## What changed on the pages when the parts were extended (lane U1)
+
+Every existing `<Button>` now shows a ring on keyboard focus (rose on `danger`) in place of the plain outline, and a darker fill while pressed; a loading button says so to screen readers. `Badge` and `StatusDot` use the named 11px size (same size as before). The simple `Modal` (Pause and Stop dialogs) can scroll when it is taller than the screen. Nothing else on the pages changed.

@@ -1,7 +1,8 @@
 // Field: a label, optional help text and error text around ONE control, with the ids and aria attributes wired.
 // Props: label (text or node), help (text under the control), error (text; turns the control red and is read out),
-//        required (shows a * and sets aria-required), htmlFor/id (optional; made up when missing),
-//        hideLabel (keeps the label for screen readers only), className, children (an Input, Select, Textarea or Checkbox).
+//        required (shows a * and sets aria-required), id (optional; made up when missing; give the id HERE, not on the control:
+//        inside a Field the control always takes the Field's id),
+//        hideLabel (keeps the label for screen readers only), className, children (an Input, Select, Textarea, Checkbox or Toggle).
 // The control reads its id, aria-describedby, aria-invalid and aria-required from here, so it needs no props of its own:
 //   <Field label="Channel name" help="Shown in the sidebar" error={err}><Input value={v} onChange={...} /></Field>
 // useFieldControl(props) is what Input, Select and Textarea call; use it when you build another control.
@@ -13,7 +14,7 @@ export function useFieldControl(props = {}) {
   const field = useContext(FieldContext);
   const describedBy = [props['aria-describedby'], field?.describedBy].filter(Boolean).join(' ') || undefined;
   return {
-    id: props.id ?? field?.id,
+    id: field?.id ?? props.id, // inside a Field the Field's id wins, so its label always points at the control
     'aria-describedby': describedBy,
     'aria-invalid': props['aria-invalid'] ?? (props.invalid || field?.invalid ? true : undefined),
     'aria-required': props['aria-required'] ?? (field?.required ? true : undefined),

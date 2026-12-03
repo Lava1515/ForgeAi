@@ -3,9 +3,11 @@
 //        aria-label (needed when there is no label), className.
 //   <Toggle checked={enabled} onChange={setEnabled} label="Auto release" />
 import React, { forwardRef, useId } from 'react';
+import { useFieldControl } from './Field.jsx';
 
 const Toggle = forwardRef(function Toggle({ checked = false, onChange, label, disabled = false, className = '', ...rest }, ref) {
   const labelId = useId();
+  const field = useFieldControl(rest); // inside a Field: its id, help and error text
   return (
     <button
       ref={ref}
@@ -17,6 +19,7 @@ const Toggle = forwardRef(function Toggle({ checked = false, onChange, label, di
       onClick={() => onChange?.(!checked)}
       className={`inline-flex items-center gap-2 rounded-lg text-xs text-ink-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       {...rest}
+      {...field}
     >
       <span className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-150 ${checked ? 'border-ember-500 bg-ember-500' : 'border-ink-700 bg-ink-800'}`} aria-hidden="true">
         <span className={`absolute left-0.5 h-3.5 w-3.5 rounded-full transition-transform duration-150 ${checked ? 'translate-x-4 bg-ink-950' : 'translate-x-0 bg-ink-300'}`} />

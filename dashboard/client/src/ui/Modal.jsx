@@ -118,17 +118,18 @@ export default function Modal({
       ref={panelRef}
       tabIndex={-1}
       {...ariaProps}
-      className={`modal-panel ${WIDTHS[size] || ''} flex max-h-[92vh] flex-col ${tone === 'danger' ? '!border-rose-500/40' : ''} ${className}`}
+      className={`modal-panel ${WIDTHS[size] || ''} max-h-[92vh] overflow-y-auto ${tone === 'danger' ? '!border-rose-500/40' : ''} ${className}`}
     >
-      {(title || closeButton) && (
-        <div className="mb-2 flex shrink-0 items-start justify-between gap-3">
+      {/* Simple layout: the children sit straight in the padded panel, as before the refactor, so a focus ring is never cut off. */}
+      {closeButton ? (
+        <div className="mb-2 flex items-start justify-between gap-3">
           {title && <h3 id={titleId} className="flex items-center gap-2 text-lg font-semibold text-ink-50">{title}</h3>}
           {closeButton}
         </div>
-      )}
-      {description && <p id={descId} className="mb-2 shrink-0 text-sm text-ink-300">{description}</p>}
-      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-      {footer && <div className="mt-5 flex shrink-0 justify-end gap-3">{footer}</div>}
+      ) : (title && <h3 id={titleId} className="text-lg font-semibold text-ink-50 mb-2 flex items-center gap-2">{title}</h3>)}
+      {description && <p id={descId} className="mb-2 text-sm text-ink-300">{description}</p>}
+      {children}
+      {footer && <div className="flex justify-end gap-3 mt-5">{footer}</div>}
     </div>
   );
 

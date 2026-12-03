@@ -1,7 +1,8 @@
 // Tabs: the section switch (Library: Videos | Scheduled, Insights, Voices). Looks like SectionHost in components/Library.jsx.
 // Props: tabs [{ id, label, icon?, count? }], value (the active id), onChange(id), label (accessible name of the group),
 //        variant 'segmented' (default, the boxed switch) | 'underline' (the tab strip inside ChannelModal),
-//        idPrefix (optional; lets TabPanel point back at its tab), className.
+//        idPrefix (give the SAME idPrefix to Tabs and to each TabPanel to link them for screen readers; without it the
+//        tabs still work but are not linked to a panel), className.
 // Keyboard: Left/Right (and Up/Down) move to the neighbour, Home/End jump to the ends; only the active tab is in the Tab order.
 //   <Tabs label="Library section" tabs={sections} value={section} onChange={setSection} idPrefix="lib" />
 //   <TabPanel idPrefix="lib" id="products" active={section === 'products'}>...</TabPanel>
@@ -18,6 +19,7 @@ const panelId = (prefix, id) => `${prefix}-panel-${id}`;
 export default function Tabs({ tabs = [], value, onChange, label, variant = 'segmented', idPrefix, className = '' }) {
   const auto = useId();
   const prefix = idPrefix || auto;
+  const hasActive = tabs.some((t) => t.id === value); // with no active tab the first one stays reachable by keyboard
   const listRef = useRef(null);
 
   const move = (e, index) => {
@@ -48,8 +50,8 @@ export default function Tabs({ tabs = [], value, onChange, label, variant = 'seg
             role="tab"
             id={tabId(prefix, t.id)}
             aria-selected={active}
-            aria-controls={panelId(prefix, t.id)}
-            tabIndex={active ? 0 : -1}
+            aria-controls={idPrefix ? panelId(prefix, t.id) : undefined}
+            tabIndex={active || (!hasActive && i === 0) ? 0 : -1}
             data-tab-index={i}
             onClick={() => onChange?.(t.id)}
             onKeyDown={(e) => move(e, i)}
@@ -69,7 +71,7 @@ export default function Tabs({ tabs = [], value, onChange, label, variant = 'seg
 export function TabPanel({ idPrefix, id, active, keepMounted = false, className = '', children }) {
   if (!active && !keepMounted) return null;
   return (
-    <div role="tabpanel" id={panelId(idPrefix, id)} aria-labelledby={tabId(idPrefix, id)} hidden={!active} className={className}>
+    <div role="tabpanel" id={idPrefix ? panelId(idPrefix, id) : undefined} aria-labelledby={idPrefix ? tabId(idPrefix, id) : undefined} hidden={!active} className={className}>
       {children}
     </div>
   );
