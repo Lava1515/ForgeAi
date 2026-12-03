@@ -1,11 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE_VOICEOVER_RULES, BASE_VIDEO_RULES, researchChannelPsychologyRules, sanitizeVoiceoverPsychologyRules } from './psychologyResearch.js';
-import { growthPromptRules } from '../growth/profiles.js';
 import { cleanSlots, channelSlots } from './publishSlots.js';
 import { validateForgeShort } from '../forgeShort/channelDefaults.js';
-export { sanitizeVoiceoverPsychologyRules };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -97,8 +94,6 @@ export function getAllChannels() {
     video_types: ['factual', 'whatif', 'history'],
     auto_release: { enabled: false, daily_cap: null },
     growth_ab_channel: 'default',
-    voiceover_psychology_rules: BASE_VOICEOVER_RULES,
-    video_psychology_rules: BASE_VIDEO_RULES,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };
@@ -132,18 +127,7 @@ export function setActiveChannelId(id) {
 
 export function getChannelById(id) {
   const channels = getAllChannels();
-  const channel = channels.find((c) => c.id === id) || null;
-  return addGrowthRules(channel);
-}
-
-function addGrowthRules(channel) {
-  const rules = growthPromptRules(channel || {});
-  if (!channel || !rules) return channel;
-  return {
-    ...channel,
-    voiceover_psychology_rules: `${channel.voiceover_psychology_rules || BASE_VOICEOVER_RULES}\n\nGROWTH PROFILE RULES:\n${rules}`,
-    video_psychology_rules: `${channel.video_psychology_rules || BASE_VIDEO_RULES}\n\nGROWTH PROFILE RULES:\n${rules}`,
-  };
+  return channels.find((c) => c.id === id) || null;
 }
 
 /**
@@ -158,10 +142,10 @@ export function getActiveChannel(req = null) {
   const reqId = req?.headers?.['x-channel-id'] || req?.query?.channel_id;
   if (reqId) {
     const found = channels.find((c) => c.id === reqId);
-    if (found) return addGrowthRules(found);
+    if (found) return found;
   }
   const activeId = getActiveChannelId();
-  return addGrowthRules(channels.find((c) => c.id === activeId) || channels[0]);
+  return channels.find((c) => c.id === activeId) || channels[0];
 }
 
 /**
@@ -193,13 +177,10 @@ export function getChannelYouTubeApiKey(channelOrReq = null) {
   return '';
 }
 
-export const ENGINES = ['classic', 'cutaway3d', 'director', 'preschool_3d'];
-export const cleanEngine = (e) => (ENGINES.includes(e) ? e : 'classic');
 const cleanAudioMode = (value) => (value === 'narration' || value === 'music_sfx' ? value : null);
 const cleanNullableBoolean = (value) => (typeof value === 'boolean' ? value : null);
 const cleanKidsLength = (value) => (value === 30 || value === 60 ? value : null);
 // MiniMax H3 licence bars use of its outputs in the US, EU, UK and South Korea (docs/model-licences.md): off unless opted in for internal evaluation.
-export const MINIMAX_H3_DISABLED_MESSAGE = 'MiniMax H3 is disabled: its licence does not allow public uploads in the US, EU, UK or South Korea';
 export const minimaxH3Enabled = () => process.env.FORGEAI_ALLOW_MINIMAX_H3 === '1';
 // Wan 2.2 14B clip length in seconds (81/121/161 frames); every other backend has a fixed length.
 export const WAN14B_CLIP_SECONDS = [5, 7.5, 10];
@@ -207,24 +188,6 @@ const cleanKidsClipSeconds = (value) => (WAN14B_CLIP_SECONDS.includes(value) ? v
 const cleanKidsVideoModel = (value) => (value === 'wan' || value === 'wan14b' || (value === 'minimax_h3' && minimaxH3Enabled()) ? value : null);
 export const cleanHero = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
-export function resolveChannelPolicy(channel = {}, engineOverride) {
-  const engine = cleanEngine(engineOverride ?? channel?.engine);
-  const preschool = engine === 'preschool_3d';
-  if (channel?.kids_video_model === 'minimax_h3' && !minimaxH3Enabled()) {
-    console.warn(`[policy] channel ${channel?.id ?? '(unsaved)'} stores kids_video_model=minimax_h3: using wan. ${MINIMAX_H3_DISABLED_MESSAGE} (licence). Set FORGEAI_ALLOW_MINIMAX_H3=1 for internal evaluation only.`);
-  }
-  return {
-    engine,
-    audio_mode: cleanAudioMode(channel?.audio_mode) ?? (preschool ? 'music_sfx' : 'narration'),
-    captions: cleanNullableBoolean(channel?.captions) ?? !preschool,
-    made_for_kids: cleanNullableBoolean(channel?.made_for_kids) ?? preschool,
-    preschool_action_audio: cleanNullableBoolean(channel?.preschool_action_audio) ?? false,
-    kids_length_s: cleanKidsLength(channel?.kids_length_s) ?? 30,
-    kids_video_model: cleanKidsVideoModel(channel?.kids_video_model) ?? 'wan',
-    kids_clip_seconds: (cleanKidsVideoModel(channel?.kids_video_model) ?? 'wan') === 'wan14b' ? (cleanKidsClipSeconds(channel?.kids_clip_seconds) ?? 5.0)
-      : (cleanKidsVideoModel(channel?.kids_video_model) ?? 'wan') === 'minimax_h3' ? 5.0 : 3.5,
-  };
-}
 export const cleanMaxPosts = (n) => Math.min(10, Math.max(1, Math.round(Number(n)) || 2));
 export const CHANNEL_VIDEO_TYPES = Object.freeze(['factual', 'whatif', 'history', 'teardown']);
 export function cleanChannelVideoTypes(types) {
@@ -387,9 +350,9 @@ export function sanitizeChannel(channel) {
 }
 
 /**
- * Creates a new channel. Automatically researches psychology rules if not supplied.
+ * Creates a new channel. It carries no engine field: a new channel is not tied to a video engine.
  */
-export async function createChannel(data = {}, ask = undefined) {
+export async function createChannel(data = {}) {
   const name = String(data.name || '').trim();
   const genre = String(data.genre || 'general').trim();
 
@@ -401,16 +364,6 @@ export async function createChannel(data = {}, ask = undefined) {
 
   const channels = getAllChannels();
   const cleanId = `ch_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-
-  let voRules = data.voiceover_psychology_rules;
-  let vidRules = data.video_psychology_rules;
-
-  // If rules are not provided, dynamically research them for this genre!
-  if (!voRules || !vidRules) {
-    const researched = await researchChannelPsychologyRules({ genre, name, description: data.description }, ask);
-    voRules = voRules || researched.voiceover_rules;
-    vidRules = vidRules || researched.video_rules;
-  }
 
   const growthABChannel = cleanGrowthABChannel(data.growth_ab_channel, cleanId);
   if (growthABChannel && growthABChannel !== cleanId) {
@@ -426,7 +379,6 @@ export async function createChannel(data = {}, ask = undefined) {
     id: cleanId,
     name,
     genre,
-    engine: cleanEngine(data.engine),
     audio_mode: cleanAudioMode(data.audio_mode),
     captions: cleanNullableBoolean(data.captions),
     made_for_kids: cleanNullableBoolean(data.made_for_kids),
@@ -450,8 +402,6 @@ export async function createChannel(data = {}, ask = undefined) {
     client_id: String(data.client_id || '').trim(),
     client_secret: String(data.client_secret || '').trim(),
     token: data.token || null,
-    voiceover_psychology_rules: voRules,
-    video_psychology_rules: vidRules,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };
@@ -462,9 +412,10 @@ export async function createChannel(data = {}, ask = undefined) {
 }
 
 /**
- * Updates channel configuration. Can optionally trigger re-researching psychology rules.
+ * Updates channel configuration. Fields already stored on the channel that this file no longer knows about (engine,
+ * voiceover_psychology_rules, video_psychology_rules) are kept as they are through the ...existing spread.
  */
-export async function updateChannel(id, updates = {}, ask = undefined) {
+export async function updateChannel(id, updates = {}) {
   const channels = getAllChannels();
   const idx = channels.findIndex((c) => c.id === id);
   if (idx === -1) throw new Error(`Channel "${id}" not found.`);
@@ -476,15 +427,6 @@ export async function updateChannel(id, updates = {}, ask = undefined) {
   const existing = channels[idx];
   const genre = updates.genre !== undefined ? String(updates.genre).trim() : existing.genre;
   const name = updates.name !== undefined ? String(updates.name).trim() : existing.name;
-
-  let voRules = updates.voiceover_psychology_rules !== undefined ? updates.voiceover_psychology_rules : existing.voiceover_psychology_rules;
-  let vidRules = updates.video_psychology_rules !== undefined ? updates.video_psychology_rules : existing.video_psychology_rules;
-
-  if (updates.researchRules) {
-    const researched = await researchChannelPsychologyRules({ genre, name, description: updates.description || existing.description }, ask);
-    voRules = researched.voiceover_rules;
-    vidRules = researched.video_rules;
-  }
 
   let apiKey = existing.api_key;
   if (Object.hasOwn(updates, 'api_key')) {
@@ -520,7 +462,6 @@ export async function updateChannel(id, updates = {}, ask = undefined) {
     id: existing.id, // the id is a file name elsewhere: the body never changes it
     name: name || existing.name,
     genre: genre || existing.genre,
-    engine: cleanEngine(updates.engine ?? existing.engine),
     audio_mode: Object.hasOwn(updates, 'audio_mode') ? cleanAudioMode(updates.audio_mode) : existing.audio_mode,
     captions: Object.hasOwn(updates, 'captions') ? cleanNullableBoolean(updates.captions) : existing.captions,
     made_for_kids: Object.hasOwn(updates, 'made_for_kids') ? cleanNullableBoolean(updates.made_for_kids) : existing.made_for_kids,
@@ -540,13 +481,11 @@ export async function updateChannel(id, updates = {}, ask = undefined) {
     ...(Object.hasOwn(updates, 'slots') ? { slots: cleanSlots(updates.slots) } : {}),
     api_key: apiKey,
     client_secret: clientSecret,
-    voiceover_psychology_rules: voRules,
-    video_psychology_rules: vidRules,
     updated_at: new Date().toISOString(),
   };
 
-  // Remove researchRules flag from saved object
-  delete updatedChannel.researchRules;
+  // Request-only flags are never saved
+  delete updatedChannel.researchRules; // sent by older dashboard tabs
   delete updatedChannel.clear_api_key;
 
   channels[idx] = updatedChannel;

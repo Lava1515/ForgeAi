@@ -19,7 +19,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { writeCreationCost, normalizeJobCalls } from '../perf/creationCost.js';
-import { getChannelById, resolveChannelPolicy } from '../routes/channelsManager.js';
+import { getChannelById } from '../routes/channelsManager.js';
 
 // Version of the `episode_draft` marker written into a draft's metadata.
 const EPISODE_MARKER_VERSION = 1;
@@ -213,9 +213,9 @@ function resolveChannel(channelId, getChannel) {
   let channel;
   try { channel = typeof channelId === 'string' ? getChannel(channelId) : null; } catch { channel = null; }
   if (!isObject(channel) || channel.id !== channelId) throw new CodebuiltDraftError('unknown_channel');
-  const policy = resolveChannelPolicy(channel);
-  if (!isObject(policy) || typeof policy.made_for_kids !== 'boolean') throw new CodebuiltDraftError('unknown_channel');
-  if (policy.made_for_kids !== false) throw new CodebuiltDraftError('kids_channel_forbidden');
+  // The channel's own made_for_kids flag decides; an older kids channel that carries only engine "preschool_3d" and no flag still counts as kids.
+  const madeForKids = typeof channel.made_for_kids === 'boolean' ? channel.made_for_kids : channel.engine === 'preschool_3d';
+  if (madeForKids !== false) throw new CodebuiltDraftError('kids_channel_forbidden');
   return { channel_id: channel.id, genre: channel.genre, made_for_kids: false };
 }
 

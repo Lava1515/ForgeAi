@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { askGrowth } from './askGrowth.js';
 import { resolveGrowthProfile } from './profiles.js';
-import { getChannelById, cleanEngine } from '../routes/channelsManager.js';
+import { getChannelById } from '../routes/channelsManager.js';
 import { loadChannelStrategy } from './strategy.js';
 import { loadGrowthReport } from './report.js';
 import { readThemes } from '../routes/trends.js';
@@ -188,7 +188,7 @@ export async function generateGrowthIdeas(channelOrId, {
 
   const channelId = channel.id || 'default';
   const profileKey = resolveGrowthProfile(channel);
-  const isKids = profileKey === 'kids' || Boolean(channel.made_for_kids) || cleanEngine(channel.engine) === 'preschool_3d';
+  const isKids = profileKey === 'kids' || Boolean(channel.made_for_kids) || channel.engine === 'preschool_3d';
 
   // Load content pillar from strategy
   const strategy = loadChannelStrategy(channelId, repoRoot);

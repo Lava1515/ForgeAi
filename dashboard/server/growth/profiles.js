@@ -1,5 +1,3 @@
-import { cleanEngine } from '../routes/channelsManager.js';
-
 export const GROWTH_PROFILES = {
   cutaway: {
     id: 'cutaway',
@@ -37,10 +35,10 @@ export const GROWTH_PROFILES = {
 
 /**
  * Resolves the channel to one of the 3 growth profiles: 'cutaway' | 'narrative' | 'kids'.
- * Accepts same inputs as resolveChannelPolicy (engine, made_for_kids, audio_mode).
+ * Reads made_for_kids and the engine value older channels still carry (preschool_3d, cutaway3d); nothing sets an engine any more.
  */
 export function resolveGrowthProfile(channel = {}) {
-  const engine = cleanEngine(channel?.engine);
+  const engine = channel?.engine;
   const madeForKids = Boolean(channel?.made_for_kids);
 
   if (engine === 'preschool_3d' || madeForKids) {
@@ -55,13 +53,6 @@ export function resolveGrowthProfile(channel = {}) {
 export function getProfileText(profileName) {
   const profile = GROWTH_PROFILES[profileName] || GROWTH_PROFILES.narrative;
   return `### Growth Profile: ${profile.name} (${profile.id})\n${profile.rules}`;
-}
-
-export function growthPromptRules(channel = {}) {
-  if (channel.growth_profile_prompts !== true) return '';
-  const profileName = resolveGrowthProfile(channel);
-  if (profileName === 'kids') return GROWTH_PROFILES.kids.rules;
-  return `${GROWTH_PROFILES[profileName].rules}\n- SEO metadata: use a 20-40 character title with the primary keyword first; put the topic and value in the first 125 description characters; include 3-5 relevant hashtags and 10-12 relevant tags.`;
 }
 
 export function resolveSizeTier(subscriberCount) {
