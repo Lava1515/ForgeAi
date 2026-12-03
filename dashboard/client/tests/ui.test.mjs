@@ -16,8 +16,14 @@ test('Field wires label, help and error to its Input; a loading Button is disabl
     const h = React.createElement;
 
     const html = renderToStaticMarkup(h(Field, { label: 'Channel name', help: 'Shown in the sidebar', error: 'Too short', required: true }, h(Input, { defaultValue: 'x' })));
-    const id = /<label for="([^"]+)"/.exec(html)?.[1];
+    const id = /<label[^>]* for="([^"]+)"/.exec(html)?.[1];
     assert.ok(id, 'label has a for=');
+    // A Toggle inside a Field is named by the Field's label and its own, and gets no stray attribute.
+    const tg = renderToStaticMarkup(h(Field, { label: 'Auto release' }, h(Toggle, { label: 'Enabled', checked: true, invalid: true })));
+    const fieldLabel = /<label id="([^"]+)"/.exec(tg)?.[1];
+    const by = /aria-labelledby="([^"]+)"/.exec(tg)?.[1].split(' ') || [];
+    assert.ok(fieldLabel && by[0] === fieldLabel && by.length === 2, 'the switch is named by both labels');
+    assert.doesNotMatch(tg, / invalid=/, 'no invalid attribute reaches the button');
     assert.match(html, new RegExp(`<input[^>]* id="${id}"`), 'the input has the id the label points at');
     assert.match(html, /aria-invalid="true"/);
     assert.match(html, /aria-required="true"/);
