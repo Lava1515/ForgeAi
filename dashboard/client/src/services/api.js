@@ -86,14 +86,10 @@ export async function deleteProduct(draftId) {
   });
 }
 
-// Standalone Voiceover Studio
-
-// Channels Management & Psychology Research
+// Channels
 export async function getChannels() {
   return request('/api/channels');
 }
-
-// Read-only: the server reports blockers for a Wan backend and never starts work.
 
 export async function createChannel(channelData) {
   return request('/api/channels', {
@@ -269,10 +265,6 @@ export async function saveGrowthABChannel({ channelId, growth_ab_channel } = {})
   });
 }
 
-// Generation Profile (Story3D T11 / KAN-299)
-
-// Channel-explicit shared creator reads and revisioned preset mutations.
-
 // Claude CLI account (data/claude): status, the manual login (link, then the pasted code) and a one-call test.
 export async function getClaude() {
   return request('/api/claude');
@@ -293,10 +285,6 @@ export async function finishClaudeLogin(code) {
 export async function testClaude() {
   return request('/api/claude/test', { method: 'POST' });
 }
-
-// Episodes (KAN-885 / KAN-824)
-
-// Episode Room (KAN-886): run stages and decide the animatic gate through the existing routes.
 
 // "Make a short" (forge-short skill in one headless Claude session; the queue lives on the server). Nothing here publishes.
 export async function getForgeShortOptions() {

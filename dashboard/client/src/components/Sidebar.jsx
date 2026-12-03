@@ -1,20 +1,16 @@
 import React from 'react';
 import { Terminal, RefreshCw } from 'lucide-react';
 import { NAV_ITEMS, navHostOf } from '../nav.js';
-import { stageProgress } from '../runProgress.js';
 import ChannelSwitcher from './ChannelSwitcher.jsx';
 import PipelineControls from './PipelineControls.jsx';
 import AntigravityAccount from './AntigravityAccount.jsx';
 import ClaudeAccount from './ClaudeAccount.jsx';
 
 export default function Sidebar({
-  activeTab, setActiveTab, status, isRunning, tasks = [], currentStage,
+  activeTab, setActiveTab, status, isRunning,
   channels, activeChannel, onSwitchChannel, onOpenChannelModal,
-  isLoggerOpen, onToggleLogger, onOpenLogger, logCount = 0, onControlAction, onRefresh,
+  isLoggerOpen, onToggleLogger, logCount = 0, onControlAction, onRefresh,
 }) {
-  const running = tasks.find((t) => t.status === 'running');
-  const pct = running ? stageProgress(running.currentStage || currentStage) : null;
-
   return (
     // Only the groups scroll: an overflow container would clip the channel dropdown, which opens sideways in rail mode.
     <nav aria-label="Main" className="w-16 lg:w-56 shrink-0 h-full flex flex-col bg-ink-900 border-r border-ink-800 px-2 lg:px-3 py-3 gap-1">
@@ -41,18 +37,6 @@ export default function Sidebar({
         );
       })}
       </div>
-
-      {running && (
-        <button type="button" onClick={onOpenLogger} className="w-full text-left rounded-xl border border-ember-500/25 bg-ember-500/[0.06] p-2.5 space-y-1.5 hover:border-ember-500/50 transition-colors" title="Open logs">
-          <span className="hidden lg:block text-xs text-ink-200 truncate">{running.title}</span>
-          <span className="hidden lg:block font-mono text-xs text-ember-300 truncate">{running.stageLabel || running.currentStage}</span>
-          <span className="block h-1 rounded-full bg-ink-800 overflow-hidden">
-            {pct === null
-              ? <span className="block h-full w-1/3 bg-ember-500 animate-pulse" />
-              : <span className="block h-full bg-ember-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />}
-          </span>
-        </button>
-      )}
 
       <div className="border-t border-ink-800 pt-3 mt-2 space-y-3">
         <PipelineControls status={status} isRunning={isRunning} onControlAction={onControlAction} />
