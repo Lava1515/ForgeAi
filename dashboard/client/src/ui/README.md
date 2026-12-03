@@ -113,3 +113,8 @@ Not done in U1, because pages still depend on them. The first two are marked by 
 ## What changed on the pages when the parts were extended (lane U1)
 
 Every existing `<Button>` now shows a ring on keyboard focus (rose on `danger`) in place of the plain outline, and a darker fill while pressed; a loading button says so to screen readers. `Badge` and `StatusDot` use the named 11px size (same size as before). The simple `Modal` (Pause and Stop dialogs) can scroll when it is taller than the screen. Nothing else on the pages changed.
+
+## Data: one request wrapper, one polling hook
+
+* `request(endpoint, options)` is exported from `src/services/api.js`. Every server call goes through it (it adds the channel header and turns a failed answer into an Error with the server's message). A page that still calls `fetch` directly moves that call into a small file `src/services/<area>Api.js` that imports `request`; only lane U2 edits `api.js` itself.
+* `usePolling(fn, ms, { enabled, immediate, whenVisible })` in `src/hooks/usePolling.js` replaces a hand-written `setInterval` in an effect. See the comment at its top.
