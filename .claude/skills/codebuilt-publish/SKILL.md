@@ -1,6 +1,6 @@
 ---
 name: codebuilt-publish
-description: How to write the title and tags of a finished code-built short so YouTube can tell what it is about and a viewer knows what they get. Loaded at the drafting (publish) step; also the guide for anyone editing a title in the Publish box.
+description: How to write the title and tags of a finished code-built short so YouTube can tell what it is about and a viewer knows what they get. Loaded by the forge-short skill when it writes the title and tags; also the guide for anyone editing a title in the Publish box.
 ---
 
 # Code-built publish copy

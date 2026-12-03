@@ -1,13 +1,13 @@
 ---
 name: codebuilt-history
-description: How to write and plan a history short in the code-built pipeline: sourced dates, people and places, no invented scenes. Loaded for the history video type.
+description: How to write and plan a history short for the forge-short history route: sourced dates, people and places, no invented scenes. Loaded by the forge-short skill on that route.
 author: claude-pro · claude-sonnet-5-5
 created: 2026-11-14
 ---
 
 # Code-built history
 
-Guidance for the `history` video type. It adds to codebuilt-script and codebuilt-direction; the word count and JSON shape in the prompt win.
+Guidance for the `history` video type. It adds to codebuilt-script and codebuilt-direction; the word count in your task and in the forge-short skill wins.
 
 ## Sources first
 - Every date, number, name and place needs a source you can name (museum, archive, encyclopedia, scholarly work). If you cannot name one, leave the claim out.

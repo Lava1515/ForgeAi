@@ -1,11 +1,11 @@
 ---
 name: codebuilt-direction
-description: How to turn a recorded narration into places and a shot list for a code-built 3D explainer short (framing, camera moves, action, pacing). Loaded by the pipeline at the direction step.
+description: How to turn a recorded narration into places and a shot list for a code-built 3D explainer short (framing, camera moves, action, pacing). Loaded by the forge-short skill (what-if and journey routes) when you plan the places and shots.
 ---
 
 # Code-built direction
 
-Project-authored guidance for the direction step. It restates, for this pipeline, what the installed skills `shorts-video-director`, `video-shot-planner`, `cinematic-camera`, `environment-artist`, `set-dressing` and `3d-animation-director` teach, and what the shot lists of the hand-made shorts did. The JSON shape and the limits in the prompt always win over this text.
+Project-authored guidance for planning the places and shots of a short. It restates what the installed skills `shorts-video-director`, `video-shot-planner`, `cinematic-camera`, `environment-artist`, `set-dressing` and `3d-animation-director` teach, and what the shot lists of the hand-made shorts did. The limits in your task and in the forge-short skill always win over this text.
 
 ## What a good shot list looks like
 
@@ -66,9 +66,9 @@ A subject that moves or explodes needs a wider framing than one that stands stil
 
 The subject and the premise text are on screen in the first frame. No logo or title card. End on the payoff and stop. No call to action.
 
-## When text is drawn after the render
+## Text drawn after the render
 
-This section applies only to the `overlay` and `authored` routes, where the text is drawn after the render and no text is built into the 3D scene. For these routes this section replaces the place count of Places above: plan 1 to 4 places (the pack's overlay route limit), and let a shot last up to 16 seconds, unless the prompt gives other limits (a format's own limits win). The classic route keeps the 2 to 5 places above.
+forge-short draws all text after the render and builds no text into the 3D scene. So this section replaces the place count of Places above: plan 1 to 4 places, and let a shot hold up to 16 seconds only when a label or counter lands in it, unless your task gives other limits (the forge-short skill's limits win, a format's own limits win).
 
 Each shot carries one overlay element that fits what the narration needs:
 
@@ -78,4 +78,4 @@ Each shot carries one overlay element that fits what the narration needs:
 
 Each landmark gets a pause long enough to read its label. The camera slows at the landmark, arrives before the word that names it, and holds there for about one second after the label is fully on screen. Write the hold into the shot as a beat with its start time, so it is not left to the camera.
 
-Name in the shot every landmark that gets a label, so that the build can mark its point and the overlay can place the label on it. Do not put any letter into the 3D scene itself. Keep the subject out of the top 12 percent and the bottom 20 percent of the frame, where the feed bar, the captions and the Shorts buttons sit. The view still changes every 2 to 4 seconds; a hold at a landmark on which a label lands counts as one of those changes.
+Name in the shot every landmark that gets a label, so that the build script can save its screen point and `overlay.py` can place the label on it. Do not put any letter into the 3D scene itself. Keep the subject out of the top 12 percent and the bottom 20 percent of the frame, where the feed bar, the captions and the Shorts buttons sit. The view still changes every 2 to 4 seconds; a hold at a landmark on which a label lands counts as one of those changes.
