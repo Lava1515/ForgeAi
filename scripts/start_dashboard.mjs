@@ -3,17 +3,14 @@
 // dashboard container cannot reach. This starts only createApp() on 127.0.0.1; it never loads index.js.
 // The only timer is the schedule loop below (one pass: releaseDue for owner-made schedules, then auto release, then the read-only stats watcher,
 // which does nothing unless a channel has it switched on AND a daily cap set; both default off); pass --no-auto-release to skip it.
-// It reads only TTS_TOKEN from the root .env when the process did not supply it, never prints the value, and
-// points the existing CLI homes at directories that already hold the logins.
+// It reads nothing from the root .env and points the existing CLI homes at directories that already hold the logins.
 import path from 'node:path';
 import fs from 'node:fs';
-import { parseEnv } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_HOST = '127.0.0.1';
 export const DEFAULT_PORT = 3000;
-export const DEFAULT_FACTORY_URL = 'http://127.0.0.1:5050';
 export const AUTO_RELEASE_INTERVAL_MS = 60_000;
 
 // One loop pass, in the one existing loop (no second scheduler). releaseDue() only touches videos the owner already scheduled:
@@ -68,7 +65,7 @@ export function resolveRoot({ root, env = process.env, scriptDir = HERE } = {}) 
 }
 
 // Pure: the env this launcher sets, all paths under the root. Does not touch process.env.
-export function buildEnv(root, { factoryUrl = DEFAULT_FACTORY_URL } = {}) {
+export function buildEnv(root) {
   const r = norm(root);
   return {
     FORGEAI_ROOT: r,
@@ -77,21 +74,7 @@ export function buildEnv(root, { factoryUrl = DEFAULT_FACTORY_URL } = {}) {
     CLAUDE_HOME: `${r}/data/claude`,
     CLAUDE_CONFIG_DIR: `${r}/data/claude/.claude`, // the Windows CLI needs this to find its existing login
     AGY_HOME: `${r}/data/agy`,
-    TTS_URL: factoryUrl,
-    NARRATIVE_FACTORY_URL: factoryUrl,
   };
-}
-
-// Only TTS_TOKEN is imported from .env. An explicitly present process value (including an empty value) wins.
-export function loadTtsToken(root, { env = process.env, readFile = fs.readFileSync } = {}) {
-  if (Object.hasOwn(env, 'TTS_TOKEN')) return env.TTS_TOKEN;
-  try {
-    const parsed = parseEnv(readFile(path.join(root, '.env'), 'utf8'));
-    return parsed.TTS_TOKEN;
-  } catch (err) {
-    if (err?.code === 'ENOENT') return undefined;
-    throw err;
-  }
 }
 
 export function parseArgs(argv) {
@@ -100,7 +83,6 @@ export function parseArgs(argv) {
     const a = argv[i];
     if (a === '--root') out.root = argv[++i];
     else if (a === '--port') out.port = Number(argv[++i]);
-    else if (a === '--factory-url') out.factoryUrl = argv[++i];
     else if (a === '--no-auto-release') out.autoRelease = false;
     else if (a === '--help' || a === '-h') out.help = true;
     else throw new Error(`Unknown argument: ${a}`);
@@ -111,7 +93,7 @@ export function parseArgs(argv) {
 // Options are injectable for tests: importApp, apply (env sink), exists, log. The host is fixed to loopback.
 export async function startHostDashboard(opts = {}) {
   const {
-    port = DEFAULT_PORT, factoryUrl = DEFAULT_FACTORY_URL, env = process.env,
+    port = DEFAULT_PORT, env = process.env,
     exists = fs.existsSync, log = console.log,
     importApp = (file) => import(pathToFileURL(file).href),
     apply = (vars) => Object.assign(process.env, vars),
@@ -119,9 +101,7 @@ export async function startHostDashboard(opts = {}) {
   } = opts;
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Bad port: ${port}`);
   const root = resolveRoot({ root: opts.root, env, scriptDir: opts.scriptDir });
-  const ttsToken = loadTtsToken(root, { env, readFile: opts.readFile });
-  const vars = buildEnv(root, { factoryUrl });
-  if (ttsToken !== undefined) vars.TTS_TOKEN = ttsToken;
+  const vars = buildEnv(root);
   const appFile = `${root}/dashboard/server/app.js`;
   for (const dir of [vars.CLAUDE_CONFIG_DIR, vars.AGY_HOME, vars.FORGEAI_AGENT_JOBS_DIR, vars.FORGEAI_DRAFTS_DIR]) {
     if (!exists(dir)) throw new Error(`Required existing path is missing: ${dir}`); // never created or filled here
@@ -143,7 +123,7 @@ export async function startHostDashboard(opts = {}) {
   });
 }
 
-const HELP = `Usage: node scripts/start_dashboard.mjs [--root <repo root>] [--port 3000] [--no-auto-release] [--factory-url ${DEFAULT_FACTORY_URL}]`;
+const HELP = `Usage: node scripts/start_dashboard.mjs [--root <repo root>] [--port 3000] [--no-auto-release]`;
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   try {
