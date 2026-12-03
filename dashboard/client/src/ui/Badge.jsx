@@ -21,7 +21,7 @@ const ALIASES = { ok: 'success', danger: 'error', idle: 'neutral' };
 const tone_ = (t) => ALIASES[t] || t;
 
 export function Badge({ tone = 'neutral', children, className = '' }) {
-  return <span className={`ui-badge inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-mono leading-none tracking-wide ${TONES[tone_(tone)] || TONES.neutral} ${className}`}>{children}</span>;
+  return <span className={`ui-badge inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-caption font-mono leading-none tracking-wide ${TONES[tone_(tone)] || TONES.neutral} ${className}`}>{children}</span>;
 }
 
 export function StatusDot({ tone: rawTone = 'neutral', pulse = false, label }) {
@@ -32,7 +32,7 @@ export function StatusDot({ tone: rawTone = 'neutral', pulse = false, label }) {
         {pulse && <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 ${DOT[tone]}`} />}
         <span className={`relative inline-flex h-2 w-2 rounded-full ${DOT[tone]}`} />
       </span>
-      {label && <span className="font-mono text-[11px] uppercase tracking-wider text-ink-300">{label}</span>}
+      {label && <span className="font-mono text-caption uppercase tracking-wider text-ink-300">{label}</span>}
     </span>
   );
 }
