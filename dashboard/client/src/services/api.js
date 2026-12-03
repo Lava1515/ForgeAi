@@ -20,7 +20,7 @@ export function setActiveChannelId(id) {
 /**
  * Common fetch wrapper with JSON parsing and basic error handling
  */
-async function request(endpoint, options = {}) {
+export async function request(endpoint, options = {}) {
   const url = `${BASE_URL}${endpoint}`;
   const { channelId, ...fetchOptions } = options;
   const activeId = channelId === undefined ? currentActiveChannelId : channelId;
