@@ -1,8 +1,9 @@
-"""Proof renders for the map kit. Runs inside Blender 5.2:
+"""Proof renders for the map kit. Runs inside Blender 5.2, the way a forge-short job uses the kit (the import path is the
+one the skill codebuilt-maps tells an author to use; `--repo` only overrides it so a checkout can be tested):
 
-  blender -b --factory-startup -P proof_scenes.py -- --out <abs frames dir> [--scale 50] [--samples 16] [--scenes highlight moved small] [--cpu-cycles]
+  "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup -P proof_scenes.py -- --out <abs dir> [--scenes highlight moved small] [--scale 50] [--samples 16] [--cpu-cycles] [--repo <abs repo root>]
 
-highlight  world with one country highlighted and labelled (50m, muted palette)
+highlight  one country (Greece) highlighted in a close-up, the recipe of the skill: pose, set_border, highlight, Camera.set. Default: ONE still.
 moved      a country moved onto another place at true size on a Mercator map: DR Congo onto Greenland, at 0, 0.5 and 1 of the move
 small      a flight from the world view to Singapore, a country 40 km wide: marker, then the zoom
 Writes <out>/map_<scene>[_<step>].png. Not part of a video job; it is the visual check of the kit.
@@ -12,34 +13,39 @@ import os
 import sys
 import time
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-if REPO not in sys.path:
-    sys.path.insert(0, REPO)
+import bpy
 
-import bpy  # noqa: E402
+ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+REPO = "C:/code/ForgeAi"        # what forge-short scripts use (example-bees/build_and_render.py)
+if "--repo" in ARGV:
+    REPO = ARGV[ARGV.index("--repo") + 1]
+sys.path.insert(0, REPO)
 
-from blender_worker.codebuilt import maps, renderloop, stage  # noqa: E402
+from blender_worker.codebuilt import maps, stage  # noqa: E402
 from blender_worker.codebuilt.paths import require_abs  # noqa: E402
-from blender_worker.codebuilt.sets import registry, world_map  # noqa: E402
+from blender_worker.codebuilt.sets import world_map  # noqa: E402
+
+SEA_WORLD = (0.02, 0.05, 0.1)   # world colour behind the map
 
 
 def parse(argv):
     ap = argparse.ArgumentParser(prog="map-proof")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--repo", default=REPO)
     ap.add_argument("--scale", type=int, default=50)
     ap.add_argument("--samples", type=int, default=16)
-    ap.add_argument("--cpu-cycles", action="store_true", help="render with Cycles on the CPU, as a build job in the container does")
-    ap.add_argument("--scenes", nargs="+", default=["highlight", "moved", "small"])
+    ap.add_argument("--cpu-cycles", action="store_true", help="render with Cycles on the CPU instead of EEVEE")
+    ap.add_argument("--scenes", nargs="+", default=["highlight"])
     a = ap.parse_args(argv)
     a.out = require_abs(a.out)
     return a
 
 
 def fresh(a):
-    sp = registry.get("world_map").scene
+    bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = stage.reset_scene()
-    stage.setup_render(scene, scale=a.scale, samples=a.samples, background=sp.background, bg_strength=sp.bg_strength)
-    scene.view_settings.exposure = sp.exposure
+    stage.setup_render(scene, scale=a.scale, samples=a.samples, background=SEA_WORLD)
+    scene.view_settings.exposure = 0.0
     if a.cpu_cycles:
         scene.render.engine = 'CYCLES'
         scene.cycles.device = 'CPU'
@@ -58,24 +64,14 @@ def shot(scene, cam, pose, path):
 def scene_highlight(a):
     scene, cam = fresh(a)
     t0 = time.time()
-    h = world_map.build((0, 0, 0), detail="50m", palette="muted", highlight="BRA")
+    h = world_map.build((0, 0, 0), detail="50m", palette="muted")
     wm = h["map"]
-    world, zoom = wm.world_view(tilt=78), wm.view("BRA", tilt=62, azimuth=20)
-    big = wm.label("BRAZIL", (-52, -34), span=maps.view_span(world), tilt=70, lift=0.3)
-    close = wm.label("BRAZIL", (-52, -22), span=maps.view_span(zoom), tilt=62, lift=1.0)
-    wm.set_border(0.002 * maps.view_span(zoom))
+    pose = wm.view("GRC", tilt=64, margin=1.9, up=-0.05)
+    span = maps.view_span(pose)
+    wm.set_border(0.002 * span)
+    wm.highlight("GRC", color=(1.0, 0.55, 0.08), glow=0.6, marker_below_km=0)
     print("build seconds", round(time.time() - t0, 2), "objects", len(bpy.data.objects))
-    close.hide_render = True
-    for o in close.children:
-        o.hide_render = True
-    shot(scene, cam, world, os.path.join(a.out, "map_highlight.png"))
-    big.hide_render = True
-    for o in big.children:
-        o.hide_render = True
-    close.hide_render = False
-    for o in close.children:
-        o.hide_render = False
-    shot(scene, cam, zoom, os.path.join(a.out, "map_highlight_zoom.png"))
+    shot(scene, cam, pose, os.path.join(a.out, "map_highlight.png"))
 
 
 def scene_moved(a):
@@ -106,7 +102,7 @@ def scene_small(a):
 
 
 def main():
-    a = parse(renderloop.script_argv())
+    a = parse(ARGV)
     os.makedirs(a.out, exist_ok=True)
     for s in a.scenes:
         {"highlight": scene_highlight, "moved": scene_moved, "small": scene_small}[s](a)

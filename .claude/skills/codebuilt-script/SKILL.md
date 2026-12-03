@@ -1,11 +1,11 @@
 ---
 name: codebuilt-script
-description: How to write the narration of a code-built 3D explainer short (hook, story shape, sentence rules, ending). Loaded by the pipeline at the script step.
+description: How to write the narration of a code-built 3D explainer short (hook, story shape, sentence rules, ending). Loaded by the forge-short skill (what-if and other routes) when you write the narration.
 ---
 
 # Code-built script
 
-Project-authored guidance for the script step of the code-built pipeline. It restates, for this pipeline, what the installed skills `reel-script`, `shorts-video-director` and `video-shot-planner` teach, plus what the hand-made shorts of 2026-11-12 (gum, hole through the Earth, Earth stops spinning) did. The word count and the JSON shape in the prompt always win over this text.
+Project-authored guidance for writing the narration of a short. It restates what the installed skills `reel-script`, `shorts-video-director` and `video-shot-planner` teach, plus what the hand-made shorts of 2026-11-12 (gum, hole through the Earth, Earth stops spinning) did. The word count in your task and in the forge-short skill always wins over this text.
 
 Updated by codex · gpt-6-luna · 2026-11-17 09:52 +02:00 (S3 owner-approved script style).
 

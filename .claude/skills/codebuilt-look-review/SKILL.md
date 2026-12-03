@@ -1,11 +1,11 @@
 ---
 name: codebuilt-look-review
-description: How to review the preview frames of a code-built 3D explainer short and fix the build script (what to look for, how to diagnose from the script's numbers). Loaded by the pipeline at the visual check step.
+description: How to review the preview frames of a code-built 3D explainer short and fix the build script (what to look for, how to diagnose from the script's numbers). Loaded by the forge-short skill before the final render.
 ---
 
 # Code-built look review
 
-Project-authored guidance for the visual check. It restates, for this pipeline, what the installed skills `video-release-qa`, `lookdev`, `cinematic-camera` and `shorts-video-director` teach about reviewing, and the faults that the drafts of 2026-11-13 shipped with. The reply format and the limits in the prompt always win over this text.
+Project-authored guidance for the visual check. It restates what the installed skills `video-release-qa`, `lookdev`, `cinematic-camera` and `shorts-video-director` teach about reviewing, and the faults that the drafts of 2026-11-13 shipped with. The limits in your task and in the forge-short skill always win over this text.
 
 ## How to look
 
@@ -42,8 +42,8 @@ Always find the cause in the script before writing an edit. Read the place's ori
 
 1. List its corner and end points from the script and project them. Frame height at distance d with lens L is `d * 36 / L`, width 9/16 of that. A point is off screen when its offset from the aim point is more than half of that. If any corner is outside, or the whole diagram is under 45 percent of the frame width, say which; the fix is to pull back (corners) or enlarge it (size).
 2. Work out each stroke and capital in pixels: stroke / frame width * 1080 (need 15 or more), capital height / frame height * 1920 (need 50 or more). Layer lines of 0.22 m seen from 85 m are 5 px; that is the finding, not "thin".
-3. Fix by rebuilding the diagram on a `diagram.Board` (the kit's `diagram` module, described in the scene-generation guidance) with `b.camera(cam, ...)`, instead of repeating a number change. If the same diagram or label finding appears in two rounds, the diagnosis was wrong: do not change the same numbers again, rebuild it on a board.
-4. A diagram board may be up to 84 percent of the frame wide; labels on it stay few and short (6 at most). The 70 percent width limit is for readout plates and labels.
+3. Fix by rebuilding the diagram with its corners inside the frame at a size that passes step 2, instead of repeating a number change. If the same diagram or label finding appears in two rounds, the diagnosis was wrong: do not change the same numbers again, rebuild it.
+4. A diagram may be up to 84 percent of the frame wide; labels on it stay few and short (6 at most). The 70 percent width limit is for readout plates and labels.
 
 ## Writing the fix
 
@@ -55,13 +55,13 @@ Always find the cause in the script before writing an edit. Read the place's ori
 
 ## When text is drawn after the render
 
-Use this section only when the prompt says the tiles carry overlay labels (the `overlay` and `authored` routes, where text is drawn after the render); a `classic` short keeps the checks above. Then the frame you review already has its text on it. The 3D frames under it carry no text. Judge each frame the way a phone viewer sees it: small, for a few seconds.
+Use this section on the frames with the text on them (forge-short draws all text after the render, with `overlay.py`); the frames without text keep the checks above. Then the frame you review already has its text on it. The 3D frames under it carry no text. Judge each frame the way a phone viewer sees it: small, for a few seconds.
 
 Check every frame and the final sheet for these faults:
 
 1. Phone size: each caption, label, counter and number reads at 1080 pixels wide. A label on a busy surface with no contrast is a fault.
 2. Cover: text must not hide the main subject or the point the caption names. A label sits beside its subject with a short line to it.
-3. Safe area: keep text out of the top 12 percent and the bottom 20 percent of the frame (the feed bar and the Shorts buttons; the overlay step refuses text there). Counters and big numbers stay inside it.
+3. Safe area: keep text out of the top 12 percent and the bottom 20 percent of the frame (the feed bar and the Shorts buttons; `overlay.py` keeps text out of there). Counters and big numbers stay inside it.
 4. Pointing: the label's line ends on the named thing in that frame, not on a neighbour or on empty space. A label that appears after the camera has left its subject points at nothing.
 5. Collisions: two texts never touch or overlap. Check a counter against a payoff number, and a title against its value.
 6. Visibility: the thing a label names is on screen in that frame, not cut by the edge or behind the camera. A ruler or line drawn while its target is off screen is a fault.

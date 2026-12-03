@@ -41,7 +41,7 @@ and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where
 | teardown | One everyday object taken apart | the object is in every home | read `teardown.md` in this folder; `hard-surface`, `prop-artist` (not `codebuilt-teardown`: it is the pipeline's stealth-jet guide) |
 | journey | One visible move, a running number, a scale flip at the end | the last number is hard to believe | `codebuilt-journey` |
 | history | A true moment with a sourced date, place and number | one object or place can carry it | `codebuilt-history`, `historical-worlds` |
-| maps | Where a place is, how big it really is, an odd border | the map itself surprises | `codebuilt-maps` |
+| maps | Where a place is, how big it really is, an odd border | the map itself surprises | `codebuilt-maps` (it says how to import the map kit from `blender_worker/codebuilt/`) |
 | unreal | An imagined what-if about "you": one impossible change, it looks like a gift and then costs you, it only gets worse, it loops | the change fits one line and each beat can be worse than the last | read `.claude/skills/forge-short/unreal.md` first; it overrides parts of sections 1, 2, 3 and 5 |
 
 Route "unreal" (owner, 2026-11-23): when your task names the route unreal, read
@@ -51,6 +51,8 @@ route your task names (what-if, teardown, ...) is never replaced by unreal.
 
 Teardown and what-if came out strongest; maps and history looked flat. On a map route, put the map on a physical
 thing in a small lit set (a table map, a globe on a desk) and give the land real surface, or choose another route.
+On a map route, build the map with the map kit and import it the way `codebuilt-maps` says (the same `sys.path.insert(0,
+"C:/code/ForgeAi")` the examples use for `library`); do not draw country shapes by hand.
 
 A what-if may start from something imaginary or impossible (owner, 2026-11-21): "what if the Moon vanished", "what
 if people could breathe underwater", "what if it rained upward". Everyday what-ifs stay welcome; mix the two. Only
@@ -143,7 +145,8 @@ Start from the worked example in `example-bees/` (the bee what-if: `timeline.py`
 
 Known traps: `book_encyclopedia_set_01` hides a 2 m sphere; `tea_set_01` has printed lettering; `alarm_clock_01`
 has rig widgets that skew placement; `dandelion_01` is a 4 m patch, not one flower. The map kit's "relief" palette
-washes pale under AgX; "continents" with a dark sea reads better.
+washes pale under AgX; "continents" with a dark sea reads better, and "muted" with one bright highlight reads well on EEVEE with the
+Standard view transform (`codebuilt-maps`).
 
 ## 6. Text, counter, labels
 

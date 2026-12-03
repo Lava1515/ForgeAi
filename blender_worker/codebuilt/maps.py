@@ -463,7 +463,7 @@ class WorldMap:
         return (float(x), float(y), self.origin[2] + self.thickness + float(z))
 
     def anchor_point(self, key, parts="auto"):
-        """World (x, y, z) of the point just above a country's centre, for a label that sticks to it (see anchors.mark).
+        """World (x, y, z) of the point just above a country's centre, for a label that sticks to it.
         x, y follow Country.center(parts); z is the map surface plus the country's current lift (set_lift or a highlight, so call it
         after the lift is posed) plus a small rise of 2 percent of the shot width (the one set_border(0.002 * span) was given, else the
         default border read as a shot width, 0.035 * scale), so the point never sits inside the face. Three plain floats. An unknown key raises KeyError, as find() does."""

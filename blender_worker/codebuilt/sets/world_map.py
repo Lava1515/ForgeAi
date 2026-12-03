@@ -11,7 +11,7 @@ from .. import maps
 from .common import SetBuilder
 
 NAME = "world_map"
-SUBJECT_LONLAT = (12.0, 38.0)  # the Mediterranean: stays in frame at every registry angle
+SUBJECT_LONLAT = (12.0, 38.0)  # the Mediterranean: stays in frame in the world view
 
 
 def build(origin=(0.0, 0.0, 0.0), detail="110m", projection="equirectangular", palette="relief", highlight=None, scale=4.0, relief=True, **kw):

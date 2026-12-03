@@ -416,7 +416,7 @@ def dress_person(root, top=None, bottom=None):
 def pose_person(root, arms_down=1.0, arms=(0.0, 0.0), legs=(0.0, 0.0), head_yaw=0.0):
     """Pose a library person; a pure function of its arguments, so call it every frame with values computed from t.
 
-    The person faces -Y, like `figures`. arms_down: 0 is the authored pose with the arms held out, 1 (default, set by
+    The person faces -Y. arms_down: 0 is the authored pose with the arms held out, 1 (default, set by
     `model`) lets them hang by the sides. arms=(left, right) and legs=(left, right) swing forward (+) or back (-) in
     radians; a walk is legs=(0.5*sin(t*8), -0.5*sin(t*8)) with arms=(-0.4*sin(t*8), 0.4*sin(t*8)). head_yaw turns
     the head, + to the person's left. Move, turn and scale the person with the root.

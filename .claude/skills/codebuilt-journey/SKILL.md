@@ -5,7 +5,7 @@ description: Plan a factual short around one visible move, a running number, and
 
 # Codebuilt journey format
 
-Use this format only when the job carries the `journey` format. The topic may be anything that can be shown with one continuous move; do not assume a niche.
+Use this format only when the forge-short route is `journey`. Loaded by the forge-short skill. The topic may be anything that can be shown with one continuous move; do not assume a niche.
 
 ## Choose the picture first
 
@@ -28,7 +28,7 @@ Use this format only when the job carries the `journey` format. The topic may be
 ## Direction and build
 
 - Direct one continuous move. The move may run 14 seconds without a cut. Slow the camera at each landmark so its label can be read; do not cut simply to change the view.
-- Put no text in 3D. Mark screen anchors for the thing and landmarks, and list every displayed word and number in `overlay.json`. The counter starts at t = 0 and is monotone.
+- Put no text in 3D. Mark screen anchors for the thing and landmarks, and list every displayed word and number in your overlay data (`overlay.py`). The counter starts at t = 0 and is monotone.
 - Make surfaces for the specific shot. Avoid plain grey; use visible material variation with patterns large enough to read on a phone.
 - Build repeated forms once and copy them. Adding thousands of objects one by one made a hand-made build take minutes; prepare and reuse the shape.
 - Use one to three scenes and no more than three places. A journey may use one long shot up to 16 seconds. Keep the action visible and the subject large enough to follow.
