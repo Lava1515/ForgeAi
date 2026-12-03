@@ -1,33 +1,23 @@
-import React, { useState, useEffect } from 'react';
-import {   
-  Tag, 
-  Copy, 
-  Check, 
-  Search, 
-  RefreshCw,
-  Package,
-  Trash2,
-  Heart,
-  Bookmark
-} from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { RefreshCw, Package } from 'lucide-react';
 import ProductModal from './ProductModal.jsx';
+import ProductCard from './library/ProductCard.jsx';
+import LibraryToolbar from './library/LibraryToolbar.jsx';
 import * as api from '../services/api.js';
 import PageHeader from '../ui/PageHeader.jsx';
 import Panel from '../ui/Panel.jsx';
 import Button from '../ui/Button.jsx';
 import Badge from '../ui/Badge.jsx';
+import Spinner from '../ui/Spinner.jsx';
+import Skeleton from '../ui/Skeleton.jsx';
 import EmptyState from '../ui/EmptyState.jsx';
+import ErrorState from '../ui/ErrorState.jsx';
 import Banner from '../ui/Banner.jsx';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'saved', label: 'Saved' },
   { id: 'liked', label: 'Liked' },
-];
-
-const FLAGS = [
-  { key: 'liked', icon: Heart, on: 'text-rose-400', label: 'Like' },
-  { key: 'saved', icon: Bookmark, on: 'text-amber-300', label: 'Save' },
 ];
 
 const PAGE_SIZE = 24;
@@ -44,6 +34,7 @@ export default function ProductsCatalog() {
   const [deleteError, setDeleteError] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [loadError, setLoadError] = useState('');
+  const copyTimerRef = useRef(null);
 
   const loadProducts = async () => {
     setLoading(true);
@@ -52,7 +43,6 @@ export default function ProductsCatalog() {
       const data = await api.getProducts();
       setProducts(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error('Failed to load library:', err);
       setLoadError(`Couldn't load the library: ${err.message}`);
     } finally {
       setLoading(false);
@@ -61,6 +51,9 @@ export default function ProductsCatalog() {
 
   useEffect(() => {
     loadProducts();
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -72,7 +65,8 @@ export default function ProductsCatalog() {
     const tagsString = (product.tags || []).join(', ');
     navigator.clipboard.writeText(tagsString);
     setCopiedId(product.id);
-    setTimeout(() => setCopiedId(null), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedId(null), 2000);
   };
 
   const handleDeleteProduct = async (e, product) => {
@@ -125,10 +119,10 @@ export default function ProductsCatalog() {
   });
 
   const displayed = filtered.slice(0, visibleCount);
+  const activeFilterLabel = FILTERS.find((f) => f.id === filter)?.label.toLowerCase();
 
   return (
     <div className="space-y-6">
-      {/* PageHeader */}
       <PageHeader
         eyebrow="Everything you've made"
         title="Library"
@@ -146,90 +140,68 @@ export default function ProductsCatalog() {
             onClick={loadProducts}
             title="Refresh library"
             aria-label="Refresh library"
-            className="min-h-[36px] h-9"
+            className="min-h-control h-9"
           >
             Refresh
           </Button>
         }
       />
 
-      {loadError && (
-        <Banner tone="error" action={<button type="button" onClick={loadProducts} className="chip min-h-[32px] h-8 text-xs">Retry</button>}>
+      {loadError && products.length > 0 && (
+        <Banner tone="error" action={<button type="button" onClick={loadProducts} className="chip min-h-control-sm h-8 text-xs">Retry</button>}>
           {loadError}
         </Banner>
       )}
 
       {deleteError && (
-        <Banner tone="danger" action={<button type="button" onClick={() => setDeleteError('')} className="chip min-h-[32px] h-8 text-xs">Dismiss</button>}>
+        <Banner tone="danger" action={<button type="button" onClick={() => setDeleteError('')} className="chip min-h-control-sm h-8 text-xs">Dismiss</button>}>
           {deleteError}
         </Banner>
       )}
 
-      {/* Filter and Search Bar */}
-      <Panel className="p-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Filter library">
-            {FILTERS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="radio"
-                aria-checked={filter === f.id}
-                onClick={() => setFilter(f.id)}
-                className={`chip min-h-[36px] px-3 py-1.5 text-xs ${filter === f.id ? 'chip-active' : ''}`}
-              >
-                {f.label}
-                <span className="ml-1.5 font-mono text-xs text-ink-400">
-                  {f.id === 'all' ? products.length : products.filter((p) => p[f.id]).length}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Search Input */}
-        <div className="relative">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-500" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search library"
-            placeholder="Search by title or tag"
-            className="w-full bg-ink-950 border border-ink-800 rounded-xl pl-10 pr-4 h-11 text-sm text-ink-100 placeholder-ink-500 focus:outline-none focus:border-ember-500/70 focus:ring-1 focus:ring-ember-500/30 transition shadow-inner"
-          />
-        </div>
-      </Panel>
+      <LibraryToolbar
+        filters={FILTERS}
+        filter={filter}
+        onFilterChange={setFilter}
+        products={products}
+        search={search}
+        onSearchChange={setSearch}
+      />
 
       {/* Grid of Draft Cards */}
       {loading && products.length === 0 ? (
         <div className="space-y-4">
           <div className="flex items-center gap-2 text-xs text-ink-400 font-mono py-1" role="status" aria-live="polite">
-            <RefreshCw className="w-3.5 h-3.5 animate-spin text-ember-400" />
+            <Spinner size="sm" />
             <span>Loading videos...</span>
           </div>
           <div aria-busy="true" aria-label="Loading library" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {Array.from({ length: 8 }, (_, i) => (
               <div key={i} className="space-y-3">
-                <div className="skeleton aspect-square !rounded-2xl" />
-                <div className="skeleton h-3.5 w-4/5" />
-                <div className="skeleton h-3 w-2/5" />
+                <Skeleton className="aspect-square !rounded-2xl" />
+                <Skeleton className="h-3.5 w-4/5" />
+                <Skeleton className="h-3 w-2/5" />
               </div>
             ))}
           </div>
         </div>
+      ) : loadError && products.length === 0 ? (
+        <Panel className="p-12">
+          <ErrorState
+            title="Couldn't load the library"
+            message={`${loadError} Check that the dashboard server is running, then retry.`}
+            onRetry={loadProducts}
+            retrying={loading}
+          />
+        </Panel>
       ) : filtered.length === 0 ? (
         <Panel className="p-12">
           <EmptyState
             icon={Package}
-            title={loadError ? "Couldn't load the library" : search ? `Nothing matches "${search}"` : filter !== 'all' ? `No ${FILTERS.find((f) => f.id === filter)?.label.toLowerCase()} yet` : 'No videos yet'}
-            description={loadError ? 'Check that the dashboard server is running, then retry.' : search ? 'Try a shorter search or clear the filter.' : filter !== 'all' ? `No videos marked as ${FILTERS.find((f) => f.id === filter)?.label.toLowerCase()}.` : 'Videos you make on the New Video page land here.'}
+            title={search ? `Nothing matches "${search}"` : filter !== 'all' ? `No ${activeFilterLabel} yet` : 'No videos yet'}
+            description={search ? 'Try a shorter search or clear the filter.' : filter !== 'all' ? `No videos marked as ${activeFilterLabel}.` : 'Videos you make on the New Video page land here.'}
             action={
-              loadError ? (
-                <Button variant="secondary" size="sm" onClick={loadProducts}>
-                  Retry
-                </Button>
-              ) : search ? (
+              search ? (
                 <Button variant="secondary" size="sm" onClick={() => setSearch('')}>
                   Clear search
                 </Button>
@@ -245,124 +217,24 @@ export default function ProductsCatalog() {
         <div className="space-y-6">
           {loading && products.length > 0 && (
             <div className="flex items-center gap-2 text-xs text-ink-400 font-mono py-1" role="status" aria-live="polite">
-              <RefreshCw className="w-3.5 h-3.5 animate-spin text-ember-400" />
+              <Spinner size="sm" />
               <span>Loading {products.length} items...</span>
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {displayed.map((product) => {
-              return (
-                <Panel
-                  key={product.id}
-                  data-cy="product-card"
-                  onClick={() => setSelectedProduct(product)}
-                  className="group flex flex-col cursor-pointer relative overflow-hidden transition-all duration-200 hover:border-ink-600 hover:shadow-lg"
-                >
-                  {/* Media Container */}
-                  <div className="relative aspect-square w-full bg-ink-950 flex items-center justify-center p-4 border-b border-ink-800/80 overflow-hidden">
-                    <video
-                      src={product.video_url ? `${product.video_url}#t=2` : undefined}
-                      muted
-                      loop
-                      playsInline
-                      preload="metadata"
-                      onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
-                      onMouseLeave={(e) => e.currentTarget.pause()}
-                      className="h-full aspect-[9/16] object-cover rounded-lg"
-                    />
-
-                    {/* Top-left Quick Delete icon badge */}
-                    <div className="absolute top-2.5 left-2.5 z-10">
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteProduct(e, product)}
-                        disabled={deletingId === product.id}
-                        className={`min-w-[36px] min-h-[36px] w-9 h-9 flex items-center justify-center rounded-xl backdrop-blur-md transition ${
-                          confirmDeleteId === product.id
-                            ? 'bg-rose-950 text-rose-300 border border-rose-700 animate-pulse'
-                            : 'bg-ink-950/80 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 hover:!opacity-100 focus:opacity-100 hover:bg-rose-950/90 text-ink-400 hover:text-rose-400 border border-ink-800 hover:border-rose-800/80'
-                        }`}
-                        aria-label={confirmDeleteId === product.id ? `Confirm delete "${product.title || product.id}"` : `Delete "${product.title || product.id}"`}
-                        title={confirmDeleteId === product.id ? `Click again to confirm deletion of "${product.title || product.id}"` : `Delete "${product.title || product.id}" from disk & local storage`}
-                      >
-                        {deletingId === product.id ? (
-                          <RefreshCw className="w-4 h-4 animate-spin text-rose-400" />
-                        ) : (
-                          <Trash2 className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-
-                    {product.youtube && !product.youtube.removed_at && (
-                      <div className="absolute bottom-2.5 left-2.5">
-                        <Badge tone={product.youtube.privacy === 'public' ? 'success' : 'accent'} className="!bg-ink-950/90 !backdrop-blur-sm">
-                          {product.youtube.privacy === 'public' ? 'On YouTube' : product.youtube.publish_at ? 'Scheduled' : 'Uploaded'}
-                        </Badge>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Card Details */}
-                  <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                    <div>
-                      <h3 data-cy="product-title" className="text-sm font-medium text-ink-100 group-hover:text-ember-300 transition line-clamp-2 leading-snug">
-                        {product.title}
-                      </h3>
-                      <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                        <p className="text-xs text-ink-400">
-                          {new Date(product.created_at).toLocaleDateString([], { dateStyle: 'medium' })}
-                        </p>
-                        {product.visual_check?.approved === false && <Badge tone="error">Visual check failed</Badge>}
-                      </div>
-                    </div>
-
-                    {product.visual_check?.approved === false && <div className="rounded-lg border border-amber-800 bg-amber-950/30 p-3 text-xs text-amber-200" data-testid="visual-check-warning"><p className="font-semibold">Visual check not approved</p><ul className="mt-1 list-disc pl-4 text-amber-100">{(product.visual_check.findings || []).map((finding, index) => <li key={index}>{finding.severity}: {finding.issue}{finding.fix ? ` — ${finding.fix}` : ''}</li>)}</ul></div>}
-
-                    {/* Tags Preview & Actions */}
-                    <div className="flex flex-wrap items-center gap-y-1 pt-2 border-t border-ink-800/50">
-                      <span className="shrink-0 text-xs font-mono text-ink-400 flex items-center gap-1.5 whitespace-nowrap">
-                        <Tag className="w-3.5 h-3.5 text-ember-400" />
-                        {product.tags?.length || 0} tags
-                      </span>
-                      <div className="ml-auto flex shrink-0 items-center gap-0.5">
-                        {FLAGS.map(({ key, icon: Icon, on, label }) => {
-                          const isSet = Boolean(product[key]);
-                          const accessibleLabel = `${isSet ? 'Remove' : 'Add'} ${label.toLowerCase()} for "${product.title || product.id}"`;
-                          return (
-                            <button
-                              key={key}
-                              type="button"
-                              onClick={(e) => toggleFlag(e, product, key)}
-                              aria-pressed={isSet}
-                              aria-label={accessibleLabel}
-                              title={accessibleLabel}
-                              className={`min-w-[32px] min-h-[32px] w-8 h-8 flex items-center justify-center rounded-lg hover:bg-ink-800 transition focus:outline-none focus:ring-1 focus:ring-ember-500/50 ${
-                                isSet ? on : 'text-ink-400 hover:text-ink-100'
-                              }`}
-                            >
-                              <Icon className="w-4 h-4 shrink-0" fill={isSet ? 'currentColor' : 'none'} />
-                            </button>
-                          );
-                        })}
-                        <button
-                          type="button"
-                          onClick={(e) => handleCopyTags(e, product)}
-                          className="min-w-[32px] min-h-[32px] w-8 h-8 flex items-center justify-center rounded-lg text-ink-400 hover:text-ink-50 hover:bg-ink-800 transition focus:outline-none focus:ring-1 focus:ring-ember-500/50"
-                          title={`Copy tags for "${product.title || product.id}"`}
-                          aria-label={`Copy tags for "${product.title || product.id}"`}
-                        >
-                          {copiedId === product.id ? (
-                            <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                          ) : (
-                            <Copy className="w-4 h-4 shrink-0" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </Panel>
-              );
-            })}
+            {displayed.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                isConfirmDelete={confirmDeleteId === product.id}
+                isDeleting={deletingId === product.id}
+                isCopied={copiedId === product.id}
+                onSelect={setSelectedProduct}
+                onDelete={handleDeleteProduct}
+                onToggleFlag={toggleFlag}
+                onCopyTags={handleCopyTags}
+              />
+            ))}
           </div>
 
           {/* Pagination / Show more controls */}
@@ -377,7 +249,7 @@ export default function ProductsCatalog() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      className="min-h-[36px] text-xs px-4"
+                      className="min-h-control text-xs px-4"
                       onClick={() => setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, filtered.length))}
                     >
                       Show more
@@ -385,7 +257,7 @@ export default function ProductsCatalog() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="min-h-[36px] text-xs px-3 text-ink-400 hover:text-ink-200"
+                      className="min-h-control text-xs px-3 text-ink-400 hover:text-ink-200"
                       onClick={() => setVisibleCount(filtered.length)}
                     >
                       Show all ({filtered.length})
@@ -395,7 +267,7 @@ export default function ProductsCatalog() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="min-h-[36px] text-xs px-3 text-ink-400 hover:text-ink-200"
+                    className="min-h-control text-xs px-3 text-ink-400 hover:text-ink-200"
                     onClick={() => setVisibleCount(PAGE_SIZE)}
                   >
                     Show less
@@ -407,7 +279,6 @@ export default function ProductsCatalog() {
         </div>
       )}
 
-      {/* Details & Copy Dossier Modal */}
       {selectedProduct && (
         <ProductModal
           product={selectedProduct}
