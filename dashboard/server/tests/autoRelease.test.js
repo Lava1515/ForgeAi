@@ -48,7 +48,7 @@ test('a lost race with the Publish button is skipped, not marked as a failure', 
 });
 
 test('evidence stores only real verdicts', async () => {
-  const { releaseEvidence } = await import('../episode/codebuilt/draftAdapter.js');
+  const { releaseEvidence } = await import('../drafts/draftAdapter.js');
   assert.deepEqual(releaseEvidence({ requestedDuration: null, duration: null }), {});
   assert.equal(releaseEvidence({ factCheck: { verified: false }, requestedDuration: 60, duration: 61 }).fact_check, undefined);
   const e = releaseEvidence({ factCheck: { verified: true, summary: { claims: 7, false_claims: 0 } }, requestedDuration: 60, duration: 100 });

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const { codebuiltToDraft, verifyCodebuiltDraft, draftsRoot } = await import(pathToFileURL(path.join(ROOT, 'dashboard/server/episode/codebuilt/draftAdapter.js')).href);
+const { codebuiltToDraft, verifyCodebuiltDraft, draftsRoot } = await import(pathToFileURL(path.join(ROOT, 'dashboard/server/drafts/draftAdapter.js')).href);
 const v = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 let res;
 try {

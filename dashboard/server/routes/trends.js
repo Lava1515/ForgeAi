@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { askGemini, getLastGeminiFallback, GEMINI_MID_MODEL, GEMINI_LITE_MODEL } from './gemini.js';
 import { getChannelYouTubeApiKey } from './channelsManager.js';
-import { QWEN_SPEAKERS } from '../episode/voice.js';
+import { QWEN_SPEAKERS } from './voices.js';
 
 // Who a theme may suggest as narrator: the Qwen3 built-in speakers.
 const narrators = () => [...QWEN_SPEAKERS];

@@ -1,7 +1,7 @@
 // "Make a short" fence: the policy a forge-short author session is held to, run by the Claude CLI itself before EVERY tool call
 // (settings.hooks.PreToolUse -> `node guard.js <policy.json>`). claude-pro · claude-sonnet-5-5 · 2026-11-21.
 //
-// Why a hook and not the container fence (episode/codebuilt/dockerFence.js): that fence runs one offline container with a read-only
+// Why a hook and not a container fence (the old pipeline used one, now removed): a fence runs one offline container with a read-only
 // root, no network, no host tools. The forge-short skill needs Blender 5.2 on the Windows host, `docker exec` into forgeai-narrative and the
 // graphics card, so it cannot run in that fence. Claude Code has no OS sandbox on Windows. What is left is a policy that looks at each tool
 // call before it runs. It stops the accidents of 2026-11-20 (files written to C:\, programs killed by name, the uploader started). It is a
