@@ -11,7 +11,7 @@ let currentActiveChannelId = (() => {
     if (stored) return stored;
     const legacy = localStorage.getItem(LEGACY_ACTIVE_CHANNEL_KEY);
     if (legacy) {
-      localStorage.setItem(ACTIVE_CHANNEL_KEY, legacy);
+      try { localStorage.setItem(ACTIVE_CHANNEL_KEY, legacy); } catch { /* storage is read-only: still use the old value */ }
       return legacy;
     }
     return 'default';

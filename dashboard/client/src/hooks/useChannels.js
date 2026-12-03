@@ -53,6 +53,7 @@ export default function useChannels() {
   useEffect(() => {
     const onStorage = (e) => {
       if (e.key !== api.ACTIVE_CHANNEL_KEY || !e.newValue) return;
+      if (e.newValue === api.getActiveChannelId()) return; // another tab wrote the channel this tab is already on: nothing to reload
       api.setActiveChannelId(e.newValue); // this tab's requests must use the new channel too
       setActiveChannel((prev) => (prev?.id === e.newValue ? prev : channelsRef.current.find((c) => c.id === e.newValue) || prev));
       bumpSwitchCount();
