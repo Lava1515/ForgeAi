@@ -121,6 +121,8 @@
   .ui-panel { transition: border-color 150ms ease; }
 }
 
+/* TO REMOVE when the pages are converted (see src/ui/README.md, "to remove when the pages are converted"):
+   text-ink-500 and text-ink-600 are forced to the colour of ink-400 for contrast. The ui parts already use ink-400 directly. */
 .text-ink-600 { --tw-text-opacity: 1; color: rgb(142 137 128 / var(--tw-text-opacity, 1)); }
 .text-ink-500 { --tw-text-opacity: 1; color: rgb(142 137 128 / var(--tw-text-opacity, 1)); }
 .placeholder-ink-600::placeholder, .placeholder\:text-ink-600::placeholder { --tw-placeholder-opacity: 1; color: rgb(142 137 128 / var(--tw-placeholder-opacity, 1)); }
@@ -134,6 +136,8 @@
 .ui-stat-tile-value { font-size: var(--type-title); }
 [role="alert"] button, [role="status"] button { min-height: 32px; }
 
+/* The `.grid[class*="grid-cols-N"]` rule below is TO REMOVE once every page sets its own mobile columns
+   (src/ui/README.md, "to remove when the pages are converted"). */
 @media (max-width: 767px) {
   html, body, #root { width: 100%; max-width: 100%; }
   .grid[class*="grid-cols-2"], .grid[class*="grid-cols-3"], .grid[class*="grid-cols-4"] { grid-template-columns: minmax(0, 1fr); }
