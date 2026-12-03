@@ -1,9 +1,9 @@
 # Channels plan: what to put on each channel (2026-11-21)
 
 For the owner. Written by claude-pro · claude-fable-5-2, 2026-11-21 17:20 +02:00.
-Builds on `docs/plans/2026-11-20-channels-and-publishing-guide.md` (how to create and connect a channel, money,
-rules). This file replaces its part 4 (names and texts), because the channels now exist under other names and
-the videos you liked are different from what that part assumed.
+Channel names, texts, and posting order for the owner's channels. Replaces the earlier 2026-11-20 setup guide (now
+retired), because the channels now exist under other names and the videos you liked are different from what that
+guide assumed.
 
 ## 1. What the three channels show today (read from YouTube, 2026-11-21)
 
@@ -83,7 +83,8 @@ says the subject, without "Studio" or "AI", is understood faster. YouTube allows
 | ForgeAi niche | how everyday objects and machines work, shown by taking them apart |
 | ForgeAi avoid | weapon building instructions / medical advice / current wars |
 
-How to create it and connect it: parts 2 and 3 of `docs/plans/2026-11-20-channels-and-publishing-guide.md`.
+How to create it and connect it: create a Brand Account channel in YouTube Studio, add it in the dashboard's channel
+switcher, make it active, and press Connect YouTube.
 
 ### ForgeStudio (retired)
 
