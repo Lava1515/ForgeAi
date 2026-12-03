@@ -7,7 +7,7 @@ import { binPath, claudeEnv, LIMIT_TEXT } from '../routes/claudeCli.js';
 import { shellArgs } from './lookCall.js';
 
 export const MODELS = Object.freeze({ sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', fable: 'claude-fable-5-2' });
-export const ROUTES = Object.freeze(['auto', 'unreal', 'what-if', 'teardown', 'journey', 'history', 'maps']);
+export const ROUTES = Object.freeze(['auto', 'unreal', 'what-if', 'teardown', 'journey', 'history', 'maps', 'chain']);
 export const LENGTHS = Object.freeze([30, 60]);
 // The tools the session is offered. No Task/Agent (no subagents), no Monitor/Cron/ScheduleWakeup/SendMessage, no worktree tools.
 export const TOOLS = Object.freeze(['Skill', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash', 'WebFetch', 'WebSearch']);
@@ -97,7 +97,7 @@ First load the skill "forge-short" with the Skill tool, then follow it exactly, 
 
 Request
 - Sentence: ${sentence ? JSON.stringify(sentence) : 'none. Pick the topic yourself, as the skill says.'}
-- Route: ${word(o.route) ?? 'Auto: choose as the skill says'}${o.route === 'unreal' ? ` (first read ${R}/.claude/skills/forge-short/unreal.md, as the skill says; it overrides parts of the skill)` : ''}
+- Route: ${word(o.route) ?? 'Auto: choose as the skill says'}${o.route === 'unreal' ? ` (first read ${R}/.claude/skills/forge-short/unreal.md, as the skill says; it overrides parts of the skill)` : o.route === 'chain' ? ` (first read ${R}/.claude/skills/forge-short/chain.md; it overrides parts of the skill, and unreal.md does not apply)` : ''}
 - Length: ${o.length} seconds${job.planDone ? `
 - Plan: a planner (${MODELS[o.thinker] ?? o.thinker}) already chose the topic and wrote the script for this video. Read ${dir}/plan/PLAN.md and ${dir}/plan/plan.json FIRST. Use its topic, route, length, title, tags, first comment, hook text, narration and shot list: do not pick another topic and do not rewrite the script. You may change a line only where it breaks a rule of the skill or cannot be built or timed, and you say each such change in the making-of. Everything the plan does not cover, you decide as the skill says.` : ''}
 - Voice: ${word(o.voice) ?? 'Auto: choose as the skill says'}
@@ -154,7 +154,7 @@ export function buildPlanPrompt({ job, root, resume = false, continued = false, 
     : '';
   const base = `You are running unattended inside the ForgeAi dashboard's "Make a short" box, as the PLANNER. Nobody can answer questions: decide for yourself. You do the thinking; another session builds the video from your plan right after you. You build nothing: no voice, no Blender, no render.
 
-First load the skill "forge-short" with the Skill tool and read it to the end, so that your plan fits what the builder can make.${o.route === 'unreal' || o.route === 'auto' ? ` Read ${R}/.claude/skills/forge-short/unreal.md too when the route is, or becomes, unreal: it overrides parts of the skill.` : ''}
+First load the skill "forge-short" with the Skill tool and read it to the end, so that your plan fits what the builder can make.${o.route === 'unreal' || o.route === 'auto' ? ` Read ${R}/.claude/skills/forge-short/unreal.md too when the route is, or becomes, unreal: it overrides parts of the skill.` : o.route === 'chain' ? ` Read ${R}/.claude/skills/forge-short/chain.md too: the route is chain, it overrides parts of the skill, and unreal.md does not apply. Leave "hook_text" empty; "reaction" names the main character's strongest reaction.` : ''}
 
 Request
 - Sentence: ${sentence ? JSON.stringify(sentence) : 'none. You pick the topic.'}
@@ -174,7 +174,7 @@ ${job.trendingReady ? `- What people watch right now: ${dir}/${TRENDING_FILE}. T
 
 Write two files, with the Write tool, inside your job folder ${dir}:
 1. ${dir}/plan/PLAN.md, for the builder to read: the topic in one line and why you chose it (what you saw in the numbers or the search); the route; the length; the one reaction the viewer should feel at the last line; three candidate openings and the one you kept (see "The opening" below); the hook text for frame 0; the full narration, word for word, in the script shape the skill asks for and inside its word count; a shot list with one line per shot (what is seen, framing size, what the person or subject does) that follows the skill's picture rules; the voice; the title, the tags and the first comment, each by the skill's rules; every real-world number in the script with where you checked it.
-2. ${dir}/${PLAN_FILE}, exactly this JSON shape: {"topic": "...", "route": "one of ${ROUTES.filter((r) => r !== 'auto').join(', ')}", "length": 30 or 60, "voice": "a voice id or auto", "title": "...", "tags": ["..."], "first_comment": "...", "hook_text": "...", "reaction": "...", "narration": ["sentence 1", "sentence 2"]}
+2. ${dir}/${PLAN_FILE}, exactly this JSON shape: {"topic": "...", "route": "one of ${ROUTES.filter((r) => r !== 'auto' && (r !== 'chain' || o.route === 'chain')).join(', ')}", "length": 30 or 60, "voice": "a voice id or auto", "title": "...", "tags": ["..."], "first_comment": "...", "hook_text": "...", "reaction": "...", "narration": ["sentence 1", "sentence 2"]}
 
 The opening. The first second decides the video: on this channel a video whose opening held under 45% of viewers never got a second push. Before you write the narration, write THREE different openings for your topic. Each one is: the frame 0 picture (what fills the frame, how close, what the body or subject is doing), the hook text on screen, and the first spoken sentence. Make them really different (another body part or angle, another first word, another feeling), not three wordings of one. Then judge each against the channel's own numbers: which already published opening with a high stayed_percent is it like, which with a low one? Would a viewer who sees only this frame, with the sound off, know what is happening and want the next second? Keep the best one, build the narration and shot 1 on it, and in PLAN.md list the two you dropped with one line each on why.
 
@@ -195,7 +195,7 @@ export function buildReviewPrompt({ job, root }) {
   return `You are running unattended inside the ForgeAi dashboard's "Make a short" box, as the REVIEWER. Nobody can answer questions: decide for yourself. Another model (${MODELS[o.model]}) has just built a ${o.length} second vertical short. You look at it before it becomes a draft and either pass it or send it back ONCE with up to ${MAX_FIXES} fixes. You build and change nothing.
 
 What to read (read-only; R = ${R})
-- The rules the video was built by: ${R}/.claude/skills/forge-short/SKILL.md${o.route === 'unreal' ? ` and ${R}/.claude/skills/forge-short/unreal.md (its section "Judge round, extra questions" is your checklist)` : ''}.
+- The rules the video was built by: ${R}/.claude/skills/forge-short/SKILL.md${o.route === 'unreal' ? ` and ${R}/.claude/skills/forge-short/unreal.md (its section "Judge round, extra questions" is your checklist)` : o.route === 'chain' ? ` and ${R}/.claude/skills/forge-short/chain.md (its section 8 is your checklist; unreal.md does not apply)` : ''}.
 - The video, as pictures (use the Read tool on each image; you cannot play the file and you cannot hear it):
   - ${dir}/review/open_0.jpg, open_1.jpg, open_2.jpg: the finished frames at 0 s, 0.5 s and 1 s. Look at these first and longest.
   - ${dir}/final_sheet.jpg: the whole video as a contact sheet, in order.
