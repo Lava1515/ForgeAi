@@ -10,6 +10,9 @@ import React, { createContext, useContext, useId } from 'react';
 
 const FieldContext = createContext(null);
 
+// The id of the Field's own <label>, or undefined outside a Field (Toggle uses it to keep both names).
+export const useFieldLabelId = () => useContext(FieldContext)?.labelId;
+
 export function useFieldControl(props = {}) {
   const field = useContext(FieldContext);
   const describedBy = [props['aria-describedby'], field?.describedBy].filter(Boolean).join(' ') || undefined;
@@ -28,10 +31,10 @@ export default function Field({ label, help, error, required = false, id, htmlFo
   const errorId = error ? `${controlId}-error` : null;
   const describedBy = [errorId, helpId].filter(Boolean).join(' ') || undefined;
   return (
-    <FieldContext.Provider value={{ id: controlId, describedBy, invalid: Boolean(error), required }}>
+    <FieldContext.Provider value={{ id: controlId, labelId: label ? `${controlId}-label` : undefined, describedBy, invalid: Boolean(error), required }}>
       <div className={`ui-field ${className}`}>
         {label && (
-          <label htmlFor={controlId} className={hideLabel ? 'sr-only' : 'block text-xs font-medium text-ink-300 mb-1.5'}>
+          <label id={`${controlId}-label`} htmlFor={controlId} className={hideLabel ? 'sr-only' : 'block text-xs font-medium text-ink-300 mb-1.5'}>
             {label}
             {required && <span aria-hidden="true" className="ml-0.5 text-danger-400">*</span>}
             {required && <span className="sr-only"> (required)</span>}

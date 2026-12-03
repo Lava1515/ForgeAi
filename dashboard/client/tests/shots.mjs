@@ -52,7 +52,7 @@ async function tryOpen(page, label, locator, name, closeKey = 'Escape') {
     await page.keyboard.press(closeKey);
     await page.waitForTimeout(300);
     // The channel switcher and the mobile menu do not close on Escape: load the page again so the next view starts clean.
-    await page.reload({ waitUntil: 'networkidle' }).catch(() => {});
+    await page.reload({ waitUntil: 'networkidle', timeout: 8000 }).catch(() => {}); // the log stream keeps the network busy: do not wait long
     await page.waitForTimeout(300);
     return true;
   } catch (e) {

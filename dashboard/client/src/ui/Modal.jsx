@@ -5,7 +5,7 @@
 //   onBeforeClose() - asked before Escape, the backdrop and the X close it; return false (or a promise of false) to keep it open
 //                     (use it for "you have unsaved changes"). It is not asked when the parent just sets open to false.
 //   layout 'simple' (default: padding, title, body, footer) | 'sheet' (header bar with icon, title, description and an X;
-//          a body that scrolls inside the panel; a footer bar that stays at the bottom - what ChannelModal, ProductModal and PublishYouTube use).
+//          a body that scrolls inside the panel; a footer bar that stays at the bottom - what ChannelModal and ProductModal use; the daily-limit box in PublishYouTube is the simple layout).
 //   Sheet only: icon (lucide component), description, headerSize 'md' | 'sm', showClose (default true), closeTestId (data-cy of the X),
 //               bodyClassName (default "p-6"; give your own padding/grid), footerAlign 'between' (default) | 'end', className (on the panel).
 //   Put data-autofocus on the element that should get focus first; otherwise the first field or button of the body does.

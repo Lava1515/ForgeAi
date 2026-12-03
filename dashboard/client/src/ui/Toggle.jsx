@@ -3,18 +3,21 @@
 //        aria-label (needed when there is no label), className.
 //   <Toggle checked={enabled} onChange={setEnabled} label="Auto release" />
 import React, { forwardRef, useId } from 'react';
-import { useFieldControl } from './Field.jsx';
+import { useFieldControl, useFieldLabelId } from './Field.jsx';
 
-const Toggle = forwardRef(function Toggle({ checked = false, onChange, label, disabled = false, className = '', ...rest }, ref) {
+const Toggle = forwardRef(function Toggle({ checked = false, onChange, label, disabled = false, invalid = false, className = '', ...rest }, ref) {
   const labelId = useId();
-  const field = useFieldControl(rest); // inside a Field: its id, help and error text
+  const field = useFieldControl({ ...rest, invalid }); // inside a Field: its id, help and error text
+  const fieldLabelId = useFieldLabelId();
+  // Named by the Field's label and by its own label, in that order, so neither is lost.
+  const labelledBy = [fieldLabelId, label ? labelId : null].filter(Boolean).join(' ') || undefined;
   return (
     <button
       ref={ref}
       type="button"
       role="switch"
       aria-checked={checked}
-      aria-labelledby={label ? labelId : undefined}
+      aria-labelledby={labelledBy}
       disabled={disabled}
       onClick={() => onChange?.(!checked)}
       className={`inline-flex items-center gap-2 rounded-lg text-xs text-ink-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
