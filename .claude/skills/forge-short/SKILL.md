@@ -41,7 +41,7 @@ and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where
 | teardown | One everyday thing and the part of it nobody can explain: why it has that odd part, how it protects you, what is inside | the thing is in every home and the reason is a surprise | read `.claude/skills/forge-short/teardown.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `blender-modeling`, `blender-animation`, `hard-surface` |
 | journey | One visible move, a running number, a scale flip at the end | the last number is hard to believe | `codebuilt-journey` |
 | history | One thing you can still see (a window, a wall, a room, an object) and the old rule, accident or blunder that made it | one small set can carry it and every date has a source | read `.claude/skills/forge-short/history.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `blender-modeling`, `environment-artist`, `set-dressing` (not `codebuilt-history`: it is only a note now) |
-| maps | Where a place is, how big it really is, an odd border | the map itself surprises | `codebuilt-maps` (it says how to import the map kit from `blender_worker/codebuilt/`) |
+| maps | One odd thing on the map (a border, a shape, a gap, a route) and why it is there | the viewer can point at it and one cause explains it | read `.claude/skills/forge-short/maps.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `codebuilt-maps` (the map kit's manual: how to import it from `blender_worker/codebuilt/`) |
 | chain | One real or possible problem solved step by step in one bright place, each fix causing the next problem, ending on a true fact (a test, owner 2026-12-03) | the subject gives four steps that each cause the next | read `.claude/skills/forge-short/chain.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10 |
 | unreal | An imagined what-if about "you": one impossible change, it looks like a gift and then costs you, it only gets worse, it loops | the change fits one line and each beat can be worse than the last | read `.claude/skills/forge-short/unreal.md` first; it overrides parts of sections 1, 2, 3 and 5 |
 
@@ -53,14 +53,13 @@ route your task names (what-if, teardown, ...) is never replaced by unreal.
 Route "chain" (owner, 2026-12-03, a test): only when your task names the route chain. Read
 `.claude/skills/forge-short/chain.md` before anything else; unreal.md does not apply to it. Auto never chooses chain.
 
-Routes "teardown" and "history" (rewritten 2026-12-04 from a study of what gets views): when your task names one
-of them, or Auto chooses it, read its file before anything else. Both use the text and sound rules of `chain.md`
+Routes "teardown", "history" and "maps" (rewritten 2026-12-04 from a study of what gets views): when your task
+names one of them, or Auto chooses it, read its file before anything else. All three use the text and sound rules of `chain.md`
 sections 5 and 6 (no title on screen, small low captions, louder master); nothing else of `chain.md` applies to them.
 
-Maps looked flat in the videos made so far. On a map route, put the map on a physical
-thing in a small lit set (a table map, a globe on a desk) and give the land real surface, or choose another route.
-On a map route, build the map with the map kit and import it the way `codebuilt-maps` says (the same `sys.path.insert(0,
-"C:/code/ForgeAi")` the examples use for `library`); do not draw country shapes by hand.
+On the maps route, build the map with the map kit and import it the way `codebuilt-maps` says (the same
+`sys.path.insert(0, "C:/code/ForgeAi")` the examples use for `library`); do not draw country shapes by hand. There is
+no comparison route: a size comparison is one beat inside a maps or journey video.
 
 A what-if may start from something imaginary or impossible (owner, 2026-11-21): "what if the Moon vanished", "what
 if people could breathe underwater", "what if it rained upward". Everyday what-ifs stay welcome; mix the two. Only
