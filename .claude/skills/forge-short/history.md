@@ -118,7 +118,7 @@ The story must pass all of these:
   hashtags, no all-capital words. Your own wording, never another channel's title.
 - **Description:** publishing keeps only the first sentence, so the first sentence names the thing, says it is
   shown as a 3D model, and names the main source, in 150 characters or fewer ("A 3D model of a London house
-  with bricked-up windows, after the window tax of 1696 (UK National Archives)."). The other sources follow and
+  with bricked-up windows, after the window tax (name of the main source)."). The other sources follow and
   stay in the draft.
 
 ## 5. Before you hand over: count these on the contact sheet and write them in the making-of
