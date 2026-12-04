@@ -103,6 +103,24 @@ The thing must pass all of these:
 - **The last picture is new:** the part alone in the light, or the thing back in use seen from where the answer
   is visible. Not the opening shot again.
 
+### Lessons from the first short made with this file (escalator side brushes, 2026-12-04)
+
+The question was a good one and the facts were right. The picture was not: a grey wall, grey steps, and a shoe
+built from scratch that read as a loaf of bread. Its author scored the look 5 and the reviewer could not tell it
+was an escalator in frame 0.
+
+- **Pick a thing you can build well in one session.** Hard, hand-sized things made of simple solids come out best
+  (a pen cap, a plug, a key, a ring-pull, a padlock, a zipper, a bottle cap). Soft or organic things (a shoe,
+  cloth, a hand, food) built from scratch do not read. A whole installation (an escalator, a lift, a revolving
+  door) is many times more work than a small thing and comes out grey and empty. Choose it only when the library
+  already has its main parts.
+- **A foot or a hand is a library person or `library.pov_hands`,** never a shape you model yourself.
+- **Frame 0 must show the thing's known outline.** A close-up of the odd part alone is a riddle. Start where the
+  viewer sees what the thing is and where the odd part sits on it, then go in within the first two seconds.
+- **Colour.** One strong colour behind the thing and one accent on the odd part. If the sheet is mostly grey,
+  it is not finished.
+- **Two captions never share a moment.** Check the frames around every fast sentence.
+
 ## 4. Text, sound, title
 
 - **Text:** as `chain.md` section 5 (no title, no hook text, no counter box; small sentence-case captions low in
