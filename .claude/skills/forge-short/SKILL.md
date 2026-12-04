@@ -146,7 +146,12 @@ Start from the worked example in `example-bees/` (the bee what-if: `timeline.py`
   `procedural-modeling` (rocks, roads, pipes and cables built in code), `vehicle-artist` (a car, plane, ship or train),
   `physics-sim` (things that fall, collide or break), `vfx-fx` (smoke, fire, sparks, dust). They were written for game
   work in a live Blender: take the sizes, values and order of work; skip what is about game engines, LODs, UVs, export
-  and MCP. A simulation is baked to keyframes in your build script, and the time limits of this skill still hold.
+  and MCP. Also skip: smoke and fire volume simulations (Mantaflow domains), soft-body and cloth simulations, Alembic,
+  USD and other disk caches, the compositor, scan cleanup, sculpting and baked image textures. Build smoke, fire,
+  sparks and dust from meshes, cards or geometry nodes that `pose(t)` moves. Rigid bodies only when every render
+  process gets the same motion: simulate once, save each object's position and rotation per frame to a file in your
+  job folder, and let `pose(t)` read it; `pose(t)` must not move those objects any other way. The time limits of this
+  skill still hold.
 - Camera: real travel in every shot, never a still with a zoom; a new shot or a new object state every 2 to 3 s.
   In vertical video the 36 mm sensor fits the frame height: frame width is distance x 20.25 / lens.
   Macro shots (10 to 20 cm from the thing) need f/16 to f/32 or almost nothing is sharp; f/2.8 to f/5.6 is for
