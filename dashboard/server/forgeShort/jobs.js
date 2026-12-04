@@ -180,7 +180,7 @@ export function createForgeShort({
     if (voice !== 'auto' && !voices().some((v) => v.id === voice)) throw new ForgeShortError(400, 'Unknown voice');
     if (route === 'auto' && defaults.route) route = defaults.route;
     if (TEST_ROUTES.includes(route)) { // the test routes make 30 s videos only (chain.md, kids.md)
-      if (!lengthAuto && length !== 30) throw new ForgeShortError(400, `The ${route} route makes 30 second videos`);
+      if (!lengthAuto && body.length !== undefined && body.length !== null && length !== 30) throw new ForgeShortError(400, `The ${route} route makes 30 second videos`); // a channel default of 60 is not an error: it becomes 30
       length = 30;
     }
     if (voice === 'auto' && defaults.voice && voices().some((v) => v.id === defaults.voice)) voice = defaults.voice;

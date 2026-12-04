@@ -3,7 +3,7 @@
 Written by `claude-pro · claude-fable-5-2`, 2026-12-04, after a fleet study of kids Shorts
 (`output/agent-jobs/routes-research-1204/web-kids.md`). The owner asked for a kids kind of video the same day; it
 goes to a new kids channel if the result is good. It is a test: a job uses this route only when its task names
-it, and Auto never chooses it.
+it or its channel's own default route is kids; the planner never chooses it by itself.
 
 This file overrides SKILL.md, and unreal.md and chain.md do not apply. Everything this file does not mention stays
 as SKILL.md says (job folder, voice step, timeline, render, encode, draft, making-of, last message, never upload).
@@ -15,11 +15,11 @@ pace, first frames and how answers are shown are our own design, not findings):
 
 - The kids Shorts with the most views that we could make are one-idea choice games for small children: "soft or
   hard?", "sink or float?", "which one fits?". Toddler Zoo's games of 21 to 33 seconds reached 26 to 63 million
-  views in November 2026.
+  views in November 2026. That channel has recurring characters and we have none, so do not expect its numbers.
 - Counting and colours get views too, mostly as songs with characters. We have no singing voice and no character,
   so ours is a spoken count with real things.
-- Facts and "why" videos for children got few views where we looked (hundreds to about 20 thousand). A "why"
-  video is allowed here but it is the weakest kind.
+- Facts and "why" videos for children got few views where we looked (hundreds to about 20 thousand), so this
+  route does not make them.
 - Not possible for us: nursery rhymes and songs, a recurring character with a face and a voice, licensed
   characters, real children.
 - YouTube's quality rules for kids content apply to Shorts. It lists as low quality: heavy promotion, bad examples
@@ -30,13 +30,12 @@ pace, first frames and how answers are shown are our own design, not findings):
 
 ## 1. Pick the kind and the idea
 
-The sentence may name the kind (choice, count, why). If it names none, pick choice.
+The sentence may name the kind (choice, count). If it names none, pick choice.
 
 | Kind | What it is | Ages | Ends on |
 |---|---|---|---|
 | choice | One question with two answers, asked of three or four things one after another (soft or hard, sink or float, big or small, heavy or light, which hole fits) | 2 to 5 | all the things in their right places, named once more |
 | count | Things arrive one by one and are counted, to 5 or to 10 | 2 to 5 | the whole count said once more, then the first picture again |
-| why | One everyday "why" shown with one thing on a table (why ice floats, why a shadow grows) | 5 to 8 | the answer in one sentence a child can repeat |
 
 The idea must pass all of these:
 1. One idea. A child of three could say what the game is after watching once.
@@ -48,19 +47,23 @@ The idea must pass all of these:
 5. No people at all (the library has only adults, and they cannot smile). No animal made to talk or act like a
    person. A toy duck or a toy cat as a thing on the table is fine.
 6. No brand, logo, known character or toy that looks like one. Nothing to buy.
-7. It is not an idea already in `output/drafts/*/metadata.json`, and it differs from the last two kids drafts in
+7. Nothing frightening or sad: no thing in danger, lost, broken or hurt, no chase, no dark place. Numbers go up
+   to 10 and no further.
+8. No bad example: no waste (food thrown or smashed), no trick played on anyone, no showing off, no unkind
+   word, no sweets as a prize. No "experts say", no claim about health or safety.
+9. It is not an idea already in `output/drafts/*/metadata.json`, and it differs from the last two kids drafts in
    the question, the place and the colours, not only in the objects.
 
 ## 2. Facts first, even here
 
-SKILL.md section 2 applies. For a choice or why video the fact table lists every thing with its answer and a
+SKILL.md section 2 applies. For a choice video the fact table lists every thing with its answer and a
 source you opened (a science museum, a school science page, an encyclopedia). When a physics simulation and the
 real world disagree, the real world wins: do not let a block sink because the simulation made it sink. Counts and
 colours must be exactly right in every frame: count the things on the contact sheet.
 
 ## 3. The script
 
-- 35 to 55 words for the choice and count kinds, 50 to 70 for why. The video is 25 to 35 seconds: on this route
+- 35 to 55 words. The video is 25 to 35 seconds: on this route
   the length check of SKILL.md section 9 is "between 25 and 35 s". 60 s is not made on this route.
 - Words of one or two syllables that a three-year-old knows. Short sentences of one to five words. Present tense.
 - **Line one is the question or the invitation**, and the voice starts within 0.3 s: "Soft, or hard?" "Let's count
@@ -68,7 +71,6 @@ colours must be exactly right in every frame: count the things on the contact sh
 - **Choice:** for each thing: show it, ask ("Is it soft?"), leave a pause, then answer ("Yes! Soft."). Let the
   child answer the third or fourth thing: ask, and wait a full second before the answer.
 - **Count:** the number, then a pause, for each thing. At the end the whole count once more, in one breath.
-- **Why:** the question, what we see happen, the answer in one short sentence, the answer once more.
 - Repeat the key words; that is the point. No joke a small child cannot follow, no "wow, amazing", no baby talk,
   no shouting.
 - **Never:** "subscribe", "like", "comment", "ask your parents", a web address, a question about the child's
@@ -83,11 +85,13 @@ before the next sentence); never stretch the audio.
 
 ## 5. The picture
 
-- **One bright table or floor, one camera move at a time.** A plain soft backdrop in one colour (cream, sky
+- **One bright table or floor, one camera move at a time.** This replaces SKILL.md's "real sky or room" and
+  "blurred things behind the set": a plain soft backdrop in one colour (cream, sky
   blue, soft yellow), one soft key light and a fill, no dark corners, no hard shadows on the things.
 - **Big simple things in clear colours**, each at least a sixth of the frame height, with soft bevels and real
-  materials (wood grain, rubber, cloth, water you can see through). Library models where they fit (apple, lemon,
-  lime, rubber duck, ball, table, stool); the rest built from simple solids. Not grey, not glossy black.
+  materials (wood grain, rubber, cloth, water you can see through). Library models where they fit (`food_apple_01`,
+  `lemon`, `food_lime_01`, `rubber_duck_toy`, a table, a stool); the rest built from simple solids (a toy ball is a
+  plain sphere you build: the library's only ball is a stitched baseball). Not grey, not glossy black.
 - **Frame 0 shows the whole game:** the things, and the two places they can go (two bowls, a tank of water, a
   shelf with holes). Nothing hidden, no title.
 - **Slow and steady.** One thing happens at a time, on the spoken word. A change about every 2 to 3 seconds,
@@ -115,8 +119,8 @@ As SKILL.md section 7 with these changes:
 - A gentle bed from `music/` (`sfx.beds()`: choose a playful or wonder one, never dark, tense or hard), 18 dB
   under the voice as always.
 - One soft sound for each thing that arrives and one for each answer (`pop`, `ding`, `sparkle`, `splash`,
-  `bubbles`, `boing`, `thud` from `sfx.kinds()`); 8 to 14 effects in the video. For a count, play the same soft
-  sound a little higher for each number.
+  `bubbles`, `boing`, `thud` from `sfx.kinds()`); 8 to 14 effects in the video. For a count, use the same
+  kind of soft sound for every number (the kit has no pitch change; do not synthesize tones).
 - Never: alarm, boom, crack, glitch, growl, heartbeat, scream-like or sudden loud sounds, risers, sub drops. No
   effect louder than the voice average.
 
@@ -128,12 +132,14 @@ As SKILL.md section 7 with these changes:
 - Tags: 5 to 8 plain ones (the idea, the things, "toddler learning", "preschool"). No stuffing.
 - Description: one true sentence about what the child sees and learns. No link, no request.
 - `first_comment`: leave it empty. A made-for-kids video has no comments.
-- Add to `publish.json`: `"route": "kids"` and `"made_for_kids": true`. The second is a note for the owner: when
-  he publishes this video the audience must be set to "made for kids", on a kids channel.
+- Add to `publish.json`: `"route": "kids"` and `"made_for_kids": true`. The second is kept with the draft as a
+  note. It does not set anything on YouTube: the dashboard cannot yet make a draft on a made-for-kids channel, and
+  its Publish box starts with "made for kids" unticked. Say in your last message that the owner must tick it.
 
 ## 9. Before you hand over: check these on the contact sheet and write them in the making-of
 
-1. The kind, the one idea, and the ages.
+1. The kind and the one idea. (Do not score the look against `example-bees/final_sheet.jpg`: this route is
+   meant to be plain, bright and slow.)
 2. Every thing on screen, its answer, and the source that says so. For a count: the number of things in each
    frame of the sheet equals the numeral.
 3. Frame 0 shows the whole game; no text other than the numeral of a count. The last picture is the first again.
