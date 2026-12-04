@@ -11,7 +11,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 export const CRAFT_SKILLS = Object.freeze(['blender-materials', 'blender-lighting', 'cinematic-camera', '3d-animation-director', 'lookdev',
-  'set-dressing', 'hard-surface', 'prop-artist', 'blender-cameras', 'shorts-video-director']);
+  'set-dressing', 'hard-surface', 'prop-artist', 'blender-cameras', 'shorts-video-director',
+  // 2026-12-04, for the teardown and history routes: how to build walls, openings and mechanism parts in code, drivers and easing, real building sizes.
+  'blender-modeling', 'blender-animation', 'environment-artist']);
 
 const slash = (p) => String(p).replace(/[\\]/g, '/');
 

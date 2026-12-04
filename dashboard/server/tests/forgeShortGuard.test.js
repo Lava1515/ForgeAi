@@ -232,7 +232,7 @@ test('the prompt names each craft skill file, says to read them, and asks for fu
   const files = craftSkillFiles({ roots: [SKILLS, 'D:/second'], exists: (f) => have.has(f) });
   assert.deepEqual(files.map((f) => f.name), ['blender-materials', 'blender-lighting', 'lookdev']);
   assert.deepEqual(skillZonesOf(files).sort(), ['C:/Users/Lava/.claude/skills', 'D:/second']);
-  assert.equal(CRAFT_SKILLS.length, 10);
+  assert.equal(CRAFT_SKILLS.length, 13);
   const prompt = buildPrompt({ job, root: ROOT, craftSkills: files });
   for (const f of files) assert.ok(prompt.includes(`- ${f.name}: ${f.file}`), f.name);
   assert.match(prompt, /Skill tool cannot load them, so read them with the Read tool/);
