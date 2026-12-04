@@ -407,7 +407,7 @@ export function createForgeShort({
       const plan = readJson(path.join(dirOf(job), PLAN_FILE));
       if (plan && typeof plan === 'object') {
         if (job.options.lengthAuto && LENGTHS.includes(plan.length)) job.options.length = TEST_ROUTES.includes(job.options.route) ? 30 : plan.length;
-        if (job.options.route === 'auto' && typeof plan.route === 'string' && ROUTES.includes(plan.route) && plan.route !== 'auto' && !NAMED_ROUTES.includes(plan.route)) job.options.route = plan.route; // chain and kids are test routes: only a job that names it uses it
+        if (job.options.route === 'auto' && typeof plan.route === 'string' && ROUTES.includes(plan.route) && plan.route !== 'auto' && !NAMED_ROUTES.includes(plan.route)) job.options.route = plan.route; // chain, kids and math are named-only routes: only a job that names one uses it
         job.planDone = true; job.planSummary = resultText.slice(0, 1500);
       } else job.warnings = [...(job.warnings ?? []), 'The planner ended without a readable plan; the builder chooses the topic itself.'];
       job.phase = 'build'; job.sessionId = undefined; job.freshTried = undefined; job.endedAt = undefined;
