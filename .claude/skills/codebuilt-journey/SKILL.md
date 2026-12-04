@@ -60,8 +60,8 @@ It has vivid measurements and a scale flip, but no one is trying to do anything 
 
 Source: `output/agent-jobs/routes-research-1204/web-maps-comparison-scale.md` (titles and view counts; no video was watched).
 
-- What got views is a route with a running number and something in the way ("can you walk from ... to ...", a 275-day cruise, the longest flight against the shortest: 13 to 19 million on one all-Shorts channel). The same kind of question also got 918 views, so the shape alone does not carry a video.
-- Bare falling and depth videos did poorly where we found them (15 to 50 thousand on a 9 million subscriber channel). A fall or a depth needs the story fields above (who, want, turn) or it is a list.
+- What got views is a route with a running number and something in the way ("can you walk from ... to ...", a 275-day cruise: 13 to 19 million on one all-Shorts channel; the longest flight against the shortest: 12.8 million on another). The same kind of question also got 918 views, so the shape alone does not carry a video.
+- Bare falling and depth videos did poorly where we found them (most at 15 to 50 thousand on a 9 million subscriber channel, a few near 900 thousand). A fall or a depth needs the story fields above (who, want, turn) or it is a list.
 - The move may be a route on a map. Build the map as the forge-short `maps.md` says (a physical map in a small lit place, the route drawn from real coordinates) and keep this guide's counter and turn.
 - A size line-up is not a video. Use one comparison as one beat.
 - A number you worked out yourself is marked "computed" in the fact table, with the arithmetic.

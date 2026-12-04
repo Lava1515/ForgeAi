@@ -19,9 +19,9 @@ videos, so nothing here is about what a first frame looks like):
 
 - GeoGlobeTales (2.1 million subscribers, almost only Shorts) got 35.6 million on why Chile is long and thin, 35.6
   million on a belt of trees across the Great Plains, 31.9 million on a border that bends round a lighthouse, and
-  15.5 million on the date line. Its overview Shorts ("the regions of Asia") sit near 3 million, a tenth of that.
+  15.5 million on the date line, and 12.8 million on the longest flight against the shortest. Its overview Shorts ("the regions of Asia") sit near 3 million, a tenth of that.
 - Geo Motion (217 thousand subscribers, joined 2024-09-29, only Shorts) got 13 to 19 million on route questions
-  with a number ("can you walk from ... to ...", a 275-day cruise, the longest flight against the shortest). The
+  with a number ("can you walk from ... to ...", a 275-day cruise). The
   same kind of question got 918 views another time: the shape alone does not carry a video.
 - True size is a smaller winner (1 to 2.5 million). Size line-ups on their own did poorly as Shorts even on the
   biggest comparison channel (16 to 69 thousand), so there is no comparison route: a size comparison is one beat
@@ -60,14 +60,14 @@ The subject must pass all of these:
 
 - 80 to 100 words. The video may run 30 to 40 s: on this route the length check of SKILL.md section 9 is "between
   30 and 40 s". 60 s only when the task names it.
-- **Line one is the odd thing, as a statement or a short question, and names the place:** "This border walks
-  around one lighthouse." No "did you know", no greeting. The voice starts within 0.1 s.
+- **Line one is the odd thing, as a statement or a short question, and names the place:** "The border between Sweden and Finland walks around one lighthouse." No "did you know", no greeting. The voice starts within 0.1 s.
 - **Then four beats.**
   1. Where it is and one number (a size, a length, a year).
   2. What people wanted there: who, and what they tried. Joined with "so" and "but".
   3. The turn, in eight words or fewer: what stopped them or surprised them.
   4. The reason or the fix, with its year.
-- **The last line gives the pay-off number and answers line one.** No open question, no "follow for more".
+- **The last line answers line one, with the pay-off number when the kind has one** (the gap kind may end on
+  what it means for someone standing there today). No open question, no "follow for more".
 - Present tense for the map as it is, past tense for what was done. Words a twelve-year-old knows.
 - Write three different first lines, keep the one that shows the most in the fewest words, and say in the
   making-of which you dropped.
@@ -78,12 +78,27 @@ The subject must pass all of these:
   title. The world view may appear for at most one second, later, to show where on Earth, and then `maps.fly`
   goes back down. (This replaces "use the world view for the first second" in `codebuilt-maps`. It is our design
   choice: the study could not see first frames.)
-- **The map is a physical thing in a small bright place**, not a diagram: a table map under a lamp with a blurred
-  room behind it, a globe on a desk (`sets/globe`), or the land as a raised model on a floor. Build the table edge,
-  the lamp and the room around the map at the map's own size; do not rescale the kit. Low camera, 20 to 45 degrees
-  above the surface, so the lifted country, the walls of the coast and the things on the map have height. A
-  straight-down view is allowed for one shot of at most 2 seconds.
-- **One place.** The camera travels over the same map (push in, slide along the border, rise once, come back). At
+- **The map is a physical thing on a table, not a diagram.** How to get there with the kit as it is:
+  - Build the region, not the world: `world_map.build(..., bbox=(lon0, lat0, lon1, lat1))`. The kit then clips the
+    sea to that crop, so the map is a slab with edges. Without `bbox` the sea plane is about nine times the map's
+    width and cuts through anything you put around it.
+  - Choose the map's size with `scale=` in `world_map.build`. Do not scale the kit's objects after they are built.
+  - Put a table top under the slab (wood or stone, a little larger than the crop) and something soft and blurred
+    far behind it (a backdrop wall, a window shape, a shelf of library models) for depth. Leave the set open above:
+    no ceiling and no wall between the kit's sun and the map, or the map goes dark.
+  - Keep the kit's lights and add your own key light from the side and a rim from behind, because the kit's sun
+    sits behind a low camera's shoulder and flattens the relief.
+  - Low camera: `wm.view(..., tilt=20 to 45)`; tilt is degrees above the table (90 is straight down). Check that
+    the top of the frame shows your backdrop and not empty world colour. A straight-down view is allowed for one
+    shot of at most 2 seconds.
+  - `sets/globe` is a space scene (a dark dome, stars, strong space lights), not a desk globe. Use it only for a
+    one-second "where on Earth" view from space, with `h["lonlat"]` for markers; do not put it in a room.
+- **Too small for the map.** At the default scale one kilometre is about 0.0006 units, so anything under a few
+  tens of kilometres (a lighthouse island, a village split by a border) cannot be drawn on the map itself. Either
+  pick a subject big enough, or build that thing as its own small model on the same table, with the border as a
+  line drawn across it from the source's coordinates, and move between the map and the model. That model is the one
+  second place this route allows; say so under honest limits.
+- **One place** (plus the close-up model above when the subject needs it). The camera travels over the same map (push in, slide along the border, rise once, come back). At
   most 6 hard cuts in 30 s; count them on the contact sheet. Something new every 2 to 3 seconds: a country lifts
   or takes colour, a line is drawn, a marker lands, a model piece moves.
 - **What the kit does not draw, you draw from real coordinates.** Take longitude and latitude points from your
@@ -107,7 +122,8 @@ The subject must pass all of these:
 - **Text:** as `chain.md` section 5 (no title, no hook text; small sentence-case captions low in the frame), with
   two additions. Place names are small labels stuck to saved 3D points, as `codebuilt-maps` says, at most two on
   screen, each on the spoken word. The route kind may show its running distance as one small number with its
-  unit, placed as SKILL.md section 6 places a counter; the other kinds show a number only when it is spoken.
+  unit, in the font and safe area SKILL.md section 6 gives the counter (the place on screen as in
+  `example-bees/overlay.py`); the other kinds show a number only when it is spoken.
 - **Sound:** as `chain.md` section 6 (the louder master, fewer and real sounds from the kit).
 - **Title:** `codebuilt-publish` applies, with these: 4 to 9 words, one emoji at the end, the odd thing and the
   place without the reason ("Why this border bends around one lighthouse" is fine). No hashtags, no all-capital
@@ -121,6 +137,6 @@ The subject must pass all of these:
 3. Hard cuts: 6 or fewer. Seconds of straight-down view: 2 or fewer. Seconds of world view: 1 or fewer.
 4. Everything drawn that the kit does not draw, with the coordinates' source.
 5. The fact table, with "computed" numbers and their arithmetic.
-6. The line that answers line one, and its number.
+6. The line that answers line one, and its number when the kind has one.
 7. How this video differs from the last two map drafts (continent, kind, room, colours).
 8. Loudness (LUFS and true peak), and the bed against the voice (dB).
