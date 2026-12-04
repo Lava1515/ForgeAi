@@ -37,10 +37,10 @@ and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where
 
 | Route | What it is | Works best when | Also load |
 |---|---|---|---|
-| what-if | One change, then time passes in one small place | it touches the viewer's food, money, sleep, safety | `codebuilt-script`, `codebuilt-direction` |
-| teardown | One everyday thing and the part of it nobody can explain: why it has that odd part, how it protects you, what is inside | the thing is in every home and the reason is a surprise | read `.claude/skills/forge-short/teardown.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `blender-modeling`, `blender-animation`, `hard-surface` |
-| journey | One visible move, a running number, a scale flip at the end | the last number is hard to believe | `codebuilt-journey` |
-| history | One thing you can still see (a window, a wall, a room, an object) and the old rule, accident or blunder that made it | one small set can carry it and every date has a source | read `.claude/skills/forge-short/history.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `blender-modeling`, `environment-artist`, `set-dressing` (not `codebuilt-history`: it is only a note now) |
+| what-if | One change, then time passes in one small place | it touches the viewer's food, money, sleep, safety | `codebuilt-script`, `codebuilt-direction`; `physics-sim` or `vfx-fx` when something falls, breaks, burns or smokes |
+| teardown | One everyday thing and the part of it nobody can explain: why it has that odd part, how it protects you, what is inside | the thing is in every home and the reason is a surprise | read `.claude/skills/forge-short/teardown.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `blender-modeling`, `blender-animation`, `hard-surface`, `realistic-style` |
+| journey | One visible move, a running number, a scale flip at the end | the last number is hard to believe | `codebuilt-journey`; `vehicle-artist` when the thing that moves is a vehicle |
+| history | One thing you can still see (a window, a wall, a room, an object) and the old rule, accident or blunder that made it | one small set can carry it and every date has a source | read `.claude/skills/forge-short/history.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `blender-modeling`, `environment-artist`, `set-dressing`, `realistic-style` (not `codebuilt-history`: it is only a note now) |
 | maps | One odd thing on the map (a border, a shape, a gap, a route) and why it is there | the viewer can point at it and one cause explains it | read `.claude/skills/forge-short/maps.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `codebuilt-maps` (the map kit's manual: how to import it from `blender_worker/codebuilt/`) |
 | chain | One real or possible problem solved step by step in one bright place, each fix causing the next problem, ending on a true fact (a test, owner 2026-12-03) | the subject gives four steps that each cause the next | read `.claude/skills/forge-short/chain.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10 |
 | unreal | An imagined what-if about "you": one impossible change, it looks like a gift and then costs you, it only gets worse, it loops | the change fits one line and each beat can be worse than the last | read `.claude/skills/forge-short/unreal.md` first; it overrides parts of sections 1, 2, 3 and 5 |
@@ -141,6 +141,17 @@ Start from the worked example in `example-bees/` (the bee what-if: `timeline.py`
   them): with the Skill tool when they are in your skill list; when your task message gives file paths for them, read those
   files with Read instead: `blender-materials`, `blender-lighting`, `cinematic-camera`,
   `3d-animation-director`, `lookdev`, `set-dressing`, `blender-modeling`, `blender-animation`. Say in the making-of which you loaded.
+  Six more, each only when the scene has that thing: `realistic-style` (a real object or room: its tables of real sizes and
+  surface values), `geometry-nodes` (many small things on a surface: stones, grass, debris; its scatter numbers),
+  `procedural-modeling` (rocks, roads, pipes and cables built in code), `vehicle-artist` (a car, plane, ship or train),
+  `physics-sim` (things that fall, collide or break), `vfx-fx` (smoke, fire, sparks, dust). They were written for game
+  work in a live Blender: take the sizes, values and order of work; skip what is about game engines, LODs, UVs, export
+  and MCP. Also skip: smoke and fire volume simulations (Mantaflow domains), soft-body and cloth simulations, Alembic,
+  USD and other disk caches, the compositor, scan cleanup, sculpting and baked image textures. Build smoke, fire,
+  sparks and dust from meshes, cards or geometry nodes that `pose(t)` moves. Rigid bodies only when every render
+  process gets the same motion: simulate once, save each object's position and rotation per frame to a file in your
+  job folder, and let `pose(t)` read it; `pose(t)` must not move those objects any other way. The time limits of this
+  skill still hold.
 - Camera: real travel in every shot, never a still with a zoom; a new shot or a new object state every 2 to 3 s.
   In vertical video the 36 mm sensor fits the frame height: frame width is distance x 20.25 / lens.
   Macro shots (10 to 20 cm from the thing) need f/16 to f/32 or almost nothing is sharp; f/2.8 to f/5.6 is for
