@@ -9,7 +9,7 @@ export function clock(ms) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
 }
 
-export const ROUTE_LABELS = Object.freeze({ auto: 'Auto', unreal: 'Unreal what-if', 'what-if': 'What if', teardown: 'Teardown', journey: 'Journey', history: 'History', maps: 'Maps', chain: 'Chain story (test)', kids: 'Kids (test)' });
+export const ROUTE_LABELS = Object.freeze({ auto: 'Auto', unreal: 'Unreal what-if', 'what-if': 'What if', teardown: 'Teardown', journey: 'Journey', history: 'History', maps: 'Maps', chain: 'Chain story (test)', kids: 'Kids (test)', math: 'Funny math (test)' });
 export const MODEL_LABELS = Object.freeze({ sonnet: 'Sonnet', opus: 'Opus', fable: 'Fable' });
 export const THINKER_LABELS = Object.freeze({ opus: 'Opus thinks first', fable: 'Fable thinks first', sonnet: 'Sonnet thinks first', none: 'Off (the builder decides)' });
 
