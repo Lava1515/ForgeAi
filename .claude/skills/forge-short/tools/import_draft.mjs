@@ -20,6 +20,8 @@ if (typeof v.description === 'string' && v.description.trim()) meta.listing_copy
 // The question the channel posts as its own first comment once the video is public (routes/firstComment.js).
 if (typeof v.first_comment === 'string' && v.first_comment.trim()) meta.listing_copy.first_comment = v.first_comment.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
 meta.generation_details.handmade = { made_by_hand: true, author_model: v.by, made_on: v.made, outside_pipeline: true, skill: 'forge-short', licence_cautions: [], record: 'report.json' };
+// The kind of video (the skill's route), so results can later be compared by kind. Internal only.
+if (typeof v.route === 'string' && /^[a-z][a-z-]{1,19}$/.test(v.route.trim().toLowerCase())) meta.generation_details.handmade.route = v.route.trim().toLowerCase();
 fs.writeFileSync(file, `${JSON.stringify(meta, null, 2)}\n`);
 const check = verifyCodebuiltDraft({ meta, folder });
 console.log(res.created ? 'CREATED' : 'EXISTS', res.draftId, '|', meta.listing_copy.title, '|', meta.social.duration_seconds, 's | check', JSON.stringify(check));

@@ -6,8 +6,8 @@ description: Make one finished vertical short (30 or 60 s) by hand from a single
 # forge-short: one author, one finished short
 
 Written by `claude-pro · claude-fable-5-2`, 2026-11-21, from the eight hand-built shorts of 2026-11-20/21 that the
-owner called perfect. The ForgeAi pipeline does not run: no dashboard job, no job runner. You build the video
-yourself and hand it over as a draft. The owner sends it.
+owner called perfect. You build the whole video yourself in one session and hand it over as a draft; the owner
+sends it. The dashboard's "Make a short" page starts you the same way, sometimes with a planner's plan to follow.
 
 ## What you get and what you give back
 
@@ -38,9 +38,9 @@ and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where
 | Route | What it is | Works best when | Also load |
 |---|---|---|---|
 | what-if | One change, then time passes in one small place | it touches the viewer's food, money, sleep, safety | `codebuilt-script`, `codebuilt-direction` |
-| teardown | One everyday object taken apart | the object is in every home | read `teardown.md` in this folder; `hard-surface`, `prop-artist` (not `codebuilt-teardown`: it is the pipeline's stealth-jet guide) |
+| teardown | One everyday thing and the part of it nobody can explain: why it has that odd part, how it protects you, what is inside | the thing is in every home and the reason is a surprise | read `.claude/skills/forge-short/teardown.md` first; it overrides parts of sections 3, 5, 6, 7, 9 and 10; `hard-surface`, `prop-artist` |
 | journey | One visible move, a running number, a scale flip at the end | the last number is hard to believe | `codebuilt-journey` |
-| history | A true moment with a sourced date, place and number | one object or place can carry it | `codebuilt-history`, `historical-worlds` |
+| history | One thing you can still see (a window, a wall, a room, an object) and the old rule, accident or blunder that made it | one small set can carry it and every date has a source | read `.claude/skills/forge-short/history.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `historical-worlds`, `set-dressing` (not `codebuilt-history`: it is only a note now) |
 | maps | Where a place is, how big it really is, an odd border | the map itself surprises | `codebuilt-maps` (it says how to import the map kit from `blender_worker/codebuilt/`) |
 | chain | One real or possible problem solved step by step in one bright place, each fix causing the next problem, ending on a true fact (a test, owner 2026-12-03) | the subject gives four steps that each cause the next | read `.claude/skills/forge-short/chain.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10 |
 | unreal | An imagined what-if about "you": one impossible change, it looks like a gift and then costs you, it only gets worse, it loops | the change fits one line and each beat can be worse than the last | read `.claude/skills/forge-short/unreal.md` first; it overrides parts of sections 1, 2, 3 and 5 |
@@ -53,7 +53,11 @@ route your task names (what-if, teardown, ...) is never replaced by unreal.
 Route "chain" (owner, 2026-12-03, a test): only when your task names the route chain. Read
 `.claude/skills/forge-short/chain.md` before anything else; unreal.md does not apply to it. Auto never chooses chain.
 
-Teardown and what-if came out strongest; maps and history looked flat. On a map route, put the map on a physical
+Routes "teardown" and "history" (rewritten 2026-12-04 from a study of what gets views): when your task names one
+of them, or Auto chooses it, read its file before anything else. Both use the text and sound rules of `chain.md`
+sections 5 and 6 (no title on screen, small low captions, louder master); nothing else of `chain.md` applies to them.
+
+Maps looked flat in the videos made so far. On a map route, put the map on a physical
 thing in a small lit set (a table map, a globe on a desk) and give the land real surface, or choose another route.
 On a map route, build the map with the map kit and import it the way `codebuilt-maps` says (the same `sys.path.insert(0,
 "C:/code/ForgeAi")` the examples use for `library`); do not draw country shapes by hand.
@@ -209,7 +213,7 @@ this folder through `tools/sfx.py` (host python; read its top comment), the way 
 ## 10. Title, tags, draft
 
 Load `codebuilt-publish` for how to word a title and tags; where it differs from this skill (it says the draft
-code writes the description), this skill wins. Write `publish.json`: `title` (what the viewer gets, under 70 characters, no
+code writes the description), this skill wins. Write `publish.json`: `route` (the route you built, one word from the table in section 1; it is kept with the draft so results can be compared by kind), `title` (what the viewer gets, under 70 characters, no
 clickbait the video does not pay off), `description` (two or three sentences plus the sources; the first sentence
 must stand alone, because publishing keeps only that one), `tags` (8 to 12), `first_comment` (2026-11-26: one
 question about the video that a viewer can answer in a few words, under 100 characters, like "Which sense would
