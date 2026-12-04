@@ -117,6 +117,26 @@ The subject must pass all of these:
   highlight colour from the last map drafts.
 - **The last picture** is the odd thing again from a new angle, with the pay-off number.
 
+### Lessons from the first maps short (Samoa and the date line, 2026-12-04)
+
+It followed this file and still looked like a board game: flat one-colour island slabs on a flat blue grid, a dark
+brown room, and a first frame that was mostly empty sea. Its own author scored the hook 6. Do better on these:
+
+- **Fill frame 0 with the subject.** The odd thing and the two places it concerns together cover at least half the
+  frame height. If the places are far apart on the map, start closer and lower, or start on one of them with the
+  line running through the frame.
+- **Land must look like land.** A place you build yourself (an island too small for the kit) gets height, a
+  pale beach rim, green and rock colour by height with noise and bump, not one flat colour. Give two places
+  different shapes, not different paint.
+- **The sea is a surface.** Deeper blue away from land, a lighter shelf near the coast, a fine wave bump; a grid
+  only as faint lines, or none.
+- **A bright place.** A light backdrop (a pale wall, a window glow), a light wooden table, warm key light. No dark
+  brown or black behind the map: it fills a third of a low shot.
+- **Never let the table edge or the backdrop fill more than a quarter of the frame.** If a low shot shows mostly
+  wood, raise the camera or move in.
+- **Show the idea in the picture, not in a label.** Two sides of a line that differ in light (a warm side and a
+  cool side) say "two days" before any word does.
+
 ## 4. Text, sound, title
 
 - **Text:** as `chain.md` section 5 (no title, no hook text; small sentence-case captions low in the frame), with
