@@ -9,6 +9,10 @@ Optional kit of the forge-short skill (route "maps"). Use it only when the narra
 
 Avoid current wars and disputed borders. The shapes are Natural Earth's default boundaries, not anyone's official line. `Country.disputed` is true where Natural Earth marks a place Disputed or Indeterminate (for example Kosovo, Western Sahara, Palestine, Israel, Falkland Is., Siachen Glacier, Antarctica) and for Taiwan, Somaliland and N. Cyprus: do not feature, highlight or compare them. Never claim a border is right or final; say what the picture shows.
 
+> 2026-12-04: this skill is the map kit's manual. What video to make with it is in `.claude/skills/forge-short/maps.md`
+> (one odd thing on the map, shown on a physical map in a small lit place). Where the two differ, `maps.md` wins: in
+> particular the odd thing is in frame 0, and the world view gets at most one second, later.
+
 ## Where the kit is
 
 The kit lives in the repository, `C:/code/ForgeAi/blender_worker/codebuilt/`. A forge-short job does not copy it: the
@@ -92,7 +96,7 @@ The `globe` set uses the bundled Natural Earth relief raster by default, with it
 
 ## One new thing per phrase
 
-Winning map Shorts land something new on the map with every spoken phrase: a country fill (`set_color`, `highlight`), a label, a route segment, a marker (`ping`), or a zoom to the next place (`maps.fly`). Drive each one from the measured time of the word that names it. A held camera on a map where fills and labels keep landing counts as change; a static shot of an unlabelled shape does not.
+Land something new on the map with every spoken phrase: a country fill (`set_color`, `highlight`), a label, a route segment, a marker (`ping`), or a zoom to the next place (`maps.fly`). Drive each one from the measured time of the word that names it. A held camera on a map where fills and labels keep landing counts as change; a static shot of an unlabelled shape does not.
 
 ## Cost
 

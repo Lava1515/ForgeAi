@@ -13,7 +13,7 @@ Use this format only when the forge-short route is `journey`. Loaded by the forg
 - Follow one visible move through most of the video. It may continue for 14 seconds without a cut.
 - Put a running number on screen from the first seconds. It measures the move and only moves one way.
 - End with a number that flips the scale: a large thing feels tiny, or a tiny thing feels huge.
-- Change the picture within 3 seconds. Make it work on mute. Use two to four comparisons as labels along the move. Return to the opening in the last frame when that makes a natural loop.
+- Change the picture within 3 seconds. Make it work on mute. Use at most two comparisons as labels along the move. Return to the opening in the last frame when that makes a natural loop.
 - Use one to three scenes. Keep the same physical thing visible as the move continues.
 
 ## Script and evidence
@@ -55,3 +55,16 @@ Use this comparison-only script as a negative example:
 > This is Earth. Nearly thirteen thousand kilometers wide. Everyone you have met lives on it. Neptune is almost four times wider. Jupiter, eleven times. Then the Sun. A hundred and nine Earths, side by side. Hollow it out, and over a million Earths fit inside. Find Earth. There. Everything you have ever known.
 
 It has vivid measurements and a scale flip, but no one is trying to do anything and nothing stops, fails, or surprises. Do not copy that structure by simply lining up comparisons.
+
+## Added 2026-12-04, from a study of journey and route Shorts
+
+Source: `output/agent-jobs/routes-research-1204/web-maps-comparison-scale.md` (titles and view counts; no video was watched).
+
+- What got views is a route with a running number and something in the way ("can you walk from ... to ...", a 275-day cruise: 13 to 19 million on one all-Shorts channel; the longest flight against the shortest: 12.8 million on another). The same kind of question also got 918 views, so the shape alone does not carry a video.
+- Bare falling and depth videos did poorly where we found them (most at 15 to 50 thousand on a 9 million subscriber channel, a few near 900 thousand). A fall or a depth needs the story fields above (who, want, turn) or it is a list.
+- The move may be a route on a map. Build the map as the forge-short `maps.md` says (a physical map in a small lit place, the route drawn from real coordinates) and keep this guide's counter and turn.
+- A size line-up is not a video. Use one comparison as one beat.
+- A number you worked out yourself is marked "computed" in the fact table, with the arithmetic.
+- The counter shows zero with its unit in the first frame.
+- From another channel you may take the question, never a title's wording, a script line or a shot. Vary the title form, the place and the picture from the last journey drafts: near-identical videos are what YouTube's inauthentic-content rule describes.
+- A 35 to 45 s video of 85 to 105 words is allowed when the task or the plan asks for it. It is untested.
