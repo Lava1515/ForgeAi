@@ -22,7 +22,8 @@ What the numbers of 2026-12-04 say (titles and view counts from vidIQ pages; the
   5 to 50 thousand.
 - So the hit is a question about one thing a viewer can see, answered with one cause in about 30 seconds. It is
   not a person's life in time order, and none of the hit titles is about a map.
-- It is one channel and 37 videos. Its first big video came after months of trying. Expect most of ours to get a
+- It is one channel and 37 listed videos. Its first video over a million came on 2026-10-02, after weeks of
+  smaller ones. Expect most of ours to get a
   few thousand views and to find the strong kind by trying.
 
 ## 1. Pick the kind and the story
@@ -115,8 +116,10 @@ The story must pass all of these:
 - **Title:** `codebuilt-publish` applies, with these: 4 to 9 words, one emoji at the end, the puzzle about the
   thing without the answer ("Why old houses have bricked-up windows" is fine; "... because of a tax" is not). No
   hashtags, no all-capital words. Your own wording, never another channel's title.
-- **Description:** the first sentence names the thing and the main source. The second says the pictures are a
-  model made for this video, not a photograph or film.
+- **Description:** publishing keeps only the first sentence, so the first sentence names the thing, says it is
+  shown as a 3D model, and names the main source, in 150 characters or fewer ("A 3D model of a London house
+  with bricked-up windows, after the window tax of 1696 (UK National Archives)."). The other sources follow and
+  stay in the draft.
 
 ## 5. Before you hand over: count these on the contact sheet and write them in the making-of
 

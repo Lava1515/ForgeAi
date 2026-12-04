@@ -38,7 +38,7 @@ and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where
 | Route | What it is | Works best when | Also load |
 |---|---|---|---|
 | what-if | One change, then time passes in one small place | it touches the viewer's food, money, sleep, safety | `codebuilt-script`, `codebuilt-direction` |
-| teardown | One everyday thing and the part of it nobody can explain: why it has that odd part, how it protects you, what is inside | the thing is in every home and the reason is a surprise | read `.claude/skills/forge-short/teardown.md` first; it overrides parts of sections 3, 5, 6, 7, 9 and 10; `blender-modeling`, `blender-animation`, `hard-surface` |
+| teardown | One everyday thing and the part of it nobody can explain: why it has that odd part, how it protects you, what is inside | the thing is in every home and the reason is a surprise | read `.claude/skills/forge-short/teardown.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `blender-modeling`, `blender-animation`, `hard-surface` |
 | journey | One visible move, a running number, a scale flip at the end | the last number is hard to believe | `codebuilt-journey` |
 | history | One thing you can still see (a window, a wall, a room, an object) and the old rule, accident or blunder that made it | one small set can carry it and every date has a source | read `.claude/skills/forge-short/history.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `blender-modeling`, `environment-artist`, `set-dressing` (not `codebuilt-history`: it is only a note now) |
 | maps | Where a place is, how big it really is, an odd border | the map itself surprises | `codebuilt-maps` (it says how to import the map kit from `blender_worker/codebuilt/`) |

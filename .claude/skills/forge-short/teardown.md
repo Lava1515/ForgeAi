@@ -16,7 +16,7 @@ lock 66). They opened on a closed object standing still, explained the whole mec
 What the numbers of 2026-12-03 and 2026-12-04 say (titles and view counts; the workers could not watch the videos):
 
 - On Zack D. Films (median 5.2 million views a Short) a plain "How microwaves work" got 3.2 million, in the lower
-  quarter. "Why revolving doors have side doors" got 10.9 million and "How chainsaw protective trousers work" got
+  quarter. "Why revolving doors have side doors" got 10.9 million and "How chainsaw protective pants work" got
   7.4 million. The question that wins is not "how does it work" but "why does it have that odd part" and "how
   does this thing protect you".
 - The script of a hit has three steps: what happens, a second function nobody expects ("but each spine also ..."),
