@@ -347,6 +347,15 @@
       "checked_how": "LICENSE file in a shallow clone and the GitHub API licence field (output/temp/skill-search/VETTING.md); read as background only for dashboard/server/growth/knowledge and .claude/skills/codebuilt-publish, codebuilt-growth; no text copied, nothing installed or run"
     },
     {
+      "id": "skill-ref:arjun988/blender-skills",
+      "kind": "asset",
+      "licence": "MIT",
+      "allowed": true,
+      "source": "https://github.com/arjun988/blender-skills",
+      "checked": "2026-12-04",
+      "checked_how": "GitHub API licence field (MIT) at commit 904f095d8f36a6e72adaebb08d07f884a074743d, and the 'license: MIT' line in each installed SKILL.md; markdown guides only, no code. Installed for the owner under the user skill folders, not copied into this repository; a Make a short author reads eleven of them as background (dashboard/server/forgeShort/craftSkills.js: lookdev, set-dressing, hard-surface, prop-artist, environment-artist, and from 2026-12-04 realistic-style, geometry-nodes, procedural-modeling, vehicle-artist, physics-sim, vfx-fx). Fable approval (claude-fable-5-2, 2026-12-04): necessary yes (owner asked for them; each covers a kind of scene the other craft skills do not); not malware yes (read all six SKILL.md files and their reference files in full: plain text tables and checklists, nothing to run); licence allows monetized videos yes (MIT)"
+    },
+    {
       "id": "skill-ref:social-media-skills/skills",
       "kind": "asset",
       "licence": "MIT",

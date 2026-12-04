@@ -13,7 +13,10 @@ import path from 'node:path';
 export const CRAFT_SKILLS = Object.freeze(['blender-materials', 'blender-lighting', 'cinematic-camera', '3d-animation-director', 'lookdev',
   'set-dressing', 'hard-surface', 'prop-artist', 'blender-cameras', 'shorts-video-director',
   // 2026-12-04, for the teardown and history routes: how to build walls, openings and mechanism parts in code, drivers and easing, real building sizes.
-  'blender-modeling', 'blender-animation', 'environment-artist']);
+  'blender-modeling', 'blender-animation', 'environment-artist',
+  // 2026-12-04, owner asked: six more from github.com/arjun988/blender-skills (MIT, licenses/register.json), each for one kind of scene:
+  // real sizes and surface values, scatter numbers, rocks/roads/pipes in code, vehicles, things that fall or break, smoke/fire/sparks/dust.
+  'realistic-style', 'geometry-nodes', 'procedural-modeling', 'vehicle-artist', 'physics-sim', 'vfx-fx']);
 
 const slash = (p) => String(p).replace(/[\\]/g, '/');
 
