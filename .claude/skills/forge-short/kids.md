@@ -1,0 +1,145 @@
+# Route "kids": one small game or one small count, for children of 2 to 5
+
+Written by `claude-pro · claude-fable-5-2`, 2026-12-04, after a fleet study of kids Shorts
+(`output/agent-jobs/routes-research-1204/web-kids.md`). The owner asked for a kids kind of video the same day; it
+goes to a new kids channel if the result is good. It is a test: a job uses this route only when its task names
+it, and Auto never chooses it.
+
+This file overrides SKILL.md, and unreal.md and chain.md do not apply. Everything this file does not mention stays
+as SKILL.md says (job folder, voice step, timeline, render, encode, draft, making-of, last message, never upload).
+
+## Why this shape
+
+What the study of 2026-12-04 found (titles, lengths and view counts from vidIQ pages; no video was watched, so
+pace, first frames and how answers are shown are our own design, not findings):
+
+- The kids Shorts with the most views that we could make are one-idea choice games for small children: "soft or
+  hard?", "sink or float?", "which one fits?". Toddler Zoo's games of 21 to 33 seconds reached 26 to 63 million
+  views in November 2026.
+- Counting and colours get views too, mostly as songs with characters. We have no singing voice and no character,
+  so ours is a spoken count with real things.
+- Facts and "why" videos for children got few views where we looked (hundreds to about 20 thousand). A "why"
+  video is allowed here but it is the weakest kind.
+- Not possible for us: nursery rhymes and songs, a recurring character with a face and a voice, licensed
+  characters, real children.
+- YouTube's quality rules for kids content apply to Shorts. It lists as low quality: heavy promotion, bad examples
+  to copy, "deceptively educational" (it promises to teach colours or numbers and shows them wrong), hard to
+  follow, sensational, strange use of children's characters. It names "CGI with little variation between videos"
+  as something it does not pay for. So every video here must be right, calm, complete, and different from the
+  last one in more than the object.
+
+## 1. Pick the kind and the idea
+
+The sentence may name the kind (choice, count, why). If it names none, pick choice.
+
+| Kind | What it is | Ages | Ends on |
+|---|---|---|---|
+| choice | One question with two answers, asked of three or four things one after another (soft or hard, sink or float, big or small, heavy or light, which hole fits) | 2 to 5 | all the things in their right places, named once more |
+| count | Things arrive one by one and are counted, to 5 or to 10 | 2 to 5 | the whole count said once more, then the first picture again |
+| why | One everyday "why" shown with one thing on a table (why ice floats, why a shadow grows) | 5 to 8 | the answer in one sentence a child can repeat |
+
+The idea must pass all of these:
+1. One idea. A child of three could say what the game is after watching once.
+2. Every thing on screen is something a small child knows by name (apple, ball, duck, spoon, block, cup).
+3. Every answer is true in the real world, and you checked it (section 2). An apple floats. Most stones sink.
+4. Nothing a child could copy and get hurt: no fire, sockets or wires, medicine, knives or scissors, climbing,
+   small things near a mouth or nose, bags, batteries, magnets, deep water with a person in it. "Do not try
+   this" is not a fix: leave it out.
+5. No people at all (the library has only adults, and they cannot smile). No animal made to talk or act like a
+   person. A toy duck or a toy cat as a thing on the table is fine.
+6. No brand, logo, known character or toy that looks like one. Nothing to buy.
+7. It is not an idea already in `output/drafts/*/metadata.json`, and it differs from the last two kids drafts in
+   the question, the place and the colours, not only in the objects.
+
+## 2. Facts first, even here
+
+SKILL.md section 2 applies. For a choice or why video the fact table lists every thing with its answer and a
+source you opened (a science museum, a school science page, an encyclopedia). When a physics simulation and the
+real world disagree, the real world wins: do not let a block sink because the simulation made it sink. Counts and
+colours must be exactly right in every frame: count the things on the contact sheet.
+
+## 3. The script
+
+- 35 to 55 words for the choice and count kinds, 50 to 70 for why. The video is 25 to 35 seconds: on this route
+  the length check of SKILL.md section 9 is "between 25 and 35 s". 60 s is not made on this route.
+- Words of one or two syllables that a three-year-old knows. Short sentences of one to five words. Present tense.
+- **Line one is the question or the invitation**, and the voice starts within 0.3 s: "Soft, or hard?" "Let's count
+  the apples!"
+- **Choice:** for each thing: show it, ask ("Is it soft?"), leave a pause, then answer ("Yes! Soft."). Let the
+  child answer the third or fourth thing: ask, and wait a full second before the answer.
+- **Count:** the number, then a pause, for each thing. At the end the whole count once more, in one breath.
+- **Why:** the question, what we see happen, the answer in one short sentence, the answer once more.
+- Repeat the key words; that is the point. No joke a small child cannot follow, no "wow, amazing", no baby talk,
+  no shouting.
+- **Never:** "subscribe", "like", "comment", "ask your parents", a web address, a question about the child's
+  name or age.
+
+## 4. Voice
+
+Pick the calmest, warmest voice in `voices/` by reading each `voice.json` `who` (a calm storyteller, not a hype
+or tense one). In `voice/request.json` set `"pause_s"` to between 0.6 and 0.9 so there is air after every
+sentence. Where the child should answer, make the pause in the timeline (hold the picture one second longer
+before the next sentence); never stretch the audio.
+
+## 5. The picture
+
+- **One bright table or floor, one camera move at a time.** A plain soft backdrop in one colour (cream, sky
+  blue, soft yellow), one soft key light and a fill, no dark corners, no hard shadows on the things.
+- **Big simple things in clear colours**, each at least a sixth of the frame height, with soft bevels and real
+  materials (wood grain, rubber, cloth, water you can see through). Library models where they fit (apple, lemon,
+  lime, rubber duck, ball, table, stool); the rest built from simple solids. Not grey, not glossy black.
+- **Frame 0 shows the whole game:** the things, and the two places they can go (two bowls, a tank of water, a
+  shelf with holes). Nothing hidden, no title.
+- **Slow and steady.** One thing happens at a time, on the spoken word. A change about every 2 to 3 seconds,
+  never faster. The camera drifts or pushes in slowly; at most 3 hard cuts in the video. No flashing, no strobe,
+  no shake, no fast zoom, no sudden pop into frame: things slide, roll, drop or float in.
+- **Show the answer with the thing itself:** the sponge squashes and springs back, the block knocks on the table,
+  the apple bobs up, the stone goes down. The picture alone must give the answer with the sound off.
+- **Colour is never the only cue.** The two places differ in shape or position as well (left bowl and right bowl,
+  round hole and square hole), so the game works for a colour-blind child.
+- **The last picture is the first picture again** (the things back where they started, or the camera back), so
+  the video loops.
+
+## 6. Text on screen (replaces SKILL.md section 6 for this route)
+
+- **Nothing that has to be read.** No title, no hook text, no captions, no labels, no words. (The subtitle file is
+  still made by `to_draft.py`; it is not burned into the picture.)
+- **Count kind only:** the numeral of the count, large (about 12% of the frame height), drawn by the overlay in a
+  round bold font from the first thing to the last, in the same place every time, away from the things.
+- An arrow or a tick drawn as a shape is allowed, once per answer, when the picture needs it.
+
+## 7. Sound
+
+As SKILL.md section 7 with these changes:
+- The standard loudness (`loudnorm=I=-14:TP=-1.5:LRA=11`), not the louder master of the chain route.
+- A gentle bed from `music/` (`sfx.beds()`: choose a playful or wonder one, never dark, tense or hard), 18 dB
+  under the voice as always.
+- One soft sound for each thing that arrives and one for each answer (`pop`, `ding`, `sparkle`, `splash`,
+  `bubbles`, `boing`, `thud` from `sfx.kinds()`); 8 to 14 effects in the video. For a count, play the same soft
+  sound a little higher for each number.
+- Never: alarm, boom, crack, glitch, growl, heartbeat, scream-like or sudden loud sounds, risers, sub drops. No
+  effect louder than the voice average.
+
+## 8. Title, tags, publish.json
+
+- Title: 2 to 6 words, the question or the invitation, as a child's parent would read it ("Soft or hard?",
+  "Count five apples"). One emoji at the end is allowed. No "for kids" list of keywords, no all-capital words, no
+  repeated words, not a title already used.
+- Tags: 5 to 8 plain ones (the idea, the things, "toddler learning", "preschool"). No stuffing.
+- Description: one true sentence about what the child sees and learns. No link, no request.
+- `first_comment`: leave it empty. A made-for-kids video has no comments.
+- Add to `publish.json`: `"route": "kids"` and `"made_for_kids": true`. The second is a note for the owner: when
+  he publishes this video the audience must be set to "made for kids", on a kids channel.
+
+## 9. Before you hand over: check these on the contact sheet and write them in the making-of
+
+1. The kind, the one idea, and the ages.
+2. Every thing on screen, its answer, and the source that says so. For a count: the number of things in each
+   frame of the sheet equals the numeral.
+3. Frame 0 shows the whole game; no text other than the numeral of a count. The last picture is the first again.
+4. Hard cuts: 3 or fewer. Fastest change: not under 2 seconds. No flash, no strobe.
+5. Nothing from the list in section 1 point 4, no people, no brand.
+6. Words: the count, the longest sentence, and any word a three-year-old may not know.
+7. The pause where the child answers, in seconds.
+8. Loudness (LUFS and true peak), the bed against the voice (dB), and the loudest effect against the voice.
+9. How this video differs from the last two kids drafts (question, place, colours, camera).

@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { killTree } from './lookCall.js';
-import { MODELS, ROUTES, LENGTHS, THINKERS, PLAN_TOOLS, PLAN_FILE, TRENDING_FILE, REVIEW_TOOLS, REVIEWERS, REVIEW_FILE, MAX_FIXES, reviewerFor, buildPrompt, buildPlanPrompt, buildReviewPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
+import { MODELS, ROUTES, TEST_ROUTES, LENGTHS, THINKERS, PLAN_TOOLS, PLAN_FILE, TRENDING_FILE, REVIEW_TOOLS, REVIEWERS, REVIEW_FILE, MAX_FIXES, reviewerFor, buildPrompt, buildPlanPrompt, buildReviewPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
 import { buildPolicy } from './guard.js';
 import { craftSkillFiles, skillZonesOf } from './craftSkills.js';
 import { deriveStage, readPublish, servedFile } from './stage.js';
@@ -179,8 +179,8 @@ export function createForgeShort({
     if (!LENGTHS.includes(length)) throw new ForgeShortError(400, 'Length must be 30 or 60 seconds');
     if (voice !== 'auto' && !voices().some((v) => v.id === voice)) throw new ForgeShortError(400, 'Unknown voice');
     if (route === 'auto' && defaults.route) route = defaults.route;
-    if (route === 'chain') { // the test route makes 30 s videos only (chain.md)
-      if (!lengthAuto && length !== 30) throw new ForgeShortError(400, 'The chain route makes 30 second videos');
+    if (TEST_ROUTES.includes(route)) { // the test routes make 30 s videos only (chain.md, kids.md)
+      if (!lengthAuto && length !== 30) throw new ForgeShortError(400, `The ${route} route makes 30 second videos`);
       length = 30;
     }
     if (voice === 'auto' && defaults.voice && voices().some((v) => v.id === defaults.voice)) voice = defaults.voice;
@@ -406,8 +406,8 @@ export function createForgeShort({
       // The planner is done: take its route and length when they are valid, then start the builder in a session of its own.
       const plan = readJson(path.join(dirOf(job), PLAN_FILE));
       if (plan && typeof plan === 'object') {
-        if (job.options.lengthAuto && LENGTHS.includes(plan.length)) job.options.length = job.options.route === 'chain' ? 30 : plan.length;
-        if (job.options.route === 'auto' && typeof plan.route === 'string' && ROUTES.includes(plan.route) && plan.route !== 'auto' && plan.route !== 'chain') job.options.route = plan.route; // chain is a test route: only a job that names it uses it
+        if (job.options.lengthAuto && LENGTHS.includes(plan.length)) job.options.length = TEST_ROUTES.includes(job.options.route) ? 30 : plan.length;
+        if (job.options.route === 'auto' && typeof plan.route === 'string' && ROUTES.includes(plan.route) && plan.route !== 'auto' && !TEST_ROUTES.includes(plan.route)) job.options.route = plan.route; // chain and kids are test routes: only a job that names it uses it
         job.planDone = true; job.planSummary = resultText.slice(0, 1500);
       } else job.warnings = [...(job.warnings ?? []), 'The planner ended without a readable plan; the builder chooses the topic itself.'];
       job.phase = 'build'; job.sessionId = undefined; job.freshTried = undefined; job.endedAt = undefined;

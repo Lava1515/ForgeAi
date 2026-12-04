@@ -43,12 +43,16 @@ and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where
 | history | One thing you can still see (a window, a wall, a room, an object) and the old rule, accident or blunder that made it | one small set can carry it and every date has a source | read `.claude/skills/forge-short/history.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `blender-modeling`, `environment-artist`, `set-dressing` (not `codebuilt-history`: it is only a note now) |
 | maps | One odd thing on the map (a border, a shape, a gap, a route) and why it is there | the viewer can point at it and one cause explains it | read `.claude/skills/forge-short/maps.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `codebuilt-maps` (the map kit's manual: how to import it from `blender_worker/codebuilt/`) |
 | chain | One real or possible problem solved step by step in one bright place, each fix causing the next problem, ending on a true fact (a test, owner 2026-12-03) | the subject gives four steps that each cause the next | read `.claude/skills/forge-short/chain.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10 |
+| kids | One small game or one small count for children of 2 to 5: one question with two answers, or things counted one by one (a test, owner 2026-12-04) | every thing is one a small child knows and every answer is true | read `.claude/skills/forge-short/kids.md` first; it overrides parts of sections 1, 3, 4, 5, 6, 7, 9 and 10; unreal.md and chain.md do not apply |
 | unreal | An imagined what-if about "you": one impossible change, it looks like a gift and then costs you, it only gets worse, it loops | the change fits one line and each beat can be worse than the last | read `.claude/skills/forge-short/unreal.md` first; it overrides parts of sections 1, 2, 3 and 5 |
 
 Route "unreal" (owner, 2026-11-23): when your task names the route unreal, read
 `.claude/skills/forge-short/unreal.md` before anything else. When the route is Auto and the sentence is an impossible
 "what if you ..." or "what if your ..." about your body or what happens to you, choose unreal and read it too. A
 route your task names (what-if, teardown, ...) is never replaced by unreal.
+
+Route "kids" (owner, 2026-12-04, a test): only when your task names the route kids. Read
+`.claude/skills/forge-short/kids.md` before anything else. Auto never chooses kids.
 
 Route "chain" (owner, 2026-12-03, a test): only when your task names the route chain. Read
 `.claude/skills/forge-short/chain.md` before anything else; unreal.md does not apply to it. Auto never chooses chain.
