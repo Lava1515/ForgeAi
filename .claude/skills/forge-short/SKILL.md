@@ -38,9 +38,9 @@ and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where
 | Route | What it is | Works best when | Also load |
 |---|---|---|---|
 | what-if | One change, then time passes in one small place | it touches the viewer's food, money, sleep, safety | `codebuilt-script`, `codebuilt-direction` |
-| teardown | One everyday thing and the part of it nobody can explain: why it has that odd part, how it protects you, what is inside | the thing is in every home and the reason is a surprise | read `.claude/skills/forge-short/teardown.md` first; it overrides parts of sections 3, 5, 6, 7, 9 and 10; `hard-surface`, `prop-artist` |
+| teardown | One everyday thing and the part of it nobody can explain: why it has that odd part, how it protects you, what is inside | the thing is in every home and the reason is a surprise | read `.claude/skills/forge-short/teardown.md` first; it overrides parts of sections 3, 5, 6, 7, 9 and 10; `blender-modeling`, `blender-animation`, `hard-surface` |
 | journey | One visible move, a running number, a scale flip at the end | the last number is hard to believe | `codebuilt-journey` |
-| history | One thing you can still see (a window, a wall, a room, an object) and the old rule, accident or blunder that made it | one small set can carry it and every date has a source | read `.claude/skills/forge-short/history.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `historical-worlds`, `set-dressing` (not `codebuilt-history`: it is only a note now) |
+| history | One thing you can still see (a window, a wall, a room, an object) and the old rule, accident or blunder that made it | one small set can carry it and every date has a source | read `.claude/skills/forge-short/history.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10; `blender-modeling`, `environment-artist`, `set-dressing` (not `codebuilt-history`: it is only a note now) |
 | maps | Where a place is, how big it really is, an odd border | the map itself surprises | `codebuilt-maps` (it says how to import the map kit from `blender_worker/codebuilt/`) |
 | chain | One real or possible problem solved step by step in one bright place, each fix causing the next problem, ending on a true fact (a test, owner 2026-12-03) | the subject gives four steps that each cause the next | read `.claude/skills/forge-short/chain.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10 |
 | unreal | An imagined what-if about "you": one impossible change, it looks like a gift and then costs you, it only gets worse, it loops | the change fits one line and each beat can be worse than the last | read `.claude/skills/forge-short/unreal.md` first; it overrides parts of sections 1, 2, 3 and 5 |
@@ -141,7 +141,7 @@ Start from the worked example in `example-bees/` (the bee what-if: `timeline.py`
   the set for depth. Load the craft skills that fit (they are installed for the user, not in this repo; do not search for
   them): with the Skill tool when they are in your skill list; when your task message gives file paths for them, read those
   files with Read instead: `blender-materials`, `blender-lighting`, `cinematic-camera`,
-  `3d-animation-director`, `lookdev`, `set-dressing`. Say in the making-of which you loaded.
+  `3d-animation-director`, `lookdev`, `set-dressing`, `blender-modeling`, `blender-animation`. Say in the making-of which you loaded.
 - Camera: real travel in every shot, never a still with a zoom; a new shot or a new object state every 2 to 3 s.
   In vertical video the 36 mm sensor fits the frame height: frame width is distance x 20.25 / lens.
   Macro shots (10 to 20 cm from the thing) need f/16 to f/32 or almost nothing is sharp; f/2.8 to f/5.6 is for

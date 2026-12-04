@@ -91,6 +91,10 @@ The story must pass all of these:
   them on the contact sheet. Something new to see every 2 to 3 seconds.
 - **Bright daylight and real surfaces**: brick, plaster, timber, stone, glass, each with noise and bump, under a
   library sky. Old does not mean brown and dark. Vary the main colour and the country from the last drafts.
+- **The building is built in code.** The library has no wall, window, door, roof or brick model and no brick or
+  plaster material: make them from simple solids with node materials (a brick pattern with mortar lines and bump,
+  plaster with noise). Read `blender-modeling` for openings and bevels and `environment-artist` for real sizes (a
+  door about 2.1 m, a window sill about 0.9 m). Library props may dress the set when they fit the time.
 - **People are plain figures, not portraits.** A library person in single-colour clothes may stand in for "a
   tenant" or "a builder", seen from behind, far, or cropped at the shoulders. The library has modern clothes only:
   do not show a face-on person as if in period dress, and never the face of a named person.
@@ -105,7 +109,9 @@ The story must pass all of these:
 - **Text:** as `chain.md` section 5 (no title, no hook text, no counter box; small sentence-case captions low in
   the frame). A count that is true may run as part of the scene (windows closing one by one, a number chalked on
   the wall).
-- **Sound:** as `chain.md` section 6 (the louder master, fewer and real sounds from the kit).
+- **Sound:** as `chain.md` section 6 (the louder master, fewer and real sounds from the kit). The kit has no brick,
+  hammer, cart, coin or bell recording: use the nearest kinds from `sfx.kinds()` (`thud`, `impact`, `creak`,
+  `footstep`, `tick`, `ding`, `wind`) and do not synthesize the missing ones as tones.
 - **Title:** `codebuilt-publish` applies, with these: 4 to 9 words, one emoji at the end, the puzzle about the
   thing without the answer ("Why old houses have bricked-up windows" is fine; "... because of a tax" is not). No
   hashtags, no all-capital words. Your own wording, never another channel's title.

@@ -90,6 +90,9 @@ The thing must pass all of these:
   box.
 - **Seeing inside:** cut the shell with a clean lit cut face, or fade a cover by material alpha. Keep the inside
   brighter than the shell. A glow marks the part the voice is naming, one at a time.
+- **Built in code.** The library has no pen, lock, plug, fuse or tap and no spring, gear or screw part: build the
+  thing from simple solids (read `blender-modeling` for bevels and cuts, `blender-animation` for drivers). Library
+  models dress the place around it.
 - **Real proportions from a source.** Count the parts honestly; if you draw fewer or bigger than real, say so in
   the honest limits.
 - **Look:** metals need a world to reflect (a library sky or room, a warm key and a cool rim). Mix materials
