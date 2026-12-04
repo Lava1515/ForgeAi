@@ -68,8 +68,8 @@ colours must be exactly right in every frame: count the things on the contact sh
 - Words of one or two syllables that a three-year-old knows. Short sentences of one to five words. Present tense.
 - **Line one is the question or the invitation**, and the voice starts within 0.3 s: "Soft, or hard?" "Let's count
   the apples!"
-- **Choice:** for each thing: show it, ask ("Is it soft?"), leave a pause, then answer ("Yes! Soft."). Let the
-  child answer the third or fourth thing: ask, and wait a full second before the answer.
+- **Choice:** for each thing: show it, ask ("Is it soft?"), then answer ("Yes! Soft."). The question is its own
+  sentence, so the voice tool's silence after it is the child's turn (section 4).
 - **Count:** the number, then a pause, for each thing. At the end the whole count once more, in one breath.
 - Repeat the key words; that is the point. No joke a small child cannot follow, no "wow, amazing", no baby talk,
   no shouting.
@@ -79,9 +79,10 @@ colours must be exactly right in every frame: count the things on the contact sh
 ## 4. Voice
 
 Pick the calmest, warmest voice in `voices/` by reading each `voice.json` `who` (a calm storyteller, not a hype
-or tense one). In `voice/request.json` set `"pause_s"` to between 0.6 and 0.9 so there is air after every
-sentence. Where the child should answer, make the pause in the timeline (hold the picture one second longer
-before the next sentence); never stretch the audio.
+or tense one). In `voice/request.json` set `"pause_s"` to between 0.9 and 1.2: the voice tool puts that
+same silence after every sentence. Make each question its own sentence in the list, so the silence after it is
+the child's turn to answer. Do not add or cut silence in the mix afterwards and never stretch the audio: the
+draft tool compares the mix with the voice take and refuses a mix whose voice has moved.
 
 ## 5. The picture
 
@@ -101,15 +102,15 @@ before the next sentence); never stretch the audio.
   the apple bobs up, the stone goes down. The picture alone must give the answer with the sound off.
 - **Colour is never the only cue.** The two places differ in shape or position as well (left bowl and right bowl,
   round hole and square hole), so the game works for a colour-blind child.
-- **The last picture is the first picture again** (the things back where they started, or the camera back), so
-  the video loops.
+- **The ending, then the loop.** First every thing rests in its right place for the last spoken line. Then, in
+  the last second, the things slide back to where they started, so the last frame matches frame 0.
 
 ## 6. Text on screen (replaces SKILL.md section 6 for this route)
 
 - **Nothing that has to be read.** No title, no hook text, no captions, no labels, no words. (The subtitle file is
   still made by `to_draft.py`; it is not burned into the picture.)
 - **Count kind only:** the numeral of the count, large (about 12% of the frame height), drawn by the overlay in a
-  round bold font from the first thing to the last, in the same place every time, away from the things.
+  round bold font from the first thing to the last, in the same place every time, away from the things and out of the top 8% and bottom 20% of the frame.
 - An arrow or a tick drawn as a shape is allowed, once per answer, when the picture needs it.
 
 ## 7. Sound
