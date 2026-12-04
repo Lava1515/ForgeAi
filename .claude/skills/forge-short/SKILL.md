@@ -171,7 +171,8 @@ Standard view transform (`codebuilt-maps`).
 Drawn afterwards with Pillow on the frames (as `overlay.py` does): captions of 1 to 3 words on the spoken word,
 Arial Black, white with a thick black outline, key words yellow, shrunk to fit one line; the counter in Bahnschrift
 from the first seconds; labels that stick to the saved 3D points. Keep text out of the top 8% and bottom 20%.
-Two texts never overlap. Bahnschrift lacks some symbols (check marks, arrows): write words.
+Two texts never overlap. No fade in and no fade out, in the picture or in the overlay: the first and the last frame
+are at full brightness (a Short loops), and the last caption has left the screen before the last frame. Bahnschrift lacks some symbols (check marks, arrows): write words.
 
 ## 7. Sound
 

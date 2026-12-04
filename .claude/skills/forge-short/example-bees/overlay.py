@@ -85,8 +85,9 @@ def draw(f):
     glow = np.asarray(im.filter(ImageFilter.GaussianBlur(22))).astype(np.float32)
     a = a + 0.10 * np.clip(glow - 150, 0, 255)
     a = np.clip(a * VIG, 0, 255)
-    fade = min(1.0, t / 0.35, (TL.DUR - t) / 0.4 + 0.0)
-    im = Image.fromarray((a * max(0.0, fade)).astype(np.uint8))
+    # No fade in and no fade out: a Short loops, so the first and the last frame are full brightness (2026-12-04: every
+    # video copied from this file ended on a fade to dark).
+    im = Image.fromarray(a.astype(np.uint8))
     d = ImageDraw.Draw(im, "RGBA")
 
     # counter
