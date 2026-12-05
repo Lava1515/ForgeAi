@@ -519,7 +519,7 @@ export function channelChoices(drafts, now = Date.now(), selfId = null) {
       connected, can_schedule: canSchedule(token),
       mismatch: Boolean(connected && expected && token?.channel_id && token.channel_id !== expected),
       slots, daily_limit: limit, next_slot: next ? new Date(next).toISOString() : null,
-      made_for_kids: c.made_for_kids === true, // the channel's own audience setting: the Publish box starts ticked for it
+      made_for_kids: typeof c.made_for_kids === 'boolean' ? c.made_for_kids : c.engine === 'preschool_3d', // the channel's audience, read as the draft adapter reads it: the Publish box starts ticked for it
     };
   });
 }

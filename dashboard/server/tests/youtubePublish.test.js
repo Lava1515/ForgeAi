@@ -235,15 +235,17 @@ test('nothing but the publish route sends a video: the lists, the status and the
 
 test('a draft built for small children, and a channel whose audience is kids, tell the Publish box to start with "Made for kids" ticked', async () => {
   resetChannels({ b: { made_for_kids: true } });
-  makeDraft('k1', { meta: { made_for_kids: true } });
-  makeDraft('k2', { meta: { generation_details: { handmade: { made_for_kids_note: true } } } }); // an older kids draft: only the note
-  makeDraft('k3');
+  makeDraft('mk1', { meta: { made_for_kids: true } });
+  makeDraft('mk2', { meta: { generation_details: { handmade: { made_for_kids_note: true } } } }); // an older kids draft: only the note
+  makeDraft('mk3');
   const info = async (id) => (await call(yt.youtubePublishInfoHandler, { params: { draftId: id } })).data;
-  assert.equal((await info('k1')).draft_made_for_kids, true);
-  assert.equal((await info('k2')).draft_made_for_kids, true);
-  const plain = await info('k3');
+  assert.equal((await info('mk1')).draft_made_for_kids, true);
+  assert.equal((await info('mk2')).draft_made_for_kids, true);
+  const plain = await info('mk3');
   assert.equal(plain.draft_made_for_kids, false);
   assert.deepEqual(plain.channels.map((c) => c.made_for_kids), [false, true]);
+  resetChannels({ a: { engine: 'preschool_3d' } }); // an old kids channel that carries only the engine
+  assert.deepEqual((await info('mk3')).channels.map((c) => c.made_for_kids), [true, false]);
   resetChannels();
 });
 
