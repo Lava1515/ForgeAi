@@ -519,6 +519,7 @@ export function channelChoices(drafts, now = Date.now(), selfId = null) {
       connected, can_schedule: canSchedule(token),
       mismatch: Boolean(connected && expected && token?.channel_id && token.channel_id !== expected),
       slots, daily_limit: limit, next_slot: next ? new Date(next).toISOString() : null,
+      made_for_kids: typeof c.made_for_kids === 'boolean' ? c.made_for_kids : c.engine === 'preschool_3d', // the channel's audience, read as the draft adapter reads it: the Publish box starts ticked for it
     };
   });
 }
@@ -529,7 +530,9 @@ export function youtubePublishInfoHandler(req, res) {
   if (!meta) return res.status(404).json({ error: `Draft "${draftId}" not found` });
   const channels = channelChoices(allDrafts(), Date.now(), draftId);
   const own = meta.channel_id || getActiveChannel(req)?.id || 'default';
-  res.json({ draft_channel: channels.some((c) => c.id === own) ? own : (channels[0]?.id || null), channels, configured: Boolean(clientId() && clientSecret()), cut_off: cutOffOf(draftId, meta) });
+  // A draft built for small children (the kids route, or an older draft that only carries the note) starts with "Made for kids" ticked.
+  const draftForKids = meta.made_for_kids === true || meta.generation_details?.handmade?.made_for_kids_note === true;
+  res.json({ draft_channel: channels.some((c) => c.id === own) ? own : (channels[0]?.id || null), draft_made_for_kids: draftForKids, channels, configured: Boolean(clientId() && clientSecret()), cut_off: cutOffOf(draftId, meta) });
 }
 
 // What the Publish box shows for an upload that began and never finished (no session address, no hash): null when there is none.

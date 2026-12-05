@@ -166,9 +166,9 @@ As SKILL.md section 7 with these changes:
 - Tags: 5 to 8 plain ones (the idea, the things, "toddler learning", "preschool"). No stuffing.
 - Description: one true sentence about what the child sees and learns. No link, no request.
 - `first_comment`: leave it empty. A made-for-kids video has no comments.
-- Add to `publish.json`: `"route": "kids"` and `"made_for_kids": true`. The second is kept with the draft as a
-  note. It does not set anything on YouTube: the dashboard cannot yet make a draft on a made-for-kids channel, and
-  its Publish box starts with "made for kids" unticked. Say in your last message that the owner must tick it.
+- Add to `publish.json`: `"route": "kids"` and `"made_for_kids": true`. The second is kept with the draft, and the
+  dashboard's Publish box then starts with "Made for kids" ticked. Say in your last message that the owner should
+  check that the box is ticked before publishing.
 
 ## 9. Before you hand over: check these on the contact sheet and write them in the making-of
 
