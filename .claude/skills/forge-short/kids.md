@@ -45,7 +45,8 @@ The idea must pass all of these:
    small things near a mouth or nose, bags, batteries, magnets, deep water with a person in it. "Do not try
    this" is not a fix: leave it out.
 5. No people at all (the library has only adults, and they cannot smile). No animal made to talk or act like a
-   person. A toy duck or a toy cat as a thing on the table is fine.
+   person. A toy duck or a toy cat as a thing on the table is fine. A toy you build may have a simple face (two
+   round eyes, cheeks, a mouth) that reacts to what happens: it never speaks.
 6. No brand, logo, known character or toy that looks like one. Nothing to buy.
 7. Nothing frightening or sad: no thing in danger, lost, broken or hurt, no chase, no dark place. Numbers go up
    to 10 and no further.
@@ -86,13 +87,29 @@ draft tool compares the mix with the voice take and refuses a mix whose voice ha
 
 ## 5. The picture
 
-- **One bright table or floor, one camera move at a time.** This replaces SKILL.md's "real sky or room" and
-  "blurred things behind the set": a plain soft backdrop in one colour (cream, sky
-  blue, soft yellow), one soft key light and a fill, no dark corners, no hard shadows on the things.
-- **Big simple things in clear colours**, each at least a sixth of the frame height, with soft bevels and real
-  materials (wood grain, rubber, cloth, water you can see through). Library models where they fit (`food_apple_01`,
-  `lemon`, `food_lime_01`, `rubber_duck_toy`, a table, a stool); the rest built from simple solids (a toy ball is a
-  plain sphere you build: the library's only ball is a stitched baseball). Not grey, not glossy black.
+- **The toy-table look (owner, 2026-12-05: "so realistic", and the best of three tries).** The video must look like
+  real toys photographed on a table, not like a cartoon render. Start from the worked example in `example-toys/`
+  (`build_and_render.py`, `overlay.py`, `audio.py`, its `final_sheet.jpg`), not from `example-bees/`. Copy its
+  structure and its look, not its toys, colours or story. What makes the look, all of it needed:
+  - Cycles on the card with denoising (section 5a), not EEVEE.
+  - Shiny toy plastic: roughness about 0.2, a clear coat of about 0.6, a little subsurface. Wood with grain and a
+    soft varnish. Strong clear colours; the Standard view transform, not AgX (AgX turned the same set pastel).
+  - Light: the library studio image `studio_small_08` at about 0.45 for reflections (not visible), plus four soft
+    area lamps: key, fill, rim, and one on the wall. No dark corners, no hard shadows on the things.
+  - A lens of 38 to 50 mm with depth of field, the focus on the toys; f/5.6 to f/9 (closer than 40 cm: f/8 or more).
+  - Every edge rounded (bevel, or bevel plus subdivision). No sharp box, no bare primitive.
+  - Movement with squash and bounce: a thing that lands squashes and springs back, the thing it lands on wobbles.
+- **One bright table or floor, one camera move at a time.** This replaces SKILL.md's "real sky or room": a soft
+  backdrop wall in one colour (sky blue, cream, soft yellow), and a few toys far behind the game, out of focus, for
+  depth: nothing there that asks to be read or counted.
+- **Big simple things in clear colours**, each at least a sixth of the frame height, in real materials (toy
+  plastic, wood grain, rubber, cloth, water you can see through). Library models where they fit (`food_apple_01`,
+  `lemon`, `food_lime_01`, a table, a stool; `rubber_duck_toy` comes out orange and has no eyes: build your own
+  duck if a duck matters); the rest built from simple solids (a toy ball is a plain sphere you build: the
+  library's only ball is a stitched baseball). Not grey, not glossy black.
+- **A face on a toy is allowed and wanted** (section 1 point 5): the eyes go wide before something happens and
+  squint with joy after; a blink now and then. The face shows the answer or the count landing, it does not replace
+  it.
 - **Frame 0 shows the whole game:** the things, and the two places they can go (two bowls, a tank of water, a
   shelf with holes). Nothing hidden, no title.
 - **Slow and steady.** One thing happens at a time, on the spoken word. A change about every 2 to 3 seconds,
@@ -104,6 +121,22 @@ draft tool compares the mix with the voice take and refuses a mix whose voice ha
   round hole and square hole), so the game works for a colour-blind child.
 - **The ending, then the loop.** First every thing rests in its right place for the last spoken line. Then, in
   the last second, the things slide back to where they started, so the last frame matches frame 0.
+
+## 5a. Render (replaces the engine, samples and process count of SKILL.md section 9)
+
+- Cycles, GPU (OptiX), 64 to 128 samples with adaptive sampling (threshold 0.02 to 0.03) and denoising,
+  `use_persistent_data = True`, at most 6 bounces. Measured 2026-12-05 on this card at 1080x1920: 3.4 s a frame
+  at 96 samples (threshold 0.03) and 6 to 7 s at 128 (threshold 0.02), with the same look on the sheet.
+- **Time one full-size still before the full render** and work out the whole render: frames x seconds. A 30 s
+  video is about 900 frames. Over 4.5 s a frame, lower the samples or raise the threshold first, then cut what is
+  costly (see-through things over the whole picture, many small glossy pieces). The whole render must stay under
+  70 minutes.
+- **ONE Blender process, not three.** Cycles fills the card by itself; a second process makes both slower. Render
+  the whole range as one animation, as `example-toys/build_and_render.py` ends, and run it again if it stops: it
+  skips the frames already on disk.
+- Test stills: the same engine at `--scale 33` and 32 to 48 samples take about a second each. Do not judge the
+  look on EEVEE stills.
+- Everything else of SKILL.md section 9 stays: check the card first, the encode line, ffprobe, the final sheet.
 
 ## 6. Text on screen (replaces SKILL.md section 6 for this route)
 
@@ -139,8 +172,8 @@ As SKILL.md section 7 with these changes:
 
 ## 9. Before you hand over: check these on the contact sheet and write them in the making-of
 
-1. The kind and the one idea. (Do not score the look against `example-bees/final_sheet.jpg`: this route is
-   meant to be plain, bright and slow.)
+1. The kind and the one idea. Score the look next to `example-toys/final_sheet.jpg`, not `example-bees/`: would a
+   parent take it for real toys on a table? Write the seconds per frame and the whole render time.
 2. Every thing on screen, its answer, and the source that says so. For a count: the number of things in each
    frame of the sheet equals the numeral.
 3. Frame 0 shows the whole game; no text other than the numeral of a count. The last picture is the first again.
