@@ -89,7 +89,7 @@ draft tool compares the mix with the voice take and refuses a mix whose voice ha
 
 - **The toy-table look (owner, 2026-12-05: "so realistic", and the best of three tries).** The video must look like
   real toys photographed on a table, not like a cartoon render. Start from the worked example in `example-toys/`
-  (`build_and_render.py`, `overlay.py`, `audio.py`, its `final_sheet.jpg`), not from `example-bees/`. Copy its
+  (`timeline.py`, `build_and_render.py`, `overlay.py`, `audio.py`, its `final_sheet.jpg`), not from `example-bees/`. Copy its
   structure and its look, not its toys, colours or story. What makes the look, all of it needed:
   - Cycles on the card with denoising (section 5a), not EEVEE.
   - Shiny toy plastic: roughness about 0.2, a clear coat of about 0.6, a little subsurface. Wood with grain and a
@@ -128,9 +128,9 @@ draft tool compares the mix with the voice take and refuses a mix whose voice ha
   `use_persistent_data = True`, at most 6 bounces. Measured 2026-12-05 on this card at 1080x1920: 3.4 s a frame
   at 96 samples (threshold 0.03) and 6 to 7 s at 128 (threshold 0.02), with the same look on the sheet.
 - **Time one full-size still before the full render** and work out the whole render: frames x seconds. A 30 s
-  video is about 900 frames. Over 4.5 s a frame, lower the samples or raise the threshold first, then cut what is
-  costly (see-through things over the whole picture, many small glossy pieces). The whole render must stay under
-  70 minutes.
+  video is about 900 frames, a 35 s one 1,050. Over 4.5 s a frame at 30 s (4 s at 35 s), lower the samples or
+  raise the threshold first, then cut what is costly (see-through things over the whole picture, many small
+  glossy pieces). The whole render must stay under 70 minutes.
 - **ONE Blender process, not three.** Cycles fills the card by itself; a second process makes both slower. Render
   the whole range as one animation, as `example-toys/build_and_render.py` ends, and run it again if it stops: it
   skips the frames already on disk.

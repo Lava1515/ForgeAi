@@ -2,7 +2,9 @@
 import json, math, os, sys
 from PIL import Image, ImageDraw, ImageFont
 SRC, OUT = sys.argv[1], sys.argv[2]
-FPS, LAND, PARTY = 30, [0.85, 1.95, 3.05], 3.55
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import timeline as TL
+FPS, LAND, PARTY = TL.FPS, TL.LAND, TL.PARTY
 COL = [(242, 26, 31), (255, 184, 8), (15, 97, 242)]
 A = json.load(open(os.path.join(SRC, "anchors.json")))
 os.makedirs(OUT, exist_ok=True)

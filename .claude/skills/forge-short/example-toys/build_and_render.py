@@ -1,7 +1,7 @@
 """Kids demo, 5 seconds: three balls drop into three matching cups on a toy table, counted one, two, three.
 Everything is built in code except the rubber duck and the light (both CC0, from the ForgeAi asset library).
 
-blender -b --factory-startup -P build_and_render.py -- --out <frames dir> [--frames 0,30] [--range 0,149] [--scale 50] [--engine cycles|eevee] [--samples 96]
+blender -b --factory-startup -P build_and_render.py -- --out <frames dir> [--frames 0,30] [--range 0,149] [--scale 50] [--engine cycles|eevee] [--samples 96] [--threshold 0.03]
 The worked example of the kids route's toy-table look (kids.md section 5). Copy its structure, not its toys or story.
 claude-pro · claude-fable-5-2, 2026-12-04.
 """
@@ -9,19 +9,22 @@ import bpy, bmesh, sys, os, math, json, random
 from mathutils import Vector, Matrix
 from bpy_extras.object_utils import world_to_camera_view
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, "C:/code/ForgeAi")
+import timeline as TL
 from blender_worker.codebuilt import library
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 def arg(name, default=None):
     return argv[argv.index(name) + 1] if name in argv else default
-OUT = arg("--out")
+OUT = arg("--out", os.path.join(TL.HERE, "frames"))
 SCALE = int(arg("--scale", "100"))
 ENGINE = arg("--engine", "cycles")
 SAMPLES = int(arg("--samples", "96"))
+THRESHOLD = float(arg("--threshold", "0.03"))
 FRAMES = [int(x) for x in arg("--frames").split(",")] if arg("--frames") else None
 RANGE = [int(x) for x in arg("--range").split(",")] if arg("--range") else None
-FPS, N = 30, 150
+FPS, N = TL.FPS, TL.N
 random.seed(11)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -29,8 +32,8 @@ scene = bpy.context.scene
 col = scene.collection
 
 # ------------------------------------------------------------------ the story, in seconds
-LAND = [0.85, 1.95, 3.05]          # when each ball lands in its cup
-PARTY = 3.55                        # confetti, everybody hops
+LAND = TL.LAND                      # when each ball lands in its cup: on its spoken number
+PARTY = TL.PARTY                    # confetti, everybody hops
 CUP_X = [-0.19, 0.0, 0.19]
 COLOURS = [(0.95, 0.10, 0.12), (1.0, 0.72, 0.03), (0.06, 0.38, 0.95)]   # red, yellow, blue
 BALL_R, REST_Z, DROP_Z = 0.046, 0.054, 0.80
@@ -304,7 +307,7 @@ if ENGINE == "cycles":
             continue
     scene.cycles.device = 'GPU'
     scene.cycles.samples = SAMPLES
-    scene.cycles.use_adaptive_sampling, scene.cycles.adaptive_threshold = True, 0.02
+    scene.cycles.use_adaptive_sampling, scene.cycles.adaptive_threshold = True, THRESHOLD
     scene.cycles.use_denoising = True
     scene.cycles.max_bounces, scene.cycles.diffuse_bounces, scene.cycles.glossy_bounces = 6, 3, 4
     r.use_persistent_data = True
@@ -451,6 +454,7 @@ else:
     r.use_file_extension = True
     r.use_overwrite = False
     bpy.ops.render.render(animation=True)
+    bpy.app.handlers.frame_change_pre.remove(_pose_frame)
     for f in frames:                    # a frame skipped on a resumed run still needs its points
         if f not in ANCHORS:
             scene.frame_set(f)
