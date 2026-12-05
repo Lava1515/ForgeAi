@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Youtube, ExternalLink, AlertTriangle } from 'lucide-react';
 import * as api from '../services/api.js';
 import { formatTags } from '../utils/format.js';
@@ -26,6 +26,7 @@ export default function PublishYouTube({ product, onPublished }) {
   const [whenMode, setWhenMode] = useState('slot'); // 'slot' | 'time' | 'now'
   const [privacy, setPrivacy] = useState('public');
   const [madeForKids, setMadeForKids] = useState(false);
+  const kidsTouched = useRef(false); // once the owner clicks the box it is theirs: nothing sets it again
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [published, setPublished] = useState(product.youtube?.removed_at ? null : product.youtube); // a video deleted on YouTube is not published any more
@@ -53,6 +54,9 @@ export default function PublishYouTube({ product, onPublished }) {
   }, [draftKey]);
 
   const chosen = info?.channels?.find((c) => c.id === channelId) || null;
+  // "Made for kids" starts ticked for a draft built for small children or a channel whose audience is kids; the owner can still change it.
+  const kidsDefault = Boolean(info?.draft_made_for_kids || chosen?.made_for_kids);
+  useEffect(() => { if (info && !kidsTouched.current) setMadeForKids(kidsDefault); }, [info, kidsDefault]);
   const publishAtIso = whenMode === 'slot' ? chosen?.next_slot : whenMode === 'time' && when ? new Date(when).toISOString() : undefined;
   const canPublish = Boolean(info?.configured && chosen?.connected && !chosen.mismatch && (whenMode === 'now' || publishAtIso));
 
@@ -193,7 +197,7 @@ export default function PublishYouTube({ product, onPublished }) {
           privacy={privacy}
           onPrivacyChange={setPrivacy}
           madeForKids={madeForKids}
-          onMadeForKidsChange={setMadeForKids}
+          onMadeForKidsChange={(v) => { kidsTouched.current = true; setMadeForKids(v); }}
           aiDisclosure={product.ai_disclosure}
           busy={busy}
           canPublish={canPublish}

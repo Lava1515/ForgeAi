@@ -22,9 +22,9 @@ if (typeof v.first_comment === 'string' && v.first_comment.trim()) meta.listing_
 meta.generation_details.handmade = { made_by_hand: true, author_model: v.by, made_on: v.made, outside_pipeline: true, skill: 'forge-short', licence_cautions: [], record: 'report.json' };
 // The kind of video (the skill's route), so results can later be compared by kind. Internal only.
 if (typeof v.route === 'string' && /^[a-z][a-z-]{1,19}$/.test(v.route.trim().toLowerCase())) meta.generation_details.handmade.route = v.route.trim().toLowerCase();
-// A note for the owner, not a setting: this video was built for small children and must be published as "made for kids".
-// The draft's own made_for_kids stays as the adapter sets it; publishing to a made-for-kids channel is not built yet.
-if (v.made_for_kids === true) meta.generation_details.handmade.made_for_kids_note = true;
+// This video was built for small children: the draft says so, and the Publish box then starts with "Made for kids" ticked
+// (the owner still sees the box and decides). The note stays for older readers of the record.
+if (v.made_for_kids === true) { meta.made_for_kids = true; meta.generation_details.handmade.made_for_kids_note = true; }
 fs.writeFileSync(file, `${JSON.stringify(meta, null, 2)}\n`);
 const check = verifyCodebuiltDraft({ meta, folder });
 console.log(res.created ? 'CREATED' : 'EXISTS', res.draftId, '|', meta.listing_copy.title, '|', meta.social.duration_seconds, 's | check', JSON.stringify(check));
