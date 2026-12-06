@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -209,129 +208,14 @@ export function setAgyHandler(req, res) {
   res.json(getAgyStatus());
 }
 
-const AGY_CLIENT_ID = '1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com';
-const AGY_CLIENT_SECRET = process.env.AGY_OAUTH_CLIENT_SECRET || '';
-const AGY_SCOPES = [
-  'https://www.googleapis.com/auth/cloud-platform',
-  'https://www.googleapis.com/auth/userinfo.email',
-  'https://www.googleapis.com/auth/userinfo.profile',
-  'https://www.googleapis.com/auth/cclog',
-  'https://www.googleapis.com/auth/experimentsandconfigs',
-  'https://www.googleapis.com/auth/aicode',
-  'openid',
-].join(' ');
-
-const pendingAuth = new Map();
-
-function generatePkce() {
-  const verifier = crypto.randomBytes(32).toString('base64url');
-  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
-  return { verifier, challenge };
-}
-
-let onAgyLoginSuccess = () => {};
-export const setOnAgyLoginSuccess = (fn) => { onAgyLoginSuccess = fn; };
-
-export function agyLoginHandler(req, res) {
-  if (!home()) return res.status(400).send('AGY_HOME is not set on the dashboard');
-  const { verifier, challenge } = generatePkce();
-  const state = crypto.randomBytes(16).toString('hex');
-  pendingAuth.set(state, { verifier, createdAt: Date.now() });
-
-  const now = Date.now();
-  for (const [k, v] of pendingAuth.entries()) {
-    if (now - v.createdAt > 15 * 60000) pendingAuth.delete(k);
-  }
-
-  const hostHeader = req.get('host') || 'localhost:3000';
-  const host = hostHeader.includes('127.0.0.1') ? hostHeader : 'localhost:3000';
-  const redirectUri = `http://${host}/api/agy/callback`;
-
-  const authUrl = new URL('https://accounts.google.com/o/oauth2/auth');
-  authUrl.searchParams.set('client_id', AGY_CLIENT_ID);
-  authUrl.searchParams.set('redirect_uri', redirectUri);
-  authUrl.searchParams.set('response_type', 'code');
-  authUrl.searchParams.set('scope', AGY_SCOPES);
-  authUrl.searchParams.set('access_type', 'offline');
-  authUrl.searchParams.set('prompt', 'consent select_account');
-  authUrl.searchParams.set('code_challenge', challenge);
-  authUrl.searchParams.set('code_challenge_method', 'S256');
-  authUrl.searchParams.set('state', state);
-
-  res.redirect(authUrl.toString());
-}
-
-// KAN-789 (logging audit E5): the callback answers text/html, so anything that came from the query string or from Google is escaped and cut.
-const escapeHtml = (v) => String(v ?? '').slice(0, 200).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-export async function agyCallbackHandler(req, res) {
-  const { code, state, error } = req.query;
-  if (!AGY_CLIENT_SECRET) return res.status(501).send('Antigravity login is not configured (AGY_OAUTH_CLIENT_SECRET is not set)');
-  if (error) {
-    return res.status(400).send(`Google authentication failed: ${escapeHtml(error)}. <a href="/">Return to Dashboard</a>`);
-  }
-  if (!code || !state || !pendingAuth.has(state)) {
-    return res.status(400).send('Invalid or expired authentication session. <a href="/api/agy/login">Try again</a>');
-  }
-
-  const { verifier } = pendingAuth.get(state);
-  pendingAuth.delete(state);
-
-  const hostHeader = req.get('host') || 'localhost:3000';
-  const host = hostHeader.includes('127.0.0.1') ? hostHeader : 'localhost:3000';
-  const redirectUri = `http://${host}/api/agy/callback`;
-
-  try {
-    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: AGY_CLIENT_ID,
-        client_secret: AGY_CLIENT_SECRET,
-        grant_type: 'authorization_code',
-        code,
-        code_verifier: verifier,
-        redirect_uri: redirectUri,
-      }),
-    });
-
-    if (!tokenRes.ok) {
-      const errBody = await tokenRes.text();
-      return res.status(500).send(`Failed to exchange token with Google: ${escapeHtml(errBody)}. <a href="/api/agy/login">Try again</a>`);
-    }
-
-    const tokenData = await tokenRes.json();
-    const tokenFilePath = path.join(agyDir(), 'antigravity-oauth-token');
-    fs.mkdirSync(agyDir(), { recursive: true });
-
-    const tokenPayload = {
-      token: {
-        access_token: tokenData.access_token,
-        token_type: tokenData.token_type || 'Bearer',
-        refresh_token: tokenData.refresh_token,
-        expiry: new Date(Date.now() + (tokenData.expires_in || 3600) * 1000).toISOString(),
-      },
-      auth_method: 'consumer',
-      id_token: tokenData.id_token,
-    };
-
-    fs.writeFileSync(tokenFilePath, JSON.stringify(tokenPayload, null, 2));
-
-    const email = idTokenEmail(tokenData.id_token);
-    if (email) {
-      fs.writeFileSync(path.join(home(), 'forgeai.json'), JSON.stringify({ email }, null, 2));
-    }
-
-    clearAgyQuota();
-    try {
-      onAgyLoginSuccess();
-    } catch {}
-
-    res.redirect('/?agy_logged_in=1');
-  } catch (err) {
-    res.status(500).send(`Authentication error: ${escapeHtml(err.message)}. <a href="/">Return to Dashboard</a>`);
-  }
-}
+// The dashboard's own Google sign-in for agy was switched off on 2026-12-06 (owner decision): it asked Google for a
+// login in the Antigravity app's name, which is not an officially supported way to sign in. agy's own login
+// (run `agy` in a terminal) still works and is the only way in; the login it saved before is not touched.
+const LOGIN_OFF = 'The dashboard no longer signs in to Antigravity (switched off 2026-12-06). '
+  + 'To log in or change the account, run "agy" in a terminal and sign in there. <a href="/">Return to Dashboard</a>';
+export const setOnAgyLoginSuccess = () => {};
+export const agyLoginHandler = (req, res) => res.status(410).send(LOGIN_OFF);
+export const agyCallbackHandler = (req, res) => res.status(410).send(LOGIN_OFF);
 
 export async function testAgyHandler(req, res) {
   const status = getAgyStatus();
