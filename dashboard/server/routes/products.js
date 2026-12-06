@@ -256,7 +256,9 @@ export function getMediaHandler(req, res) {
   if (fs.existsSync(targetFile)) {
     const stat = fs.statSync(targetFile);
     if (stat.size > 50) {
-      return res.sendFile(targetFile, { maxAge: 3600 * 1000 });
+      // A draft's file can be replaced under the same name ("Redo the voice" swaps video.mp4), so the browser asks every time whether its copy is
+      // still the current one (the ETag answers; an unchanged file is not sent again). With an hour's cache the old voice kept playing (2026-12-05).
+      return res.sendFile(targetFile, { cacheControl: false, headers: { 'Cache-Control': 'no-cache' } });
     }
   }
 

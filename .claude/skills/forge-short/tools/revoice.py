@@ -24,7 +24,7 @@ sentence had to be sped up by more than 15% (it may sound rushed) or ends more t
 the dashboard's "Redo the voice" button does that after this tool ends well. It never uploads.
 Needs numpy and scipy (host python), ffmpeg, and the voice container. Author: claude-pro · claude-fable-5-2.
 """
-import argparse, json, os, re, shutil, subprocess, sys
+import argparse, ast, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
@@ -148,6 +148,24 @@ def voice_in_mix(voice_wav, mix_wav):
     return best
 
 
+def sound_scripts(src):
+    """src/audio.py and every .py in src/ it imports, directly or through another of them."""
+    found, todo = [], [src / "audio.py"]
+    while todo:
+        f = todo.pop()
+        if f in found or not f.is_file():
+            continue
+        found.append(f)
+        try:
+            tree = ast.parse(f.read_text(encoding="utf-8", errors="replace"))
+        except SyntaxError:
+            return sorted(src.glob("*.py"))      # cannot tell what it imports: check them all, as before
+        for node in ast.walk(tree):
+            names = [n.name for n in node.names] if isinstance(node, ast.Import) else [node.module or ""] if isinstance(node, ast.ImportFrom) else []
+            todo += [src / (n.split(".")[0] + ".py") for n in names if n]
+    return found
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("folder"); ap.add_argument("--voice", required=True)
@@ -218,7 +236,9 @@ def main():
     say("seconds each sentence ends before the first take did: " + ", ".join(f"{e:.2f}" for e in early))
 
     # The mix is made on a copy, so the job folder stays as it is until everything is ready.
-    for f in sorted((job / "src").glob("*.py")):
+    # Only the sound script and the job's own files it imports run on the copy; the author's leftover helper
+    # scripts in src/ may name the job folder, they are never run here (the fs-1204-auto failure, 2026-12-05).
+    for f in sound_scripts(job / "src"):
         if f"agent-jobs/{job.name}" in f.read_text(encoding="utf-8", errors="replace").replace("\\", "/"):
             sys.exit(f"nothing was changed: src/{f.name} names its own job folder by its full path, so the sound cannot be mixed on a copy")
     stage = take / "stage"
