@@ -17,6 +17,9 @@ downloaded at render time: `tools/asset_library.py` fetches assets on the host a
 People are fully rigged (137 bones: spine, elbows, knees, fingers, jaw, eyelids, brows, mouth corners).
 `pose_person` swings arms and legs only; `react_person` (REACTIONS, FACES, HANDS) gives a whole-body reaction with
 a face and hands, and `pov_hands` / `pov_hands_off` give a first-person view of the person's own hands.
+The six ForgeIf main characters (`person_max`, `person_maya`, `person_ruby`, `person_lena`, `person_dana`,
+`person_adam`; 2026-12-08) have 29 bones and no face or finger bones: their faces are shape keys named after FACES,
+which `react_person` sets, and their hands stay open. "smile" and "worried" exist on these six only.
 Added by claude-pro · claude-sonnet-5-5, 2026-11-26.
 """
 import json
@@ -445,7 +448,7 @@ def pose_person(root, arms_down=1.0, arms=(0.0, 0.0), legs=(0.0, 0.0), head_yaw=
 # ---------------------------------------------------------------- reactions (body, face, hands, point of view)
 REACTIONS = ("stand", "flinch", "cover_face", "grab", "reach", "crouch", "brace", "stagger", "fall_back",
              "look_at_hands", "clutch_chest", "clutch_head", "shiver")
-FACES = ("neutral", "gasp", "wince", "scream", "eyes_shut")
+FACES = ("neutral", "gasp", "wince", "scream", "eyes_shut", "smile", "worried")
 HANDS = ("relaxed", "fist", "spread", "claw")
 
 # One reaction is a few numbers; everything not named stays as in "stand". Sides: s = outward, f = forward, u = up.
@@ -720,6 +723,15 @@ def _rig_pose(rig, spec, hands_a, hands_b, hand_w, face, face_amount, head_yaw):
     return pose
 
 
+def _face_keys(root, face, amount):
+    """People whose face is shape keys named after FACES (the ForgeIf six): show `face`, put the others back to 0."""
+    for o in parts(root).values():
+        keys = o.data.shape_keys
+        for kb in keys.key_blocks if keys else ():
+            if kb.name in FACES[1:]:                          # "neutral" is no key: it is all the others at 0
+                kb.value = max(0.0, min(1.0, amount)) if kb.name == face else 0.0
+
+
 def react_person(root, pose, amount=1.0, to=None, blend=0.0, face=None, face_amount=1.0, hands=None, head_yaw=0.0):
     """Give a library person a named reaction: body, face and hands. A pure function of its arguments.
 
@@ -729,8 +741,10 @@ def react_person(root, pose, amount=1.0, to=None, blend=0.0, face=None, face_amo
     pose: one of REACTIONS ("stand" is the relaxed stand with the arms hanging; the arms-out rest pose never shows).
     amount: 0 is "stand", 1 the full reaction, above 1 exaggerates. to / blend: a second reaction and how far (0..1)
     to move from `pose` to `to`, to animate into a reaction: blend = ease((t - t0) / 0.25) on the event word.
-    face: one of FACES (default: the face is left neutral); face_amount scales it. hands: one of HANDS (default: the
-    reaction's own, a fist for flinch or grab). head_yaw turns the head, + to the person's left.
+    face: one of FACES (default: the face is left neutral); face_amount scales it (0 to 1 on the ForgeIf six, whose
+    faces are shape keys; "smile" and "worried" show on those six only, the older people stay neutral for them).
+    hands: one of HANDS (default: the reaction's own, a fist for flinch or grab; the six have no finger bones, their
+    hands stay open). head_yaw turns the head, + to the person's left.
     Unknown names raise LibraryError listing the valid ones. Move, turn and scale the person with the root; for a
     fall, rotate the pivot empty it hangs from. Missing bones are skipped.
     """
@@ -749,7 +763,8 @@ def react_person(root, pose, amount=1.0, to=None, blend=0.0, face=None, face_amo
     h1 = hands or _pose_spec(pose)["hands"]
     h2 = hands or (_pose_spec(to)["hands"] if to is not None else h1)
     w = max(0.0, min(1.0, blend)) if (to is not None and hands is None) else 0.0
-    _rig_pose(rig, spec, h1, h2, w, _FACE[face or "neutral"], face_amount, head_yaw)
+    _rig_pose(rig, spec, h1, h2, w, _FACE.get(face, {}), face_amount, head_yaw)
+    _face_keys(root, face, face_amount)
     return root
 
 
