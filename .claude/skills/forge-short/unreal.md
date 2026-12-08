@@ -124,8 +124,8 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
     `head.data.shape_keys.key_blocks["eyes_shut"].value = 1`.
   - Faces read best in close, medium and full shots. In an extreme close-up from below an open mouth shows rough
     teeth: film an open mouth from the front or slightly above.
-  - With the arms raised high, sleeves and long hair can still tear near the armpit: keep such a shot short or frame
-    it above the shoulders.
+  - Raised arms are fine: long hair stays in place (fixed 2026-12-08). A sleeve edge can still flap or crease at the
+    armpit, Ruby's right sleeve most: do not make a raised armpit the centre of a close shot.
   Recoil, tilt and tumble still come from rotating the pivot empty (the fall poses only shape the body); the camera
   pushes in at the worst moments.
 - **Not one small place.** 6 to 10 sets for 30 s (2026-11-26; was 8 to 12; for 60 s, 12 to 20 proportionally), a new
