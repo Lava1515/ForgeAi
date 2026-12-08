@@ -39,5 +39,12 @@ def test_get_refuses_a_file_outside_the_library(tmp_path):
         library.get("evil", root=root)
 
 
+def test_a_short_skeleton_gets_the_whole_motion():
+    """The six lack some neck bones and got only 60% of a nod; a rig with every bone keeps its exact shares."""
+    chain = {"neck01": 0.2, "neck02": 0.2, "neck03": 0.2, "head": 0.4}
+    assert sum(library._share(chain, {"neck01", "head"}.__contains__).values()) == pytest.approx(1.0)
+    assert library._share(chain, chain.__contains__) == chain
+
+
 def test_no_catalog_is_an_empty_library(tmp_path):
     assert library.catalog(tmp_path) == [] and library.picker_text(tmp_path) == ""
