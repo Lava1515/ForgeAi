@@ -132,13 +132,14 @@ needs 4 or more, and from second 6 on there is no stretch of 8 seconds without a
 
 ## 5. The picture
 
-- **"You" is the channel's man**, the same one the chain route uses: `library.model(c, "person_adult_m_02", ...)`
-  with `library.dress_person(you, top=(1.0, 0.35, 0.12), bottom=(0.12, 0.13, 0.2))` (orange top, dark trousers).
+- **"You" is the channel's man**, the same one the chain route uses: `library.model(c, "person_max", ...)` (owner,
+  2026-12-08). His clothes (dark green top, dark trousers) are part of the model, so `dress_person` changes nothing,
+  and his hands stay open (no finger bones): write no shot that depends on a fist, a grip or a pointing finger.
   If the task names another person id, use that one. Not a skeleton, not a stick figure.
 - **He is deadpan too.** His face stays "neutral" through things that should alarm him; that is the joke. Use
   `library.react_person` on the word for the body (brace, grab, look_at_hands, stagger) and keep "gasp" for one
   moment only, usually the turn. He never stands in "stand" for more than about 1.5 s, and the arms-out rest pose
-  never appears. The library people cannot smile: do not try.
+  never appears. Never give him the "smile" face.
 - **Frame 0 is the question already happening**: he is doing the everyday thing (mid-yawn, socks in hand), filling
   at least a third of the frame height, with the question as hook text (section 6). Never a title on an empty or
   still picture. Look at frames 0, 15 and 30 on their own before the final encode.
