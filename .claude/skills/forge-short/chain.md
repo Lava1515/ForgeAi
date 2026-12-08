@@ -91,17 +91,20 @@ The subject must pass all of these:
 
 ## 4. The people
 
-- **"You" is always the same man:** `library.model(c, "person_adult_m_02", ...)` with
-  `library.dress_person(you, top=(1.0, 0.35, 0.12), bottom=(0.12, 0.13, 0.2))` (orange top, dark trousers). He is
-  the channel's face: same man, same orange top in every chain video. (Owner, 2026-12-03: one recurring man. If the
-  task names another person id, use that one.)
+- **"You" is always the same man:** `library.model(c, "person_max", ...)` (owner, 2026-12-08: the six ForgeIf
+  characters are the default people; Max is the one picked for this route). He is the channel's face: same man in
+  every chain video. His clothes (dark green top, dark trousers) are part of the model, so
+  `dress_person` changes nothing, and his hands stay open (no finger bones): write no shot that depends on a fist or
+  a pointing finger. (Owner, 2026-12-03: one recurring man. If the task names another person id, use that one.)
 - **The channel name on his chest** when you can do it cleanly: the word FORGEIF as a small flat white text object
-  on the chest, parented to the chest bone of his armature (bone parenting, not to the root empty) so it follows
+  on the chest, parented to the chest bone of his armature (`spine01` on Max; bone parenting, not to the root empty) so it follows
   the torso in every pose. Check it on the contact sheet. If it slides, clips
   or floats, leave it off and say so in the making-of. Never a logo of anyone else.
-- **The rival** is another library person in a clearly different top colour, the same one for the whole video.
-- **Faces carry the story.** Every step shows a reaction with `library.react_person` (pose, `face`, `hands`), timed
-  to the word: proud after a fix, shocked at the new problem, the rival laughing or gaping. At least 6 shots or
+- **The rival** is an older library person (`person_adult_*`, dressed with `dress_person`) in a clearly different
+  top colour, the same one for the whole video.
+- **Faces carry the story.** Every step shows a reaction with `library.react_person` (pose, `face`; for his face
+  follow the rules in its docstring), timed to the word: proud after a fix, shocked at the new problem, the rival
+  laughing or gaping. At least 6 shots or
   moments show a face at 20% of the frame height or more (how-it-works with no people in the process: at least 2). The arms-out rest pose never appears, and nobody stands
   in "stand" for more than about 1.5 s without a move.
 - In a how-it-works video with no people in the process, "you" or an animal still appears at the start and the end

@@ -20,6 +20,7 @@ a face and hands, and `pov_hands` / `pov_hands_off` give a first-person view of 
 The six ForgeIf main characters (`person_max`, `person_maya`, `person_ruby`, `person_lena`, `person_dana`,
 `person_adam`; 2026-12-08) have 29 bones and no face or finger bones: their faces are shape keys named after FACES,
 which `react_person` sets, and their hands stay open. "smile" and "worried" exist on these six only.
+They are the default "you" of a video; bystanders and crowds are the older people (the six are about 1M polygons each).
 Added by claude-pro · claude-sonnet-5-5, 2026-11-26.
 """
 import json
@@ -593,6 +594,13 @@ def _solve_ik(S, T, l1, l2, pole):
     return S + dn * a + p * h, S + d
 
 
+def _share(weights, has):
+    """A motion shared over a chain of bones: the bones this rig has take all of it (the ForgeIf six have fewer)."""
+    got = {n: w for n, w in weights.items() if has(n)}
+    total = sum(got.values())
+    return {n: w / total for n, w in got.items()}
+
+
 def _rig_pose(rig, spec, hands_a, hands_b, hand_w, face, face_amount, head_yaw):
     """Compute and write the basis of every bone this module drives. Pure: only its arguments matter."""
     from mathutils import Euler, Matrix, Vector
@@ -631,8 +639,8 @@ def _rig_pose(rig, spec, hands_a, hands_b, hand_w, face, face_amount, head_yaw):
            (rest["wrist." + sd].translation - rest["lowerarm01." + sd].translation).length
            for sd in "LR" if has("upperarm01." + sd) and has("lowerarm01." + sd) and has("wrist." + sd)}
     lean = spec["lean"]
-    sp_w = {"spine05": 0.15, "spine04": 0.2, "spine03": 0.25, "spine02": 0.25, "spine01": 0.15}
-    hd_w = {"neck01": 0.2, "neck02": 0.2, "neck03": 0.2, "head": 0.4}
+    sp_w = _share({"spine05": 0.15, "spine04": 0.2, "spine03": 0.25, "spine02": 0.25, "spine01": 0.15}, has)
+    hd_w = _share({"neck01": 0.2, "neck02": 0.2, "neck03": 0.2, "head": 0.4}, has)
 
     def ops(n, C):
         """The local matrix for bone n given its carried matrix C (parent's pose applied, own basis identity)."""
@@ -747,6 +755,9 @@ def react_person(root, pose, amount=1.0, to=None, blend=0.0, face=None, face_amo
     to move from `pose` to `to`, to animate into a reaction: blend = ease((t - t0) / 0.25) on the event word.
     face: one of FACES (default: the face is left neutral); face_amount scales it (0 to 1 on the ForgeIf six, whose
     faces are shape keys; "smile" and "worried" show on those six only, the older people stay neutral for them).
+    On the six: one face at a time, never two mixed; hold it at 0.5 or more (its paint comes on between 0.25 and 0.45)
+    and go from 0 to 1 within 2 to 3 frames; only shut eyes may go on top (set the head mesh's `eyes_shut` shape key
+    to 1 after this call, which resets every face key).
     hands: one of HANDS (default: the reaction's own, a fist for flinch or grab; the six have no finger bones, their
     hands stay open). head_yaw turns the head, + to the person's left.
     Unknown names raise LibraryError listing the valid ones. Move, turn and scale the person with the root; for a
@@ -781,7 +792,8 @@ def pov_hands(root, cam, look_down_deg=40.0, lens=20.0, hide_head=True):
     The view turns with the root (not with the head's nod) and looks `look_down_deg` below level. Pair it with
     `react_person(root, "look_at_hands", ...)`, or any reaction that holds the hands in front. The camera sits just in
     front of the face, so the person's own face never blocks the view; hide_head also hides the separate hair,
-    eyebrow and eyelash meshes (put back with `pov_hands_off`). Call it every frame, after `react_person`; it sets the
+    eyebrow and eyelash meshes, and on the ForgeIf six the whole head mesh (put back with `pov_hands_off`, or they
+    stay headless). Call it every frame, after `react_person`; it sets the
     camera's position, rotation, lens and clip start and returns the camera. A hand held higher than the eyes, or
     close behind the lens, is out of frame: keep hands in front and below the eyes, about 0.3 to 0.6 m ahead.
     """
@@ -806,15 +818,15 @@ def pov_hands(root, cam, look_down_deg=40.0, lens=20.0, hide_head=True):
     cam.data.lens = lens
     cam.data.clip_start = 0.01
     if hide_head:
-        for o in rig.children:
-            if o.type == 'MESH' and _POV_HIDE.search(o.name.partition(".")[2]):
+        for o in rig.children:                             # not what the scene hid itself: pov_hands_off would show it
+            if o.type == 'MESH' and not o.hide_render and (o.get("face_keys") or _POV_HIDE.search(o.name.partition(".")[2])):
                 o.hide_render = o.hide_viewport = True
                 o["pov_hid"] = 1
     return cam
 
 
 def pov_hands_off(root):
-    """Undo `pov_hands`' hiding: the person's hair, eyebrows and eyelashes show again. Safe to call every frame."""
+    """Undo `pov_hands`' hiding: the person's hair, brows, lashes (the six: head) show again. Safe every frame."""
     for o in _rig(root).children:
         if o.get("pov_hid"):
             o.hide_render = o.hide_viewport = False

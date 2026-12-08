@@ -11,7 +11,8 @@ number turned out to be optional; see rule 3.)
 
 Read `.claude/skills/forge-short/example-shrink/` (`timeline.py`, `build_and_render.py`, `overlay.py`, `audio.py`,
 `final_sheet.jpg`): "What if you shrank by half every second?". Copy how it builds, times and renders, not its sets,
-look or story. Its narration is the old fragment style ("Every second, half."): do not copy that; write the script
+look or story. Its "you" is an older person; new videos use one of the six ("How to build it").
+Its narration is the old fragment style ("Every second, half."): do not copy that; write the script
 as the section "The script" below says.
 
 This file overrides SKILL.md where they differ. Everything it does not mention stays as SKILL.md says (job folder,
@@ -44,9 +45,9 @@ before. The rules marked (2026-11-26) come from that study.
    things, household advice, objects with no person, far-away events that only happen to the planet. Body topics
    stay clean: no blood, open wounds or organs spilling out (gore is still forbidden), and nothing a viewer could copy
    to hurt themselves.
-   The library people are surface meshes with no inside, but the face (jaw, eyelids, brows, mouth corners) and the
-   fingers are rigged (2026-11-26); `library.react_person` drives them. (The six ForgeIf characters `person_max` ...
-   `person_adam` have face expressions too, but no finger bones: their hands stay open.) Anything inside the body (a glowing heart,
+   The library people are surface meshes with no inside; `library.react_person` drives their faces. The six ForgeIf
+   characters ("you", see "How to build it") have no finger bones: their hands stay open. The older people have
+   rigged faces and fingers (2026-11-26). Anything inside the body (a glowing heart,
    bones, veins) you build yourself from simple stylized shapes placed inside a semi-transparent or X-ray copy of
    the person; it reads as a cartoon diagram, not anatomy. If you cannot build the inside convincingly, pick a topic
    that shows on the outside (size, speed, glow, surface).
@@ -80,8 +81,8 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - **Hook text from frame 0 (2026-11-24).** The what-if question, 3 to 7 words, big, in the upper middle, on screen for
   the first 2 to 2.5 s ("WHAT IF YOUR SKIN WENT CLEAR?"). On-screen text may be all caps; the title may not. It works
   on mute and tells a swiping viewer what this is.
-- **Close on the body and the reaction (2026-11-24; rewritten 2026-11-26).** The person has elbows, knees, a face and
-  fingers, so "you" acts in every shot. Each rule below can be checked by counting on the contact sheet:
+- **Close on the body and the reaction (2026-11-24; rewritten 2026-11-26).** The person has elbows, knees and a face,
+  so "you" acts in every shot. Each rule below can be checked by counting on the contact sheet:
   1. At least 60% of the shots are waist-up or tighter: the face, the hands, the changing body part, a point of view,
      or an inside-the-body cutaway.
   2. In a full-body shot the person is at least 30% of the frame height. A smaller figure is allowed once, as a
@@ -110,9 +111,21 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   neutral for them), `hands` from `HANDS` (relaxed, fist, spread, claw; those six have no finger bones, their hands
   stay open). `blend` 0 to 1 moves from `pose` to `to`. `pov_hands(root, cam)` puts the camera at the person's eyes,
   looking down at the hands (pair it with "look_at_hands" or any pose that holds the hands in front); call
-  `pov_hands_off(root)` in the next shot to show the hair again. Example, a flinch that turns into covering the face
-  on the word "flash":
-  `library.react_person(you, "flinch", to="cover_face", blend=ease((t - t_flash) / 0.25), face="gasp", hands="fist")`
+  `pov_hands_off(root)` in every frame of the other shots, or the six stay headless (an older person stays bald).
+  On the six keep `look_down_deg` at 65 or less: steeper looks into the open collar. Example, a flinch that turns
+  into covering the face on the word "flash":
+  `library.react_person(you, "flinch", to="cover_face", blend=ease((t - t_flash) / 0.25), face="gasp")`
+  Faces of the six (test video, 2026-12-08):
+  - One face at a time, never two mixed. A face's paint comes on as `face_amount` passes 0.25 to 0.45 (below that
+    only the shape moves a little): hold a face at 0.5 or more (1 is the full expression) and animate into it from
+    0 to 1 within 2 to 3 frames.
+  - Shut eyes on top of another face are fine. `react_person` resets every face key, so after that frame's call:
+    `head = next(o for o in library.parts(you).values() if o.get("face_keys"))`, then
+    `head.data.shape_keys.key_blocks["eyes_shut"].value = 1`.
+  - Faces read best in close, medium and full shots. In an extreme close-up from below an open mouth shows rough
+    teeth: film an open mouth from the front or slightly above.
+  - With the arms raised high, sleeves and long hair can still tear near the armpit: keep such a shot short or frame
+    it above the shoulders.
   Recoil, tilt and tumble still come from rotating the pivot empty (the fall poses only shape the body); the camera
   pushes in at the worst moments.
 - **Not one small place.** 6 to 10 sets for 30 s (2026-11-26; was 8 to 12; for 60 s, 12 to 20 proportionally), a new
@@ -172,7 +185,7 @@ Write it in one of three shapes. Pick the one that fits the idea, and vary the s
 2. **How it would work.** Steps that build the change, each one a picture: "Put <x> in <your body part>. To <make it
    work>, <what else has to change>. Now you can <the gift>." → "But <the cost in daily life>", with two or three
    short, concrete examples → the payoff line. Example: "Put a working eye in the middle of each palm. [...] Now you
-   can look around corners [...]. But your hands could never rest. Grab a cup, and that eye goes dark. [...] And every
+   can look around corners [...]. But your hands could never rest. Lean on a table, and that eye goes dark. [...] And every
    high five would feel like a punch in the eye."
 3. **You wake up.** Present tense, second person: "You wake up, and <the first small strange thing>." → name the
    change → one fun beat ("It's kind of amazing.") → "Then <it reaches the world around you>" → it gets out of control
@@ -185,7 +198,7 @@ Rules for every shape:
 - The first sentence names the change and is said within about 4 s; the hopeful promise (the gift) follows by about
   8 s, before the first "but".
 - The middle is a chain of consequences joined by "but", "so", "meaning", "because", "now"; each consequence is
-  something the picture can show. Most sentences are 10 to 25 words; a few short ones for hits ("Make a fist, and
+  something the picture can show. Most sentences are 10 to 25 words; a few short ones for hits ("Clap your hands, and
   you're blind.") are fine. A list of three-word scene captions ("Your couch rots. The roof caves in.") is out.
 - At most one or two real numbers, each one a viewer can picture (thirty extra kilos, as heavy as a bowling ball),
   not a run of statistics. Numbers as words in the voice text, digits on screen.
@@ -203,13 +216,17 @@ Rules for every shape:
   character, model or look, and never a title already in our drafts.
 
 ## How to build it (worked in all five)
-- "You" is a library person: `library.model(col, "person_adult_f_01", height=1.0)`, then `library.react_person(...)`
-  and `library.pov_hands(...)` every frame (`pose_person` only swings limbs: use it for bystanders)
-  (ids `person_adult_f_01..03`, `person_adult_m_01..03`; CC0). Do not use the same person as the last few drafts.
-  Then dress them once: `library.dress_person(you, top="red", bottom="black")` (names in `library.OUTFIT_COLOURS`, or an
-  (r, g, b); 2026-12-01). Every person used to wear the same blue shirt with a printed logo: the logo is gone now, and
-  you pick a top colour the last few drafts did not use and that stands out from this video's sets.
-  Parent it to a pivot empty at z = 0.5 so it can tumble around its middle.
+- "You" is one of the six ForgeIf characters (owner, 2026-12-08): `person_max`, `person_adam` (men), `person_maya`,
+  `person_ruby`, `person_lena`, `person_dana` (women). `library.model(col, "person_maya", height=1.0)`, then
+  `library.react_person(...)` every frame, and `library.pov_hands(...)` in the point-of-view shots. Do not use the
+  same person as the last few drafts. Parent it to a pivot empty at z = 0.5 so it can tumble around its middle.
+- What does not apply to the six: `dress_person` (their clothes are part of the model, so choose set colours they
+  stand out from; tops: Max dark green, Adam dark blue, Maya teal, Ruby white, Lena light blue, Dana orange) and
+  `hands=` (their hands stay open, so write no shot that depends on a fist or a pointing finger).
+- Bystanders and crowds are the older people (`person_adult_f_01..03`, `person_adult_m_01..03`; CC0; `pose_person`
+  only swings limbs and is enough for them). Dress each once: `library.dress_person(p, top="red", bottom="black")`
+  (names in `library.OUTFIT_COLOURS`, or an (r, g, b); 2026-12-01). The six are heavy (about 1 million polygons
+  each): use one, at most two, of them in a scene.
 - Keep the person 1 unit tall at the origin. Each set has a root that may scale or move around the person, and a rig
   (lights, a big emissive backdrop sphere) that does not. Park unused sets 30,000 units below. Then only transforms
   change per frame, and every frame renders alone in any process.
