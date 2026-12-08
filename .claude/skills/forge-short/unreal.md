@@ -45,7 +45,8 @@ before. The rules marked (2026-11-26) come from that study.
    stay clean: no blood, open wounds or organs spilling out (gore is still forbidden), and nothing a viewer could copy
    to hurt themselves.
    The library people are surface meshes with no inside, but the face (jaw, eyelids, brows, mouth corners) and the
-   fingers are rigged (2026-11-26); `library.react_person` drives them. Anything inside the body (a glowing heart,
+   fingers are rigged (2026-11-26); `library.react_person` drives them. (The six ForgeIf characters `person_max` ...
+   `person_adam` have face expressions too, but no finger bones: their hands stay open.) Anything inside the body (a glowing heart,
    bones, veins) you build yourself from simple stylized shapes placed inside a semi-transparent or X-ray copy of
    the person; it reads as a cartoon diagram, not anatomy. If you cannot build the inside convincingly, pick a topic
    that shows on the outside (size, speed, glow, surface).
@@ -104,8 +105,10 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   Helpers (all in `library.py`, pure functions of their arguments, call them every frame): `react_person(root, pose,
   amount, to, blend, face, face_amount, hands, head_yaw)` with `pose` and `to` from `REACTIONS` (stand, flinch,
   cover_face, grab, reach, crouch, brace, stagger, fall_back, look_at_hands, clutch_chest, clutch_head, shiver),
-  `face` from `FACES` (neutral, gasp, wince, scream, eyes_shut), `hands` from `HANDS` (relaxed, fist, spread,
-  claw). `blend` 0 to 1 moves from `pose` to `to`. `pov_hands(root, cam)` puts the camera at the person's eyes,
+  `face` from `FACES` (neutral, gasp, wince, scream, eyes_shut, smile, worried; smile and worried show only on
+  `person_max`, `person_maya`, `person_ruby`, `person_lena`, `person_dana`, `person_adam`, the older people stay
+  neutral for them), `hands` from `HANDS` (relaxed, fist, spread, claw; those six have no finger bones, their hands
+  stay open). `blend` 0 to 1 moves from `pose` to `to`. `pov_hands(root, cam)` puts the camera at the person's eyes,
   looking down at the hands (pair it with "look_at_hands" or any pose that holds the hands in front); call
   `pov_hands_off(root)` in the next shot to show the hair again. Example, a flinch that turns into covering the face
   on the word "flash":

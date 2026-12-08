@@ -167,8 +167,8 @@ The skill files are in `.claude/skills/forge-short/` (`SKILL.md`, `unreal.md`, `
 - Frame 0 shows the extreme result or a face already reacting. At least 60% of shots are waist-up or tighter, the
   person is at least 30% of frame height in full-body shots, each event has a named reaction pose, faces change, and
   there is a point-of-view shot of your own hands when the change shows there (`unreal.md`, merged 7749615).
-- Helpers in `blender_worker/codebuilt/library.py`: `react_person` (13 reactions, 5 faces, 4 hand shapes) and
-  `pov_hands`. Test pictures: `whatif-research-1126/E-build/sheet_*.jpg`.
+- Helpers in `blender_worker/codebuilt/library.py`: `react_person` (13 reactions, 7 faces, 4 hand shapes; the older
+  people show 5 of the faces, the six ForgeIf characters all 7 but no hand shapes) and `pov_hands`. Test pictures: `whatif-research-1126/E-build/sheet_*.jpg`.
 
 ### Steps and evidence
 1. 2026-11-25: contact sheets of four drafts showed "you" as a mannequin: same person, small, arms out in an A-pose,
