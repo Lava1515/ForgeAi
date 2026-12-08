@@ -202,6 +202,9 @@ def model(c, asset_id, loc=(0.0, 0.0, 0.0), height=None, scale=1.0, yaw_deg=0.0,
     root["asset_id"] = asset_id
     root["asset_licence"] = e.get("licence", "")
     if e["kind"] == "person":
+        for o in objs:                                     # a face made of shape keys (the ForgeIf six): see _face_keys
+            if o.type == 'MESH' and o.data.shape_keys and any(k.name in FACES[1:] for k in o.data.shape_keys.key_blocks):
+                o["face_keys"] = 1
         pose_person(root)
         dress_person(root)
     return root
@@ -724,12 +727,13 @@ def _rig_pose(rig, spec, hands_a, hands_b, hand_w, face, face_amount, head_yaw):
 
 
 def _face_keys(root, face, amount):
-    """People whose face is shape keys named after FACES (the ForgeIf six): show `face`, put the others back to 0."""
+    """People whose face is shape keys named after FACES (the ForgeIf six): show `face`, put the others back to 0.
+    Only the person's own meshes that `model` marked are touched, never a prop that was parented to the person."""
     for o in parts(root).values():
-        keys = o.data.shape_keys
-        for kb in keys.key_blocks if keys else ():
-            if kb.name in FACES[1:]:                          # "neutral" is no key: it is all the others at 0
-                kb.value = max(0.0, min(1.0, amount)) if kb.name == face else 0.0
+        if o.get("face_keys") and o.data.shape_keys:
+            for kb in o.data.shape_keys.key_blocks:
+                if kb.name in FACES[1:]:                      # "neutral" is no key: it is all the others at 0
+                    kb.value = max(0.0, min(1.0, amount)) if kb.name == face else 0.0
 
 
 def react_person(root, pose, amount=1.0, to=None, blend=0.0, face=None, face_amount=1.0, hands=None, head_yaw=0.0):

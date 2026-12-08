@@ -45,7 +45,8 @@ before. The rules marked (2026-11-26) come from that study.
    stay clean: no blood, open wounds or organs spilling out (gore is still forbidden), and nothing a viewer could copy
    to hurt themselves.
    The library people are surface meshes with no inside, but the face (jaw, eyelids, brows, mouth corners) and the
-   fingers are rigged (2026-11-26); `library.react_person` drives them. Anything inside the body (a glowing heart,
+   fingers are rigged (2026-11-26); `library.react_person` drives them. (The six ForgeIf characters `person_max` ...
+   `person_adam` have face expressions too, but no finger bones: their hands stay open.) Anything inside the body (a glowing heart,
    bones, veins) you build yourself from simple stylized shapes placed inside a semi-transparent or X-ray copy of
    the person; it reads as a cartoon diagram, not anatomy. If you cannot build the inside convincingly, pick a topic
    that shows on the outside (size, speed, glow, surface).
