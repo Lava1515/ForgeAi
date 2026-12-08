@@ -154,7 +154,8 @@ needs 4 or more, and from second 6 on there is no stretch of 8 seconds without a
   EEVEE. No dark scenes, no heavy blur, no pale grey rooms. He and the thing stand out from the background at a
   glance.
 - **Something new every 2 to 3 seconds**, and at most 12 hard cuts in 60 s (6 in 30 s). The camera follows him.
-- **Where he ends up** is shown: him, small and unbothered, in the silly place, still holding the callback prop.
+- **Where he ends up** is shown: him, small and unbothered, in the silly place, the callback prop still on his open
+  palm or beside him (his hands cannot close around it).
 - **The notice at the end** is a real object in the scene, flat and facing the camera (a sheet on a desk, a tag on
   a hook), with its words drawn in the overlay on its saved anchor points (save its corners, not one point): 12
   words or fewer, large enough to read on a phone, held for 2.5 s or more. A stamp or a tick is drawn as a shape,

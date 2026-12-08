@@ -185,7 +185,7 @@ Write it in one of three shapes. Pick the one that fits the idea, and vary the s
 2. **How it would work.** Steps that build the change, each one a picture: "Put <x> in <your body part>. To <make it
    work>, <what else has to change>. Now you can <the gift>." → "But <the cost in daily life>", with two or three
    short, concrete examples → the payoff line. Example: "Put a working eye in the middle of each palm. [...] Now you
-   can look around corners [...]. But your hands could never rest. Grab a cup, and that eye goes dark. [...] And every
+   can look around corners [...]. But your hands could never rest. Lean on a table, and that eye goes dark. [...] And every
    high five would feel like a punch in the eye."
 3. **You wake up.** Present tense, second person: "You wake up, and <the first small strange thing>." → name the
    change → one fun beat ("It's kind of amazing.") → "Then <it reaches the world around you>" → it gets out of control
@@ -198,7 +198,7 @@ Rules for every shape:
 - The first sentence names the change and is said within about 4 s; the hopeful promise (the gift) follows by about
   8 s, before the first "but".
 - The middle is a chain of consequences joined by "but", "so", "meaning", "because", "now"; each consequence is
-  something the picture can show. Most sentences are 10 to 25 words; a few short ones for hits ("Make a fist, and
+  something the picture can show. Most sentences are 10 to 25 words; a few short ones for hits ("Clap your hands, and
   you're blind.") are fine. A list of three-word scene captions ("Your couch rots. The roof caves in.") is out.
 - At most one or two real numbers, each one a viewer can picture (thirty extra kilos, as heavy as a bowling ball),
   not a run of statistics. Numbers as words in the voice text, digits on screen.

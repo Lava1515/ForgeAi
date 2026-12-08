@@ -97,7 +97,7 @@ The subject must pass all of these:
   `dress_person` changes nothing, and his hands stay open (no finger bones): write no shot that depends on a fist or
   a pointing finger. (Owner, 2026-12-03: one recurring man. If the task names another person id, use that one.)
 - **The channel name on his chest** when you can do it cleanly: the word FORGEIF as a small flat white text object
-  on the chest, parented to the chest bone of his armature (bone parenting, not to the root empty) so it follows
+  on the chest, parented to the chest bone of his armature (`spine01` on Max; bone parenting, not to the root empty) so it follows
   the torso in every pose. Check it on the contact sheet. If it slides, clips
   or floats, leave it off and say so in the making-of. Never a logo of anyone else.
 - **The rival** is an older library person (`person_adult_*`, dressed with `dress_person`) in a clearly different

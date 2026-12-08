@@ -818,8 +818,8 @@ def pov_hands(root, cam, look_down_deg=40.0, lens=20.0, hide_head=True):
     cam.data.lens = lens
     cam.data.clip_start = 0.01
     if hide_head:
-        for o in rig.children:
-            if o.type == 'MESH' and (o.get("face_keys") or _POV_HIDE.search(o.name.partition(".")[2])):
+        for o in rig.children:                             # not what the scene hid itself: pov_hands_off would show it
+            if o.type == 'MESH' and not o.hide_render and (o.get("face_keys") or _POV_HIDE.search(o.name.partition(".")[2])):
                 o.hide_render = o.hide_viewport = True
                 o["pov_hid"] = 1
     return cam
