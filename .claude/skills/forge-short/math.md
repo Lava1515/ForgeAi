@@ -133,7 +133,7 @@ needs 4 or more, and from second 6 on there is no stretch of 8 seconds without a
 ## 5. The picture
 
 - **"You" is the channel's man**, the same one the chain route uses: `library.model(c, "person_max", ...)` (owner,
-  2026-12-08). His clothes (dark green top, dark trousers) are part of the model, so `dress_person` changes nothing,
+  2026-12-08: the six ForgeIf characters are the default people). His clothes (dark green top, dark trousers) are part of the model, so `dress_person` changes nothing,
   and his hands stay open (no finger bones): write no shot that depends on a fist, a grip or a pointing finger.
   If the task names another person id, use that one. Not a skeleton, not a stick figure.
 - **He is deadpan too.** His face stays "neutral" through things that should alarm him; that is the joke. Use

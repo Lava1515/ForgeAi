@@ -91,8 +91,9 @@ The subject must pass all of these:
 
 ## 4. The people
 
-- **"You" is always the same man:** `library.model(c, "person_max", ...)` (owner, 2026-12-08). He is the channel's
-  face: same man in every chain video. His clothes (dark green top, dark trousers) are part of the model, so
+- **"You" is always the same man:** `library.model(c, "person_max", ...)` (owner, 2026-12-08: the six ForgeIf
+  characters are the default people; Max is the one picked for this route). He is the channel's face: same man in
+  every chain video. His clothes (dark green top, dark trousers) are part of the model, so
   `dress_person` changes nothing, and his hands stay open (no finger bones): write no shot that depends on a fist or
   a pointing finger. (Owner, 2026-12-03: one recurring man. If the task names another person id, use that one.)
 - **The channel name on his chest** when you can do it cleanly: the word FORGEIF as a small flat white text object

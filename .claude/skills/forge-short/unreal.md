@@ -116,8 +116,9 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   into covering the face on the word "flash":
   `library.react_person(you, "flinch", to="cover_face", blend=ease((t - t_flash) / 0.25), face="gasp")`
   Faces of the six (test video, 2026-12-08):
-  - One face at a time, at full strength. To animate into it, take `face_amount` from 0 to 1 within 2 to 3 frames;
-    never hold a part-strength face and never mix two faces.
+  - One face at a time, never two mixed. A face's paint comes on as `face_amount` passes 0.25 to 0.45 (below that
+    only the shape moves a little): hold a face at 0.5 or more (1 is the full expression) and animate into it from
+    0 to 1 within 2 to 3 frames.
   - Shut eyes on top of another face are fine. `react_person` resets every face key, so after that frame's call:
     `head = next(o for o in library.parts(you).values() if o.get("face_keys"))`, then
     `head.data.shape_keys.key_blocks["eyes_shut"].value = 1`.

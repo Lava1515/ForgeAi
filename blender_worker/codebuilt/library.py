@@ -755,8 +755,9 @@ def react_person(root, pose, amount=1.0, to=None, blend=0.0, face=None, face_amo
     to move from `pose` to `to`, to animate into a reaction: blend = ease((t - t0) / 0.25) on the event word.
     face: one of FACES (default: the face is left neutral); face_amount scales it (0 to 1 on the ForgeIf six, whose
     faces are shape keys; "smile" and "worried" show on those six only, the older people stay neutral for them).
-    On the six: one face at a time at full strength, 0 to 1 within 2 to 3 frames, never two mixed; only shut eyes may
-    go on top (set the head mesh's `eyes_shut` shape key to 1 after this call, which resets every face key).
+    On the six: one face at a time, never two mixed; hold it at 0.5 or more (its paint comes on between 0.25 and 0.45)
+    and go from 0 to 1 within 2 to 3 frames; only shut eyes may go on top (set the head mesh's `eyes_shut` shape key
+    to 1 after this call, which resets every face key).
     hands: one of HANDS (default: the reaction's own, a fist for flinch or grab; the six have no finger bones, their
     hands stay open). head_yaw turns the head, + to the person's left.
     Unknown names raise LibraryError listing the valid ones. Move, turn and scale the person with the root; for a
