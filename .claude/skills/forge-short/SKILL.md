@@ -219,8 +219,15 @@ this folder through `tools/sfx.py` (host python; read its top comment), the way 
   range resumes when you run it again. Do not call `render(write_still=True)` once per frame for the final render:
   Blender then prepares the whole scene again for every frame. Measured 2026-11-21 on a 976-frame short: 14.5
   minutes instead of 27, the same picture. Stills are for loose test frames (`--frames`).
-- Three Blender processes side by side, each with its own third of the frames (`--range a,b`). Three is the limit
-  on this PC: each one takes about 5 GB of RAM and 3 GB on the 12 GB card. Use two when another author is rendering.
+- Up to three Blender processes side by side, each with its own part of the frames (`--range a,b`), **but start
+  one alone and measure it first (2026-12-09).** When the first process has saved ten frames, read its memory
+  (`tasklist /FI "IMAGENAME eq blender.exe"`, the Mem Usage column), the card (`nvidia-smi
+  --query-gpu=memory.used --format=csv,noheader`) and the seconds a frame in its log. Run three only when that one
+  process uses at most 6.5 GB of memory and 3.3 GB of the 12 GB card (an ordinary short takes about 5 GB and
+  3 GB); two when at most 10 GB and 5 GB; otherwise stay with one. Give the later processes the frames the first
+  one has not reached. Why: a scene with a whole sea and a city took 20 GB and 7 GB in one process. Three side by
+  side filled the PC's memory, needed 26 to 143 s a frame each for three and a half hours and crashed the session;
+  one process alone then rendered the same frames in 4 s each. Use one less when another author is rendering.
   A background shell job stops after 30 minutes while Blender keeps running: check your own process ids before
   starting again.
 - `pose(t)` must give the same result in every process. Never use Python's `hash()` of a string for a delay or an
