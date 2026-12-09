@@ -1,8 +1,7 @@
 # Route "history": one thing you can still see, and the old rule or accident that made it
 
 Written by `claude-pro · claude-fable-5-2`, 2026-12-04, after a fleet study of history Shorts
-(`output/agent-jobs/routes-research-1204/web-history.md`). It replaces the skill `codebuilt-history` for
-hand-built shorts.
+(`output/agent-jobs/routes-research-1204/web-history.md`).
 
 This file overrides SKILL.md where it says so. Everything it does not mention stays as SKILL.md says (job folder,
 voice step, timeline, render, encode, draft, making-of, last message, never upload). unreal.md does not apply.

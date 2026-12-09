@@ -495,7 +495,7 @@
     {
       "id": "TripoSG",
       "kind": "model and code",
-      "use": "photo-to-3D shape synthesis (part D, not wired in yet; input must be pre-cutout picture; bundled Bria RMBG-1.4 background remover is OUT)",
+      "use": "NOT IN USE: never wired in; the test install in output/agent-jobs/tools-tests-1119 was deleted on 2026-12-09 (owner cleanup), TRELLIS.2 does this job now. Was: photo-to-3D shape synthesis (part D; input must be pre-cutout picture; bundled Bria RMBG-1.4 background remover is OUT)",
       "licence": "MIT (code and weights)",
       "allowed": true,
       "source": "https://github.com/VAST-AI-Research/TripoSG",
@@ -594,7 +594,7 @@
     {
       "id": "forma-3d",
       "kind": "tool",
-      "use": "NOT IN USE: the owner dropped Forma on 2026-12-07 after the benchmark (Blender Python looked clearly better); the install stays for a later re-test. Was: BENCHMARK ONLY, not in any pipeline: Forma 0.4.5 (npm forma-3d, WASM engine on Node) in studio/tools/forma, command line only, no MCP registration; builds test props for studio/bench/forma to compare against Blender Python (owner approved the benchmark 2026-12-07 and asked to run it the same day)",
+      "use": "NOT IN USE: the owner dropped Forma on 2026-12-07 after the benchmark (Blender Python looked clearly better); the install (studio/tools/forma) was deleted on 2026-12-09 (owner cleanup); install it again for a re-test. Was: BENCHMARK ONLY, not in any pipeline: Forma 0.4.5 (npm forma-3d, WASM engine on Node) in studio/tools/forma, command line only, no MCP registration; builds test props for studio/bench/forma to compare against Blender Python (owner approved the benchmark 2026-12-07 and asked to run it the same day)",
       "licence": "GPL-3.0-or-later (tool); only the meshes it outputs are used, and the licence makes no claim on them",
       "allowed": true,
       "source": "https://github.com/wrong-nebula/forma (npm: https://www.npmjs.com/package/forma-3d/v/0.4.5)",

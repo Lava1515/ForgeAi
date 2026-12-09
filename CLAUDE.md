@@ -3,8 +3,9 @@
 **What ForgeAi is (owner, 2026-11-14).** ForgeAi is the one place for everything: finding topics, making the
 video, checking it, publishing it, scheduling it, and learning from the results. The code-built video path is
 the core, but anything the owner wants around it is built here, in this repo, not in a new project. The old
-project (`C:/code/ForgeAi-old`) is a reference for ideas only: when something in it is wanted, write it again
-against the code-built path, do not copy it over. The list of work is `docs/BACKLOG.md`; anything on it that is
+project is a reference for ideas only: its folder was deleted on 2026-11-21 and its git history is in
+`C:/code/ForgeAi-old-history.bundle` (clone it to read). When something in it is wanted, write it again against
+the code-built path, do not copy it over. The list of work is `docs/BACKLOG.md`; anything on it that is
 not marked blocked can be taken by the fleet.
 
 1. **Monetization licence gate (owner, 2026-11-13).** Before you use anything from outside in this project (an AI
