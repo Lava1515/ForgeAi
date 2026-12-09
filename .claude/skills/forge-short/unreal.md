@@ -71,6 +71,13 @@ before. The rules marked (2026-11-26) come from that study.
    your height), show it; otherwise leave it out. Never pick or bend an idea just to have a counter.
 4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start. It never
    goes back down until the loop.
+   **One rule, and it holds to the end (2026-12-09).** The first sentence states the whole rule, with what sets it
+   off ("every breath", "every minute", "every time both feet leave the ground"). Everything after it follows from
+   that sentence and from how the real world works; nothing new is made up in the middle to trap "you". A
+   2026-12-09 test opened with "Every time you jump, you fly twice as high as the jump before" and at 10 s added
+   "But every landing throws you up again": a second rule, and the owner called the script weird. None of the 8
+   best-watched videos adds a rule after its first sentence. If the story needs the second rule, change the idea
+   or the first sentence.
 5. It works on mute.
 6. Not a title already in `output/drafts/*/metadata.json`, and not another channel's title wording or script
    (2026-11-26: the question itself may be one that already worked elsewhere, see "Rules for every shape").
@@ -181,6 +188,11 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   as fact, a line a viewer would repeat ("Your bones would survive anything. You wouldn't.", "And every high five
   would feel like a punch in the eye."). Never end on a line that trails off unfinished ("And...", "All
   because..."); a full sentence that starts with "And" is fine. Never end on a question or on "nothing happens".
+  **The last line is a picture (2026-12-09):** it says what "your" body, or the world around it, has become, as
+  something the last shot shows ("Now you're a puddle with perfect teeth.", "One hug from your mom, and you're a
+  statue."). The five best-watched story videos all end this way. Not a remark about "your" life or feelings
+  ("And nobody will ever hold you" in a 2026-12-09 test; "and you can never hold anyone's hand again" was watched
+  52%), and no wordplay that fails when taken literally ("You can jump over anything now. Except the landing.").
 - **Loop with the picture, not the words.** After the payoff line, the last shot returns to frame 0's camera, pose
   and counter value (if there is one) in about one second, so the video restarts cleanly.
 - **Voice (owner, 2026-12-09: "keep Leo for now"):** `man-young` (named Leo on the Voices page) on every video of
@@ -217,12 +229,26 @@ Rules for every shape:
 - The first sentence names the change and is said within about 4 s; the hopeful promise (the gift) follows by about
   8 s, before the first "but".
 - The middle is a chain of consequences joined by "but", "so", "meaning", "because", "now"; each consequence is
-  something the picture can show. **8 to 12 sentences for 30 s, none over about 20 words (2026-12-09).** The 8
-  best-watched ForgeIf videos have 8 to 13 sentences of about 7 to 12 words on average; the 2026-12-08 test video
-  had six of about 15, and the owner did not like how it was read. A few short ones for hits ("Clap your hands, and you're blind.") are
-  fine. A list of three-word scene captions ("Your couch rots. The roof caves in.") is out.
+  something the picture can show. **Two to four sentences carry a reason (2026-12-09):** a sentence of about 14
+  to 20 words that says what happens and why, with "but ..., so ..." or "because" ("But your muscles have nothing
+  to pull on, so you can't stand, or even hold up your head."). The five best-watched story videos (lost every
+  bone 90%, taller with every breath 88%, hair 82%, eyes in palms 80%, stone 76%) each have two to four. The two
+  2026-12-09 tests had none: no sentence was over 13 words, things happened with no why, and the owner called
+  those scripts weird.
+  **8 to 12 sentences for 30 s, none over about 20 words (2026-12-09).** This is a check on the reading, not on
+  the story: both weird tests passed it. The 2026-12-08 test video had six sentences of about 15 words with a
+  0.7 s pause, and the owner did not like how it was read. Never add a sentence to reach the count, and never
+  cut a reason to shorten one. A few short ones for hits ("Clap your hands, and you're blind.") are fine.
+  Each middle sentence shows a new step: the number has moved on, or the change reaches a new part of "your"
+  life. Sentences that show the same effect at the same size (a smoking shirt, a scorched chair, a smoking
+  footprint) are one sentence. A list of three-word scene captions ("Your couch rots. The roof caves in.") is out.
+  Plain spoken words: nothing nobody would say aloud ("Stairs and traffic are over for you").
 - At most one or two real numbers, each one a viewer can picture (thirty extra kilos, as heavy as a bowling ball),
   not a run of statistics. Numbers as words in the voice text, digits on screen.
+  Every number is true and follows from the rule (2026-12-09): write the sum in PLAN.md. A half-metre jump
+  doubled is 1, 2, 4, 8 m, so the first jump is not four metres; 37 degrees plus ten a minute is about a hundred
+  after six minutes; a floor does not char at a hundred degrees. Say the unit the counter shows ("degrees
+  Celsius" once, when the screen says °C).
 - 80 to 95 words when 30 s is asked; the voice speaks about 2.6 to 2.8 words a second.
 - The last line is the payoff, as "The ending answers the question" says.
 - **One reaction, named before you write (2026-11-26).** People share and like a feeling, not information; on
@@ -281,6 +307,12 @@ Rules for every shape:
   small, sentence case and about 72% down the frame?
 - Is the voice `man-young` (or the voice the task named) with no `pause_s` in the request? For 30 s: how many
   sentences (8 to 12), and is any over 20 words?
+- Say the rule from the first sentence alone. Does any later sentence need a rule that sentence did not state?
+- How many sentences carry a reason ("but ..., so ...", "because"; two to four)? Do two middle sentences show the
+  same effect at the same size?
+- Redo the sum for every number: is it true, and does it follow from the rule?
+- Is the last line a picture of what "you" became, not a remark about "your" life? Does it hold when taken
+  literally?
 - Does the change keep going with a step that repeats (preferred, not required)?
 - Count on the contact sheet: how many shots are waist-up or tighter? At least 60%?
 - How many full-body shots have the person under 30% of the frame height? At most one, as a scale reveal?
