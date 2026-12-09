@@ -63,9 +63,10 @@ before. The rules marked (2026-11-26) come from that study.
    13,737 views (hair that never stops growing, taller with every breath, every touch turns to stone, a sense lost
    every five seconds, half the size every second, time racing past you). Of the nine one-time changes with the same
    voice (steel bones, magnet skin, a machine hand) two reached 76%, and no video under 76% passed 2,655 views.
-   A one-time change is still allowed when the script opens as something that has already happened to "you" ("You
-   wake up, and all two hundred and six of your bones are gone": 90% watched, 21,521 views). This replaces the
-   2026-11-25 line that called the repeating kind "no longer the default".
+   This is a preference, not a rule: a one-time change is still allowed. The two that reached 76% open on the
+   change itself, already done: "You wake up, and all two hundred and six of your bones are gone" (90% watched,
+   21,521 views) and "Put a working eye in the middle of each palm" (80%, 7,856). This replaces the 2026-11-25 line
+   that called the repeating kind "no longer the default".
 3. A counter only where one fits (2026-11-25): when the idea has a quantity that climbs (your weight, the metal on you,
    your height), show it; otherwise leave it out. Never pick or bend an idea just to have a counter.
 4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start. It never
@@ -91,7 +92,7 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   say what is happening to "you". Captions: 1 to 3 words on the spoken word, sentence case (not all capitals), white
   with a thin dark outline, about 4% of the frame height tall, one line, centred, with its middle about 72% down the
   frame; no yellow key words; nothing in the bottom 20%. The counter, when there is one, stays as described below.
-  `example-shrink/overlay.py` still draws the old hook text and big capital captions: do not copy those two things.
+  `example-shrink/overlay.py` still writes its captions big, in capitals, with yellow key words: do not copy that.
 - **Close on the body and the reaction (2026-11-24; rewritten 2026-11-26).** The person has elbows, knees and a face,
   so "you" acts in every shot. Each rule below can be checked by counting on the contact sheet:
   1. At least 60% of the shots are waist-up or tighter: the face, the hands, the changing body part, a point of view,
@@ -184,8 +185,8 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   and counter value (if there is one) in about one second, so the video restarts cleanly.
 - **Voice (owner, 2026-12-09: "keep Leo for now"):** `man-young` (named Leo on the Voices page) on every video of
   this route, also on Auto; the 2026-11-26 rule "another voice for about one video in three" is gone. Why: all 8
-  ForgeIf videos watched 76% or more used it, and none of the 13 videos with another voice passed 2,201 views. Use
-  another voice only when the task names one, or when the folder `voices/man-young` is missing: then pick by `who`
+  ForgeIf videos watched 76% or more used it, and none of the 12 videos with another voice passed 2,201 views. A
+  voice the task names still wins (that is how the owner tries a new voice); otherwise use another voice only when the folder `voices/man-young` is missing: then pick by `who`
   the voice closest to "young, energetic, curious" and say so in the last message.
   **How it speaks (owner, 2026-12-09: the reading in the test video bothered him).** Leave `pause_s` out of
   `voice/request.json` (the tool's default is 0.24 s; the test video set 0.7 s and its six long sentences dragged).
@@ -278,8 +279,9 @@ Rules for every shape:
 ## Judge round, extra questions
 - Does frame 0 show the change on "your" body? Is there no title and no hook text on screen, and are the captions
   small, sentence case and about 72% down the frame?
-- Is the voice `man-young` with no `pause_s` in the request? How many sentences (8 to 12), and is any over 20 words?
-- Does the change keep going with a step that repeats, or does the script open on something that already happened?
+- Is the voice `man-young` (or the voice the task named) with no `pause_s` in the request? For 30 s: how many
+  sentences (8 to 12), and is any over 20 words?
+- Does the change keep going with a step that repeats (preferred, not required)?
 - Count on the contact sheet: how many shots are waist-up or tighter? At least 60%?
 - How many full-body shots have the person under 30% of the frame height? At most one, as a scale reveal?
 - Is frame 0 the changed body part close up or a face mid-reaction (not a neutral standing person)?

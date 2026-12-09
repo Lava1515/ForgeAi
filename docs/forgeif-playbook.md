@@ -8,17 +8,22 @@ the text says so. All view counts are small samples from a channel with 9 subscr
 ## Update 2026-12-09: what the numbers say now
 
 Added by `claude-max · claude-fable-5-2`. Numbers from `data/trends/channel_ch_1795269868461_8zg68.json`, the scan
-of 2026-12-08: 33 public Shorts with views, 109,376 views, median 1,782; 28 of them have Analytics. Small samples:
+of 2026-12-08: 33 public Shorts with more than 10 views (the 10-view gravity video is left out of every number
+here), 109,366 views, median 1,782; 28 of them have Analytics. Small samples:
 strong hints, not proof. The parts below are as written on 2026-11-26, except the three lines marked 2026-12-09.
 
 - **How much of the video is watched sorts the winners.** Average part watched 76% or more: 8 videos, median 6,804
   views, 2,348 to 21,521. Under 76%: 20 videos, none above 2,655. Stayed past the first second 52% or more: 5 videos,
   median 5,752; under 45%: 12 videos, none above 2,141.
-- **Voice.** All 8 of those videos were spoken by `man-young` (Leo): 20 videos, median 2,244. The 13 videos with
-  another voice never passed 2,201 (`woman-forties-calm-storyteller`: 8 videos, median 1,317, 55% watched).
+- **Voice.** All 8 of those videos were spoken by `man-young` (Leo): 20 videos, median 2,244. The 12 videos with
+  another voice never passed 2,201 (`woman-forties-calm-storyteller`: 8 videos, median 1,317, 55% watched). The
+  paper-fold video (1,428 views) is in neither group: it used the designed sample that later became `man-young`.
 - **Theme.** With that voice at 30 s, the six changes that keep going (every breath, every touch, every five
   seconds, a metre every minute) were all watched 76% or more; of the nine one-time changes, two were (lost every
-  bone, eyes in your palms).
+  bone, eyes in your palms). The grouping is a judgment. Keeps going: hair, taller with every breath, touch turns
+  to stone, a sense every five seconds, half the size every second, time racing past. One-time: lost every bone,
+  eyes in palms, magnet skin, steel bones, continents joined, everyone's pain, air vanished, snake skin, machine
+  hand.
 - **Script.** The 8 have 8 to 13 sentences of about 7 to 12 words on average, 79 to 99 words in all.
 - **Length.** About 60 s: 7 videos, none above 2,005.
 - **Title.** Statement titles: 11 videos, median 2,045; "What If" titles: 22 videos, median 1,510. Too close to call.
@@ -235,7 +240,9 @@ from the channel's own record.
   dashboard that starts later catches up once. It never queues from 21:00 to 07:00, never while Pause or the kill
   switch is on, and it only queues drafts: it cannot publish, schedule or upload (CLAUDE.md rule 6). The page shows
   one line per channel with an On/Off switch and the last run date. Nobody switched it on.
-- **Skill text**: Auto picks a voice by reading `voices/`; unreal prefers man-young and varies about one video in three;
+- **Skill text** (as built on 2026-11-26; since 2026-12-01 topics come from a live scan and the proven list is only a
+  fallback, and since 2026-12-09 unreal uses man-young on every video): Auto picks a voice by reading `voices/`;
+  unreal prefers man-young and varies about one video in three;
   with no sentence on route unreal the author takes an unused proven question (compared by meaning with every title in
   `output/drafts`) and says so in its last message when fewer than 5 are left. The list file is never edited by a job
   (rule 5: a job writes only in its own folder).
