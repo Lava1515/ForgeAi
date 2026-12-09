@@ -590,6 +590,66 @@
       "source": "output/agent-jobs/sfx-kit-1123/gen_music.py",
       "checked": "2026-11-23",
       "checked_how": "made offline from the install already approved on 2026-11-19 (see ACE-Step/ACE-Step-1.5 in this register); nothing new was installed or downloaded; captions and seeds are in music/catalog.json"
+    },
+    {
+      "id": "forma-3d",
+      "kind": "tool",
+      "use": "NOT IN USE: the owner dropped Forma on 2026-12-07 after the benchmark (Blender Python looked clearly better); the install stays for a later re-test. Was: BENCHMARK ONLY, not in any pipeline: Forma 0.4.5 (npm forma-3d, WASM engine on Node) in studio/tools/forma, command line only, no MCP registration; builds test props for studio/bench/forma to compare against Blender Python (owner approved the benchmark 2026-12-07 and asked to run it the same day)",
+      "licence": "GPL-3.0-or-later (tool); only the meshes it outputs are used, and the licence makes no claim on them",
+      "allowed": true,
+      "source": "https://github.com/wrong-nebula/forma (npm: https://www.npmjs.com/package/forma-3d/v/0.4.5)",
+      "checked": "2026-12-07",
+      "checked_how": "Fable approval 2026-12-07 (claude-max · claude-fable-5-2), owner rules of 2026-11-19 and 2026-12-07 (a GPL tool is fine when only its output is used). 1 necessary: yes for the test the owner asked for, to learn whether it builds props faster or better than Blender Python; not necessary for production, where it is not wired in. 2 not malware: pinned forma-3d@0.4.5, source commit afa9ca56b3, npm integrity sha512-K4qMpTNS9VO/uPjDF1jLlk/D22ru4sFW1v0Jpt5Zx3dLZ8TxLXSEtuqwOz7OWpZ67fKGBkjBdXXNDKC2BlyjIw== matched in package-lock.json after install; installed with --ignore-scripts, zero dependencies; bin/ and lib/ were searched: the only process launch is bin/blend-bridge.mjs starting Blender for .blend export (not used), the only fetch is the browser WASM loader in lib/edge.mjs (not used by the Node CLI); limit: the 1 MB wasm/forma.wasm has no npm provenance and was not rebuilt from source, and the repository was 5 days old. 3 monetization: package.json and LICENSE say GPL-3.0-or-later; the tool is not shipped in any video, only its output meshes are used."
+    },
+    {
+      "id": "ComfyUI",
+      "kind": "tool",
+      "use": "CHARACTER TESTS ONLY, not in any pipeline: local ComfyUI 0.47.0 in studio/tools/comfyui (own venv, server on 127.0.0.1:8199 only, started with --disable-api-nodes, no added node packs) runs the built-in TRELLIS.2 nodes that turn one picture into a 3D model for the studio character work (owner 2026-12-07: 'try all the options', and the same evening 'lets try it again')",
+      "licence": "GPL-3.0 (tool); only the 3D models it outputs are used, and the licence makes no claim on them",
+      "allowed": true,
+      "source": "https://github.com/Comfy-Org/ComfyUI (tag v0.47.0, commit 4ff9e8438fef74e5953a852e9ce22b738f0c837a)",
+      "checked": "2026-12-07",
+      "checked_how": "Fable approval 2026-12-07 (claude-max · claude-fable-5-2), owner rules of 2026-11-19 and 2026-12-07 (a GPL tool is fine when only its output is used). 1 necessary: yes, it is the only route found that runs TRELLIS.2 on 12 GB without the Nvidia-licensed nvdiffrast and nvdiffrec (ComfyUI blog 2026-08-31 says they were removed for the licence reason). 2 not malware: cloned from the project's own repository at the release tag, HEAD 4ff9e8438f and a clean working tree checked 2026-12-07; custom_nodes holds only the two files ComfyUI ships; the server listens on 127.0.0.1 only and the paid API nodes are switched off; limits: the TRELLIS.2 node source was not read, and the 77 PyPI packages from requirements.txt plus torch 2.14.1+cu130, torchvision and torchaudio from the PyTorch index (logs in studio/tools/comfyui/cache/pip_req.log and pip_torch.log) were not audited one by one. 3 monetization: LICENSE file in the clone reads 'GNU GENERAL PUBLIC LICENSE Version 3'; the tool is not shipped in any video."
+    },
+    {
+      "id": "Comfy-Org/TRELLIS.2",
+      "kind": "model",
+      "use": "CHARACTER TESTS ONLY, not in any pipeline: picture-to-3D weights for ComfyUI's built-in TRELLIS.2 nodes (trellis_2_int8_convrot, trellis_2_bf16, shape VAE, texture VAE) in studio/tools/comfyui/ComfyUI/models; the int8 file is the one that fits the 12 GB card",
+      "licence": "MIT (weights; the original microsoft/TRELLIS.2 code and weights are MIT too)",
+      "allowed": true,
+      "source": "https://huggingface.co/Comfy-Org/TRELLIS.2 (revision 430a9d09b2416687018c8fe8edced2ad4858a439)",
+      "checked": "2026-12-07",
+      "checked_how": "Fable approval 2026-12-07 (claude-max · claude-fable-5-2). 1 necessary: yes for the character tests the owner asked for. 2 not malware: all four files are .safetensors (a data format that cannot carry code), downloaded with curl from huggingface.co/Comfy-Org/TRELLIS.2 with no token (studio/tools/comfyui/download_models.sh); file hashes were not compared. 3 monetization: the Hugging Face API returned license 'mit' for the repository on 2026-12-07, and the original TRELLIS.2 licence was read at the source the same morning (session note 2026-12-07-claude-max-creative-toolkit-investigation). The DINOv3 encoder in the same repository has its own licence: see Comfy-Org/TRELLIS.2 dino_v3_vit_l."
+    },
+    {
+      "id": "Comfy-Org/TRELLIS.2 dino_v3_vit_l",
+      "kind": "model",
+      "use": "CHARACTER TESTS ONLY, not in any pipeline: Meta's DINOv3 ViT-L image encoder (clip_vision/dino_v3_vit_l.safetensors), reads the input picture for TRELLIS.2; nothing of it ends up in the 3D model file",
+      "licence": "DINOv3 License (Meta, last updated 2025-08-19): custom, royalty-free, no non-commercial or research-only limit, no revenue or user limit; bars military, weapons and export-controlled uses; not on the MIT/Apache/CC0 list, accepted by the owner by name on 2026-10-23",
+      "allowed": true,
+      "source": "https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md (file from https://huggingface.co/Comfy-Org/TRELLIS.2, revision 430a9d09b2416687018c8fe8edced2ad4858a439)",
+      "checked": "2026-12-07",
+      "checked_how": "Fable approval 2026-12-07 (claude-max · claude-fable-5-2). 1 necessary: yes, TRELLIS.2 cannot read a picture without it. 2 not malware: a .safetensors file from the same Hugging Face repository as the TRELLIS.2 weights; hash not compared. 3 monetization: LICENSE.md read at the source 2026-12-07: the grant is 'a non-exclusive, worldwide, non-transferable and royalty-free limited license' to 'use, reproduce, distribute, copy, create derivative works of, and make modifications to the DINO Materials', with no commercial limit found; the owner accepted DINOv3 by name on 2026-10-23 (ForgeBrain memory local-only-production). Limit: the Hugging Face repository tags the whole folder MIT, which is not right for this file."
+    },
+    {
+      "id": "Comfy-Org/BiRefNet",
+      "kind": "model",
+      "use": "CHARACTER TESTS ONLY, not in any pipeline: background remover in front of TRELLIS.2 (background_removal/birefnet.safetensors); replaces the non-commercial Bria removers, which stay out",
+      "licence": "MIT (weights)",
+      "allowed": true,
+      "source": "https://huggingface.co/Comfy-Org/BiRefNet (revision 884af709e9b795d89dafbf97f29c8d6a2386f5c6)",
+      "checked": "2026-12-07",
+      "checked_how": "Fable approval 2026-12-07 (claude-max · claude-fable-5-2). 1 necessary: yes, TRELLIS.2 needs the subject cut out of its background. 2 not malware: a .safetensors file downloaded with curl from huggingface.co with no token; hash not compared. 3 monetization: the Hugging Face API returned license 'mit' for the repository on 2026-12-07."
+    },
+    {
+      "id": "forgeif:six-characters",
+      "kind": "asset",
+      "use": "the six ForgeIf main characters (Max, Maya, Ruby, Lena, Dana, Adam) as library people: blender_worker/codebuilt/assets/people/person_max|maya|ruby|lena|dana|adam.blend. 3D models made on this PC with TRELLIS.2 (see ComfyUI, Comfy-Org/TRELLIS.2, its DINOv3 encoder, Comfy-Org/BiRefNet) from pictures the owner made with ChatGPT or Gemini, joined, given a skeleton and put in the library on 2026-12-08 for a test video (owner: 'can we test them in a new video?'). Nothing else from outside is inside the files",
+      "licence": "own work. Input pictures: the owner's own generated images (OpenAI Terms of Use: the user owns the Output; Google Terms of Service: Google does not claim ownership of generated content). Tool output: TRELLIS.2 weights are MIT and make no claim on what they produce",
+      "allowed": true,
+      "source": "https://openai.com/policies/row-terms-of-use/ (effective 2026-01-01); https://policies.google.com/terms (effective 2026-07-30); tools: see the entries ComfyUI and Comfy-Org/TRELLIS.2",
+      "checked": "2026-12-08",
+      "checked_how": "Fable approval 2026-12-08 (claude-max · claude-fable-5-2). 1 necessary: yes, the owner chose these six as the ForgeIf main characters (2026-12-07) and asked for a test video with them (2026-12-08). 2 not malware: no outside file is added; the six .blend files were written on this PC by studio/m0/options/ai3d/scripts (join_head.py, pose_test.py, to_library.py) and hold two meshes, their textures and one skeleton each, no scripts. 3 monetization: both terms were read at the source today through the web-fetch agent. OpenAI: 'you (a) retain your ownership rights in Input and (b) own the Output', 'We hereby assign to you all our right, title, and interest, if any, in and to Output'; no ban on commercial use found. Google: 'Some of our services allow you to generate original content. Google won’t claim ownership over that content.'; no commercial limit found on that page. Both forbid presenting machine-made content as made by a human, and using the output to train other AI models. Limits of this check: which picture came from which of the two tools is the owner's word, not verified; OpenAI's Sharing and Publication Policy and Gemini's service-specific terms were not read; whether a picture resembles a real person or somebody else's character cannot be checked by me (they look like original stylized characters)."
     }
   ]
 }
