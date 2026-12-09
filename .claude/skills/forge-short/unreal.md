@@ -71,6 +71,14 @@ before. The rules marked (2026-11-26) come from that study.
    your height), show it; otherwise leave it out. Never pick or bend an idea just to have a counter.
 4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start. It never
    goes back down until the loop.
+   **One change, and nothing new in the middle (2026-12-09).** Name the one impossible change at the start: in the
+   first sentence, or by the second in the "You wake up" shape. For a change that repeats, name what sets it off
+   and how it grows each time ("every breath", "ten degrees every minute", "twice as high as the last jump").
+   Later lines may explain how it works, give a starting value, or show an ordinary consequence. If a beat needs
+   a new trigger, a new power, an immunity, or a wider effect than the opening allows, set it up in the opening
+   or change the beat. A 2026-12-09 test opened with "Every time you jump, you fly twice as high as the jump
+   before" and at 10 s switched to "But every landing throws you up again": jumps "you" choose became rebounds
+   the opening never set up, and the owner called the script weird.
 5. It works on mute.
 6. Not a title already in `output/drafts/*/metadata.json`, and not another channel's title wording or script
    (2026-11-26: the question itself may be one that already worked elsewhere, see "Rules for every shape").
@@ -181,6 +189,12 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   as fact, a line a viewer would repeat ("Your bones would survive anything. You wouldn't.", "And every high five
   would feel like a punch in the eye."). Never end on a line that trails off unfinished ("And...", "All
   because..."); a full sentence that starts with "And" is fine. Never end on a question or on "nothing happens".
+  **The payoff can be seen (2026-12-09).** The final spoken beat says what the change finally does to "you", and
+  the shot before the loop return shows it on the body or in the world. A concrete change, cost, action or
+  comparison works when the viewer can see what it means ("Now you're a puddle with perfect teeth.", "One hug
+  from your mom, and you're a statue.", "And every high five would feel like a punch in the eye."). Not a general
+  prediction about "your" life ("And nobody will ever hold you", a 2026-12-09 test), and no punchline that breaks
+  when taken literally ("You can jump over anything now. Except the landing.").
 - **Loop with the picture, not the words.** After the payoff line, the last shot returns to frame 0's camera, pose
   and counter value (if there is one) in about one second, so the video restarts cleanly.
 - **Voice (owner, 2026-12-09: "keep Leo for now"):** `man-young` (named Leo on the Voices page) on every video of
@@ -214,17 +228,41 @@ Write it in one of three shapes. Pick the one that fits the idea, and vary the s
 Rules for every shape:
 - The first spoken words are the premise ("If your...", "Put a...", "You wake up..."). The voice does not say "What
   if": it saves those two seconds for the change itself.
-- The first sentence names the change and is said within about 4 s; the hopeful promise (the gift) follows by about
-  8 s, before the first "but".
+- The first sentence names the change and is said within about 5 s (the hair video's first sentence, change and
+  gift together, ends at 5.0 s); the hopeful promise (the gift) follows by about 8 s, before the turn to the cost.
 - The middle is a chain of consequences joined by "but", "so", "meaning", "because", "now"; each consequence is
-  something the picture can show. **8 to 12 sentences for 30 s, none over about 20 words (2026-12-09).** The 8
-  best-watched ForgeIf videos have 8 to 13 sentences of about 7 to 12 words on average; the 2026-12-08 test video
-  had six of about 15, and the owner did not like how it was read. A few short ones for hits ("Clap your hands, and you're blind.") are
-  fine. A list of three-word scene captions ("Your couch rots. The roof caves in.") is out.
+  something the picture can show. **The cause of each turn is said or shown (2026-12-09).** Where a viewer could
+  not work out why a beat happens, put the cause and its effect in one sentence, in words that fit that script
+  ("But your muscles have nothing to pull on, so you can't stand, or even hold up your head."). Such a sentence
+  may run to about 20 words: do not cut it short to fit a count. Each of the five best-watched story videos
+  (lost every bone, taller with every breath, hair, eyes in palms, stone) has at least one sentence of 17 to 20
+  words that gives a cause or says how the change works; the two 2026-12-09 tests had no sentence over 13 words,
+  and the owner called those scripts weird. This is not a quota: an example ("Grab a cup, and that eye goes
+  dark.") or two short lines with a clear link do the same job, and no script needs a "because" in every beat.
+  Each middle beat adds something: a new consequence, a new size, a reaction, or a piece of how it works. Join
+  beats that only repeat the same thing (a smoking shirt, a scorched chair, a smoking footprint).
+  **For 30 s, 8 to 12 sentences with none over about 20 words (2026-12-09) is a check on the reading, not on the
+  story:** both weird tests passed it. The 2026-12-08 test video had six sentences of about 15 words with a 0.7 s
+  pause, and the owner did not like how it was read. Never add a sentence to reach the count. A few short ones
+  for hits ("Clap your hands, and you're blind.") are fine. A run of very short pictures ("Your couch rots. The
+  roof caves in.") works only as a ladder, where each one is the next step of one count (half the size every
+  second 84% watched, a sense lost every five seconds 78%, time racing past 76%); otherwise join them with
+  reasons. Plain spoken words: nothing nobody would say aloud ("Stairs and traffic are over for you").
 - At most one or two real numbers, each one a viewer can picture (thirty extra kilos, as heavy as a bowling ball),
   not a run of statistics. Numbers as words in the voice text, digits on screen.
-- 80 to 95 words when 30 s is asked; the voice speaks about 2.6 to 2.8 words a second.
+  For every number the viewer hears or sees (2026-12-09): a real-world number has where it was checked; a
+  number that comes from the change has its sum, with the starting value, what moves it, and which step is
+  shown. Write them in plan/PLAN.md (in MAKING-OF.md when there is no plan, or when the builder changes a
+  value). Example: an ordinary half-metre jump is jump one, so jump four is 4 m and jump six is 16 m; 37 °C plus
+  10 a minute is 97 °C after six minutes. Say the counter's unit once in the voice ("degrees Celsius" when the
+  screen says °C).
+- 80 to 95 words when 30 s is asked; `man-young` speaks about 3 words a second with the default pause (2.8 to
+  3.5 in sixteen takes measured on 2026-12-09), so time the take.
 - The last line is the payoff, as "The ending answers the question" says.
+- **Check the words before the voice is recorded (2026-12-09).** Answer the four script questions of the judge
+  round (the one change, the causes, the numbers, the payoff) for the final script. Where it breaks one, change
+  the fewest lines that mend it, update the sums and the shot times, and say each change in MAKING-OF.md. After
+  the render the reviewer can ask for new pictures, not for new words.
 - **One reaction, named before you write (2026-11-26).** People share and like a feeling, not information; on
   ForgeIf likes were about 1% of views and no video had a comment. Before the script, write in the making-of the one
   thing a viewer should feel at the last line: "no way" (shock), "wow" (scale), or "that would be me" (dread or a
@@ -281,6 +319,15 @@ Rules for every shape:
   small, sentence case and about 72% down the frame?
 - Is the voice `man-young` (or the voice the task named) with no `pause_s` in the request? For 30 s: how many
   sentences (8 to 12), and is any over 20 words?
+- The one change: quote sentence one (two in the "You wake up" shape). What is the impossible change, and what
+  sets it off? Quote any later beat that needs a new trigger, power, immunity or a wider effect: does the
+  opening set it up?
+- The causes: for each turn of the story, quote the cause and the effect, or name the frame that shows the link.
+  Do two beats repeat the same thing? Quote both and say what the later one adds.
+- The numbers: list the spoken numbers and the counter's values. Redo each sum from its starting value. Does any
+  disagree with the voice or the counter, or have no source? Does the voice say the counter's unit?
+- The payoff: quote the final spoken beat and name the shot before the loop return. What in that frame shows it?
+  Does the line hold when taken literally?
 - Does the change keep going with a step that repeats (preferred, not required)?
 - Count on the contact sheet: how many shots are waist-up or tighter? At least 60%?
 - How many full-body shots have the person under 30% of the frame height? At most one, as a scale reveal?
