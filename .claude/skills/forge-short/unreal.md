@@ -67,18 +67,26 @@ before. The rules marked (2026-11-26) come from that study.
    change itself, already done: "You wake up, and all two hundred and six of your bones are gone" (90% watched,
    21,521 views) and "Put a working eye in the middle of each palm" (80%, 7,856). This replaces the 2026-11-25 line
    that called the repeating kind "no longer the default".
-   **Not the same kind of change twice running (2026-12-09).** All six test videos of 2026-12-09 were one kind: an
-   amount on the body that climbs with the clock (jump height, body heat, heart rate, glow, arm length, skin
-   thickness). That is one template six times, which the "No template" rule below is against. The eight
-   best-watched videos are not alike: of them only the hair video is an amount that climbs with the clock; the
-   others are set off by a breath or a touch, take something away (a sense every five seconds, half the size every
-   second), change time itself, or happen once (the bones, the eyes in the palms). Before you pick, take the last
-   four videos made (the newest `topic` lines in `output/agent-jobs/fs-*/plan/plan.json` and the newest titles in
-   `output/drafts`) and name for each what sets the change off (the clock, a breath, a touch, a step, a word, a
-   blink, or nothing: it happened once) and what kind of change it is (grows, shrinks, is lost, turns into
-   something, swaps, a rule of the world changes). Your idea shares neither its trigger nor its kind with either of
-   the last two, and when three of the last four show a climbing amount on a counter, yours has no counter. Write
-   the names for the last four and for yours in plan/PLAN.md (in MAKING-OF.md when there is no plan).
+   **Not the same kind of change twice running (2026-12-09).** All six test videos of 2026-12-09 raised one amount
+   on the body: five with the clock (body heat, heart rate, glow, arm length, skin thickness) and one with every
+   jump (jump height). That is one template six times, which the "No template" rule below is against. The eight
+   best-watched videos are not alike: only the hair video's main change is an amount that rises with the clock;
+   the others are set off by a breath or a touch, take something away (a sense every five seconds, half the size
+   every second), change time itself, or happen once (the bones, the eyes in the palms).
+   Use this check when you choose the topic. When the request or a plan already gives the topic, keep it and vary
+   the treatment instead. From the project's `output/drafts/*/metadata.json` take the four newest drafts of this
+   channel that are a what-if about "you" (`created_at`, newest first; one per draft) and read each one's `script`.
+   Name for each the change in its opening. First, what makes each step happen: "the clock" for elapsed time alone;
+   an action as it is said (a breath, a touch, a step, a jump, a word, a blink); "once" for a change that is
+   already in place. Second, its direct effect: an amount rises, an amount falls, a part or an ability is gained,
+   one is lost, the body turns into another material, two things swap, a rule of the world changes. Write
+   "unclear" where the opening does not settle it.
+   Prefer an idea that differs from each of the last two in both names. If the strongest idea you can build
+   shares one of them, keep it and change the script shape and the ending. Compare the run of beats and the
+   payoff too: a new trigger on the same climb to the same end ("your skin glows brighter with every blink" after
+   two videos of a rising amount) is the same video again. When three of the last four have a rising amount,
+   prefer an idea without one; rule 3 still decides the counter for the idea you choose. Write the names for the
+   last four and for yours in plan/PLAN.md (in MAKING-OF.md when there is no plan).
 3. A counter only where one fits (2026-11-25): when the idea has a quantity that climbs (your weight, the metal on you,
    your height), show it; otherwise leave it out. Never pick or bend an idea just to have a counter.
 4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start. It never
