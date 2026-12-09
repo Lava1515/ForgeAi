@@ -120,8 +120,8 @@ The voices the owner accepted are the folders in `voices/` here; he adds and del
 page, so list the folder and read each `voice.json` (`who` says what the voice is like). Use the voice your task
 names. On Auto: list `voices/`, read each `voice.json` `who`, and pick the voice that fits this video best. Do not rely
 on a voice by name: the owner may have deleted it. When more than one voice fits, vary across a day's videos.
-For the route `unreal`: prefer `man-young` when that folder exists (owner, 2026-11-24: he loves it on the senses
-short), and use another voice for about one video in three, so the channel does not sound like a template.
+For the route `unreal`: `man-young` on every video when that folder exists (owner, 2026-12-09: "keep Leo for now";
+`unreal.md` "Voice" has the numbers). The 2026-11-26 rule "another voice for about one video in three" is gone.
 Write `voice/request.json` (`{"voice": "man-young", "sentences": [...]}`) and run:
 
 ```

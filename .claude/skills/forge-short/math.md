@@ -165,7 +165,8 @@ needs 4 or more, and from second 6 on there is no stretch of 8 seconds without a
 ## 6. Text and sound
 
 - **Text** follows SKILL.md section 6 (captions on the spoken word, labels, no fade in and no fade out), with
-  these: the hook text is the question, on screen from frame 0 for about 3 s, as the unreal route draws it; the
+  these: the hook text is the question, 3 to 7 words, big, in the upper middle, on screen from frame 0 for about
+  3 s (the unreal route drew it this way until 2026-12-09 and has none now; this route keeps it); the
   counter appears with the ladder, starts at 0, runs up to the ladder's total, stays there until the event and
   then leaves. It shows one number in one unit and never changes unit.
 - **Sound** follows SKILL.md section 7 (kit only, -14 LUFS, the bed 18 dB under the voice), with one change. Level

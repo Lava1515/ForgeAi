@@ -56,8 +56,17 @@ before. The rules marked (2026-11-26) come from that study.
    Say the cost plainly in words, show it with stylized pictures; still no blood or wounds on screen.
 1. "You" (or the human body) is the subject, on screen in every shot.
 2. One impossible change, said in one line, like the three example topics in "The script" below (those three are
-   already made: pick a new one). A change that repeats every second ("what if you shrank by half every second") is
-   allowed but is no longer the default: one change followed through to its cost works better.
+   already made: pick a new one).
+   **Prefer a change that keeps going (2026-12-09).** The change has a step that repeats and gets worse: every
+   breath, every touch, every five seconds, a metre every minute. Why (ForgeIf Analytics, 28 videos, a small sample):
+   the six 30 s videos of this kind spoken by `man-young` were all watched 76% or more on average and got 2,348 to
+   13,737 views (hair that never stops growing, taller with every breath, every touch turns to stone, a sense lost
+   every five seconds, half the size every second, time racing past you). Of the nine one-time changes with the same
+   voice (steel bones, magnet skin, a machine hand) two reached 76%, and no video under 76% passed 2,655 views.
+   This is a preference, not a rule: a one-time change is still allowed. The two that reached 76% open on the
+   change itself, already done: "You wake up, and all two hundred and six of your bones are gone" (90% watched,
+   21,521 views) and "Put a working eye in the middle of each palm" (80%, 7,856). This replaces the 2026-11-25 line
+   that called the repeating kind "no longer the default".
 3. A counter only where one fits (2026-11-25): when the idea has a quantity that climbs (your weight, the metal on you,
    your height), show it; otherwise leave it out. Never pick or bend an idea just to have a counter.
 4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start. It never
@@ -71,16 +80,19 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 ("You wouldn't.", "you're blind"), as long as nothing is shown bloody and nothing could be copied.
 
 ## What changes against SKILL.md
-- **Imagined is fine (replaces section 2).** The whole scenario may be impossible. The title and the hook text say
-  "what if"; the voice does not repeat it (see "The script"). Never present an invented thing as real. No fact
+- **Imagined is fine (replaces section 2).** The whole scenario may be impossible. The first tag (`what if`) and
+  about half the titles say so; the voice opens on the premise (see "The script"). Never present an invented thing as real. No fact
   table. In the making-of, list every real-world number the video shows or says and whether you checked it; do not
   state a real number you are unsure of.
 - **Frame 0 already shows the extreme thing.** Not the calm before it: not a person standing in a park, not a normal
   room. No title card, no fade-in. The voice starts within 0.15 s. Keep a bigger beat for the end: frame 0 is strange,
   the last beat is stranger.
-- **Hook text from frame 0 (2026-11-24).** The what-if question, 3 to 7 words, big, in the upper middle, on screen for
-  the first 2 to 2.5 s ("WHAT IF YOUR SKIN WENT CLEAR?"). On-screen text may be all caps; the title may not. It works
-  on mute and tells a swiping viewer what this is.
+- **Text on screen (owner, 2026-12-09; replaces SKILL.md section 6's caption style for this route).** No title and
+  no hook text: the big "WHAT IF ..." text of 2026-11-24 is gone, so frame 0's picture and the first spoken words must
+  say what is happening to "you". Captions: 1 to 3 words on the spoken word, sentence case (not all capitals), white
+  with a thin dark outline, about 4% of the frame height tall, one line, centred, with its middle about 72% down the
+  frame; no yellow key words; nothing in the bottom 20%. The counter, when there is one, stays as described below.
+  `example-shrink/overlay.py` still writes its captions big, in capitals, with yellow key words: do not copy that.
 - **Close on the body and the reaction (2026-11-24; rewritten 2026-11-26).** The person has elbows, knees and a face,
   so "you" acts in every shot. Each rule below can be checked by counting on the contact sheet:
   1. At least 60% of the shots are waist-up or tighter: the face, the hands, the changing body part, a point of view,
@@ -157,7 +169,7 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   You/Your ...?", which is one template on every video. Look at the last four titles in `output/drafts`: if two or
   more start with "What If", write this one as a statement or another question that still holds back the answer:
   "Your Skin Is Now A Magnet 🧲", "You Can Never Blink Again 😳", "Eyes In Your Palms 👀". Otherwise a what-if
-  question is fine: "What If Your Skin Turned See-Through? 😳". The on-screen hook text still asks the what-if.
+  question is fine: "What If Your Skin Turned See-Through? 😳".
 - **Tags (2026-11-26; overrides `codebuilt-publish` for this route).** 8 to 12, each one to three words and 30
   characters or fewer. The first three become the
   hashtags a viewer sees above the title, so order them: `what if`, then the subject in two words (`glass body`),
@@ -171,7 +183,14 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   because..."); a full sentence that starts with "And" is fine. Never end on a question or on "nothing happens".
 - **Loop with the picture, not the words.** After the payoff line, the last shot returns to frame 0's camera, pose
   and counter value (if there is one) in about one second, so the video restarts cleanly.
-- **Voice:** on Auto pick by `who` in `voices/`; vary across a day's videos.
+- **Voice (owner, 2026-12-09: "keep Leo for now"):** `man-young` (named Leo on the Voices page) on every video of
+  this route, also on Auto; the 2026-11-26 rule "another voice for about one video in three" is gone. Why: all 8
+  ForgeIf videos watched 76% or more used it, and none of the 12 videos with another voice passed 2,201 views. A
+  voice the task names still wins (that is how the owner tries a new voice); otherwise use another voice only when the folder `voices/man-young` is missing: then pick by `who`
+  the voice closest to "young, energetic, curious" and say so in the last message.
+  **How it speaks (owner, 2026-12-09: the reading in the test video bothered him).** Leave `pause_s` out of
+  `voice/request.json` (the tool's default is 0.24 s; the test video set 0.7 s and its six long sentences dragged).
+  The voice tool cannot be told a feeling: the wording carries it, so follow the sentence rule in "The script".
 - **Sound:** as SKILL.md section 7 says: a real music bed and recorded effects from the kit, a hit on every cut.
 
 ## The script (2026-11-25; replaces SKILL.md section 3 for this route)
@@ -194,12 +213,14 @@ Write it in one of three shapes. Pick the one that fits the idea, and vary the s
 
 Rules for every shape:
 - The first spoken words are the premise ("If your...", "Put a...", "You wake up..."). The voice does not say "What
-  if": the title and the hook text already ask it, and the voice saves those two seconds.
+  if": it saves those two seconds for the change itself.
 - The first sentence names the change and is said within about 4 s; the hopeful promise (the gift) follows by about
   8 s, before the first "but".
 - The middle is a chain of consequences joined by "but", "so", "meaning", "because", "now"; each consequence is
-  something the picture can show. Most sentences are 10 to 25 words; a few short ones for hits ("Clap your hands, and
-  you're blind.") are fine. A list of three-word scene captions ("Your couch rots. The roof caves in.") is out.
+  something the picture can show. **8 to 12 sentences for 30 s, none over about 20 words (2026-12-09).** The 8
+  best-watched ForgeIf videos have 8 to 13 sentences of about 7 to 12 words on average; the 2026-12-08 test video
+  had six of about 15, and the owner did not like how it was read. A few short ones for hits ("Clap your hands, and you're blind.") are
+  fine. A list of three-word scene captions ("Your couch rots. The roof caves in.") is out.
 - At most one or two real numbers, each one a viewer can picture (thirty extra kilos, as heavy as a bowling ball),
   not a run of statistics. Numbers as words in the voice text, digits on screen.
 - 80 to 95 words when 30 s is asked; the voice speaks about 2.6 to 2.8 words a second.
@@ -256,7 +277,11 @@ Rules for every shape:
 - One voice take on the card at a time: two together both stall for half an hour.
 
 ## Judge round, extra questions
-- Does frame 0 show the change on "your" body? Is the hook text on screen from frame 0?
+- Does frame 0 show the change on "your" body? Is there no title and no hook text on screen, and are the captions
+  small, sentence case and about 72% down the frame?
+- Is the voice `man-young` (or the voice the task named) with no `pause_s` in the request? For 30 s: how many
+  sentences (8 to 12), and is any over 20 words?
+- Does the change keep going with a step that repeats (preferred, not required)?
 - Count on the contact sheet: how many shots are waist-up or tighter? At least 60%?
 - How many full-body shots have the person under 30% of the frame height? At most one, as a scale reveal?
 - Is frame 0 the changed body part close up or a face mid-reaction (not a neutral standing person)?
@@ -273,7 +298,7 @@ Rules for every shape:
 - Are the first three tags `what if`, the subject, one wide word, with no title, `shorts` or `blender` among them?
 - Is the extreme thing visible in frame 0 (with the counter already moving, if there is one)?
 - Which of the three shapes is the script? Is there a "but" where the gift turns into a cost?
-- Does the voice start on the premise, not on "What if"? Are most sentences 10 to 25 words, not scene captions?
+- Does the voice start on the premise, not on "What if"? Are the sentences joined by reasons, not scene captions?
 - Does it cost "you" something, said plainly by the last line?
 - Would a viewer who saw only seconds 0 to 3 know what is happening to "you"?
 - After the hopeful start, is every beat worse, stranger or more dangerous than the one before?
