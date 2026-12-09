@@ -67,6 +67,18 @@ before. The rules marked (2026-11-26) come from that study.
    change itself, already done: "You wake up, and all two hundred and six of your bones are gone" (90% watched,
    21,521 views) and "Put a working eye in the middle of each palm" (80%, 7,856). This replaces the 2026-11-25 line
    that called the repeating kind "no longer the default".
+   **Not the same kind of change twice running (2026-12-09).** All six test videos of 2026-12-09 were one kind: an
+   amount on the body that climbs with the clock (jump height, body heat, heart rate, glow, arm length, skin
+   thickness). That is one template six times, which the "No template" rule below is against. The eight
+   best-watched videos are not alike: of them only the hair video is an amount that climbs with the clock; the
+   others are set off by a breath or a touch, take something away (a sense every five seconds, half the size every
+   second), change time itself, or happen once (the bones, the eyes in the palms). Before you pick, take the last
+   four videos made (the newest `topic` lines in `output/agent-jobs/fs-*/plan/plan.json` and the newest titles in
+   `output/drafts`) and name for each what sets the change off (the clock, a breath, a touch, a step, a word, a
+   blink, or nothing: it happened once) and what kind of change it is (grows, shrinks, is lost, turns into
+   something, swaps, a rule of the world changes). Your idea shares neither its trigger nor its kind with either of
+   the last two, and when three of the last four show a climbing amount on a counter, yours has no counter. Write
+   the names for the last four and for yours in plan/PLAN.md (in MAKING-OF.md when there is no plan).
 3. A counter only where one fits (2026-11-25): when the idea has a quantity that climbs (your weight, the metal on you,
    your height), show it; otherwise leave it out. Never pick or bend an idea just to have a counter.
 4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start. It never
