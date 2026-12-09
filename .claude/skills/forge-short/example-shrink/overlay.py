@@ -117,12 +117,19 @@ def draw(f):
 
 
 if __name__ == "__main__":
+    import re
+    from concurrent.futures import ProcessPoolExecutor
     os.makedirs(DST, exist_ok=True)
-    have = sorted(int(n[2:6]) for n in os.listdir(SRC) if n.startswith("f_"))
+    have = sorted({int(n[2:6]) for n in os.listdir(SRC) if re.fullmatch(r"f_\d{4}\.jpg", n)})
     if len(sys.argv) > 3:
         a, b = (int(x) for x in sys.argv[3].split(","))
         have = [f for f in have if a <= f < b]
-    from multiprocessing import Pool
-    with Pool(min(16, os.cpu_count() or 1)) as p:  # 930 frames: 102 s in one process, 15 s in 16 (2026-12-09)
-        p.map(draw, have, chunksize=8)
+    # One process for every 8 frames, at most 16. OVERLAY_PROCS=4 lowers it (another video is rendering), =1 is the plain loop.
+    procs = min(int(os.environ.get("OVERLAY_PROCS", 16)), os.cpu_count() or 1, len(have) // 8)
+    if procs < 2:
+        for f in have:
+            draw(f)
+    else:  # video fs-1209-auto-9, 930 frames: 102 s in one process, 15 s in 16, the same pictures (2026-12-09)
+        with ProcessPoolExecutor(procs) as p:  # unlike multiprocessing.Pool, a worker that dies raises here instead of hanging
+            list(p.map(draw, have, chunksize=8))
     print("overlay", len(have))
