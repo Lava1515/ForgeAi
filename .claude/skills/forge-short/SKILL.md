@@ -219,19 +219,27 @@ this folder through `tools/sfx.py` (host python; read its top comment), the way 
   range resumes when you run it again. Do not call `render(write_still=True)` once per frame for the final render:
   Blender then prepares the whole scene again for every frame. Measured 2026-11-21 on a 976-frame short: 14.5
   minutes instead of 27, the same picture. Stills are for loose test frames (`--frames`).
-- Up to three Blender processes side by side, each with its own part of the frames (`--range a,b`), **but start
-  one alone and measure it first (2026-12-09).** When the first process has saved ten frames, read its memory
-  (`tasklist /FI "IMAGENAME eq blender.exe"`, the Mem Usage column), the card (`nvidia-smi
-  --query-gpu=memory.used --format=csv,noheader`) and the seconds a frame in its log. Run three only when that one
-  process uses at most 6.5 GB of memory and 3.3 GB of the 12 GB card (an ordinary short takes about 5 GB and
-  3 GB); two when at most 10 GB and 5 GB; otherwise stay with one. Give the later processes the frames the first
-  one has not reached. Why: a scene with a whole sea and a city took 20 GB and 7 GB in one process. Three side by
-  side filled the PC's memory, needed 26 to 143 s a frame each for three and a half hours and crashed the session;
-  one process alone then rendered the same frames in 4 s each. Use one less when another author is rendering.
+- Up to three Blender processes side by side, each with its own third of the frames (`--range a,b`, `b` not
+  included) and its own frames folder, **but start one alone and measure it first (2026-12-09).**
+  1. Read the card before you start: `nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader`.
+  2. Start only the first third. When it has saved ten frames, read your Blender process's memory (`tasklist //FI
+     "IMAGENAME eq blender.exe"` in Git Bash, the Mem Usage column), the card again (what it rose by since step 1
+     is this process's share) and the seconds a frame in its log.
+  3. Start the other two thirds only when three fit with room to spare: the one process uses at most 6.5 GB of
+     memory and 3.3 GB of the card (an ordinary short takes about 5 GB and 3 GB). Start just one more when it uses
+     at most 10 GB and 5 GB. Otherwise stay with one and run the thirds one after another.
+  4. Two minutes after starting more, count the frames all processes save in a minute. If that is not more than
+     the first process managed alone, stop the extra ones by their process ids and go on with one; a stopped
+     range picks up where it was when you run it again. Count again when the shots get heavier (more objects,
+     lights or see-through layers).
+  Why: a scene with a whole sea and a city took about 20 GB of memory and 7 GB of the card in one process. Three
+  side by side paged so hard that frames took up to 350 s each, and after 3 hours 9 minutes 288 of 920 frames were
+  still missing; one process at a time then rendered those 288 at about 4 s each. When another author is
+  rendering, use one process fewer, but never none.
   A background shell job stops after 30 minutes while Blender keeps running: check your own process ids before
   starting again.
 - `pose(t)` must give the same result in every process. Never use Python's `hash()` of a string for a delay or an
-  order: it changes on every start, so the three processes disagree. Use the item's index or `random.Random(seed)`.
+  order: it changes on every start, so the processes disagree. Use the item's index or `random.Random(seed)`.
 - Encode in the voice container:
   `ffmpeg -y -framerate 30 -i <final_frames>/o_%04d.jpg -i <audio>/mix.wav -c:v libx264 -preset medium -crf 21 -maxrate 12M -bufsize 24M -pix_fmt yuv420p -af "loudnorm=I=-14:TP=-1.5:LRA=11" -ar 48000 -c:a aac -b:a 192k -movflags +faststart -shortest <job>/final.mp4`
 - Check with ffprobe: both streams, the length within 5 s of the target. Make `final_sheet.jpg` (20 frames for 30 s,
