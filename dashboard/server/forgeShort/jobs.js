@@ -82,6 +82,9 @@ export function createForgeShort({
   // dashboard restart clears it. If that ever bites, match the session id in the process's command line instead.
   let strays = []; let strayTimer = null;
   const held = () => { strays = strays.filter((s) => now() < s.until && pidAlive(s.pid)); return strays.length > 0; };
+  // A job stopped on the Claude usage limit holds the line (owner, 2026-12-10): the limit is one for the whole account, so the next video would
+  // only start and stop on it too. Resume or Cancel on that job lets the line go on. A voice job at the head of the line needs no Claude and runs.
+  const limitStop = () => [...jobs.values()].find((j) => j.state === 'stopped') ?? null;
   const waitingCount = () => [...jobs.values()].filter((j) => j.state === 'queued').length + (aheadSlot ? 1 : 0); // the job planned ahead keeps its place in the line
   let settling = 0; // voice takes of stopped voice jobs still being ended inside the container: no job starts until this is 0
   const settle = (job) => {
@@ -343,6 +346,7 @@ export function createForgeShort({
       if (warning) job.warnings = [...(job.warnings ?? []), warning];
       job.elapsedMs = (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0); job.runStartedAt = undefined;
       if (job.cancelRequested) { job.state = 'cancelled'; job.endedAt = now(); save(job); return pump(); }
+      if (slot.ahead && limitStop()) { job.state = 'queued'; save(job); return pump(); } // the line is held: back to its place; what the scan found stays
       next(slot.ahead); // still ahead, or the current job by now (pump moved it over)
     };
     slot.end = end;
@@ -390,13 +394,15 @@ export function createForgeShort({
     if (!ahead) planNext();
   }
 
-  function logTail(job, bytes = TAIL_BYTES) {
+  // The last `bytes` of the job's log, and nothing from before `since` (where this attempt's output starts): the result of an earlier attempt
+  // (a usage limit, say) must not be read as the result of this one.
+  function logTail(job, bytes = TAIL_BYTES, since = 0) {
     try {
       const fd = fs.openSync(file(job.id, '.log'), 'r');
       try {
-        const size = fs.fstatSync(fd).size; const from = Math.max(0, size - bytes); const buf = Buffer.alloc(size - from);
+        const size = fs.fstatSync(fd).size; const start = Math.min(since, size); const from = Math.max(start, size - bytes); const buf = Buffer.alloc(size - from);
         fs.readSync(fd, buf, 0, buf.length, from);
-        return buf.toString('utf8').split(/\r?\n/).slice(from > 0 ? 1 : 0).filter(Boolean);
+        return buf.toString('utf8').split(/\r?\n/).slice(from > start ? 1 : 0).filter(Boolean); // cut inside a line only when the tail was cut
       } finally { fs.closeSync(fd); }
     } catch { return []; }
   }
@@ -464,7 +470,7 @@ export function createForgeShort({
       const failure = result?.is_error ? resultText : raw;
       const limit = limitFrom(failure);
       if (limit.reached) { job.state = 'stopped'; job.stopped = { reason: 'limit', resetText: limit.resetText }; job.error = undefined; }
-      else if (job.lastRun?.resume && /no conversation found|session.*not found|could not find.*session/i.test(failure) && !job.freshTried) {
+      else if (job.lastRun?.resume && /no conversation found|session.*not found|could not find.*session/i.test(failure) && !job.freshTried && !(slot.ahead && limitStop())) {
         job.freshTried = true; save(job); return start(job, { resume: false, continued: true, ahead: slot.ahead });
       } else job.error = (failure || `The Claude CLI exited with code ${code}`).slice(0, 500);
     }
@@ -492,7 +498,7 @@ export function createForgeShort({
     const job = jobs.get(id);
     if (!job) throw new ForgeShortError(404, 'No such job');
     if (job.state === 'queued') { job.state = 'cancelled'; job.endedAt = now(); save(job); pump(); return view(job); } // the job behind it may now be the one to plan ahead
-    if (job.state === 'stopped') { job.state = 'cancelled'; job.endedAt = now(); job.stopped = undefined; save(job); return view(job); }
+    if (job.state === 'stopped') { job.state = 'cancelled'; job.endedAt = now(); job.stopped = undefined; save(job); pump(); return view(job); } // the line it held goes on
     if (job.state !== 'running') throw new ForgeShortError(409, `The job is ${job.state}; nothing to cancel`);
     job.cancelRequested = true; save(job);
     const slot = slotOf(job);
@@ -506,7 +512,9 @@ export function createForgeShort({
     const job = jobs.get(id);
     if (!job) throw new ForgeShortError(404, 'No such job');
     if (!['stopped', 'failed'].includes(job.state)) throw new ForgeShortError(409, 'Only a stopped or failed job can be resumed');
-    if (current || aheadSlot || settling || held()) { job.state = 'queued'; job.error = undefined; job.createdAt = now(); job.resumeNext = true; save(job); pump(); return view(job); }
+    // Resumed while something else runs: a failed job goes to the back of the line; a job stopped on the limit keeps its place at the head, so
+    // it is the one that tries the account again, before any video that was waiting behind it.
+    if (current || aheadSlot || settling || held()) { if (job.state !== 'stopped') job.createdAt = now(); job.state = 'queued'; job.error = undefined; job.resumeNext = true; save(job); pump(); return view(job); }
     start(job, { resume: Boolean(job.sessionId && job.attempts > 0), continued: false });
     return view(job);
   }
@@ -517,9 +525,15 @@ export function createForgeShort({
     if (held()) { strayTimer ??= setT(() => { strayTimer = null; pump(); }, pollMs); return; } // look again in a moment
     if (current || settling) return planNext();
     // The current job ended while the next one was being planned ahead: that planner simply becomes the current job and keeps running.
-    if (aheadSlot) { current = aheadSlot; current.ahead = false; aheadSlot = null; return; }
+    // Not while a usage limit holds the line, and not while an older job waits (a job stopped on the limit that was resumed): then it stays the
+    // planner ahead, its job goes back into the line when it ends, and the line goes on in its order.
+    if (aheadSlot) {
+      const first = firstQueued();
+      if (!limitStop() && !(first && first.createdAt < aheadSlot.job.createdAt)) { current = aheadSlot; current.ahead = false; aheadSlot = null; }
+      return;
+    }
     const next = firstQueued();
-    if (!next) return;
+    if (!next || (next.kind !== 'revoice' && limitStop())) return;
     const again = next.resumeNext; next.resumeNext = undefined;
     aheadHold = false;
     start(next, { resume: Boolean(again && next.sessionId && next.attempts > 0), continued: false });
@@ -528,7 +542,7 @@ export function createForgeShort({
   function planNext() {
     if (!planAhead || aheadHold || aheadSlot || settling || !current || current.job.kind === 'revoice' || current.job.phase === 'plan') return;
     const next = firstQueued();
-    if (!next || next.kind === 'revoice' || next.phase !== 'plan' || !next.options?.thinker) return;
+    if (!next || next.kind === 'revoice' || next.phase !== 'plan' || !next.options?.thinker || limitStop()) return;
     const again = next.resumeNext; next.resumeNext = undefined;
     start(next, { resume: Boolean(again && next.sessionId && next.attempts > 0), continued: false, ahead: true });
   }
@@ -545,7 +559,8 @@ export function createForgeShort({
       id: job.id, ...(job.kind ? { kind: job.kind } : {}), draftId: job.draftId, libraryDraftId: `cb-${job.draftId}`, sentence: job.sentence, options: job.options, state: job.state,
       createdAt: job.createdAt, startedAt: job.startedAt ?? null, endedAt: job.endedAt ?? null,
       elapsedMs: (job.elapsedMs ?? 0) + (running && job.runStartedAt ? now() - job.runStartedAt : 0),
-      attempts: job.attempts ?? 0, error: job.error ?? null, stopped: job.stopped ?? null, warnings: job.warnings ?? [],
+      attempts: job.attempts ?? 0, error: job.error ?? null, stopped: job.stopped ?? null,
+      warnings: [...(job.warnings ?? []), ...(job.state === 'queued' && limitStop() ? ['The line waits for the Claude usage limit. Press Resume on the stopped video (or Cancel it) and the line goes on.'] : [])],
       queuePosition: job.state === 'queued' ? [...jobs.values()].filter((j) => j.state === 'queued').sort((a, b) => a.createdAt - b.createdAt).findIndex((j) => j.id === job.id) + 1 : null,
     };
     const jobDir = dirOf(job);
