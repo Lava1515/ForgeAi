@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { killTree } from './lookCall.js';
@@ -23,6 +24,10 @@ export const QUEUE_DIRNAME = '_forge-short-queue';
 export const MAX_QUEUED = 20;
 export const MAX_COUNT = 5;
 export const MAX_RUN_MS = 4 * 60 * 60 * 1000;
+// Plan ahead (owner, 2026-12-10: "when a video is rendering the next one is being thought"): while the current job is past its plan phase, the
+// planner (and its trending scan) of the next queued job runs in a second slot. Only a planner ever runs there: it uses no Blender, voice or card.
+// Set to false to go back to strictly one session at a time.
+export const PLAN_AHEAD = true;
 export const ID_RE = /^fs-\d{4}-[a-z0-9-]{1,36}$/;
 const SENTENCE_MAX = 300;
 const TAIL_BYTES = 256 * 1024;
@@ -51,6 +56,7 @@ export const slugOf = (sentence) => {
   return slug || 'auto';
 };
 const cleanSentence = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+const BOOTED_AT = Date.now() - os.uptime() * 1000; // a process id written down before the PC started belongs to some other program by now
 const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code !== 'ESRCH'; } };
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
@@ -59,7 +65,7 @@ export class ForgeShortError extends Error { constructor(status, message) { supe
 
 export function createForgeShort({
   root, jobsDir, draftsDir, now = () => Date.now(), spawnImpl = spawn, commandFor = cliCommand, envFor = cliEnv, killTreeFn = killTree,
-  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, revoiceCommand = null, applyRevoice = null, revoiceMaxMs = REVOICE_MAX_MS, stopRevoiceTake = defaultStopRevoiceTake, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, pollMs = 2000, maxRunMs = MAX_RUN_MS, scanMs = 90 * 1000, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
+  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, revoiceCommand = null, applyRevoice = null, revoiceMaxMs = REVOICE_MAX_MS, stopRevoiceTake = defaultStopRevoiceTake, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, planAhead = PLAN_AHEAD, pollMs = 2000, maxRunMs = MAX_RUN_MS, scanMs = 90 * 1000, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
 } = {}) {
   const repo = path.resolve(root).replace(/\\/g, '/');
   const queueDir = path.join(jobsDir, QUEUE_DIRNAME);
@@ -67,6 +73,16 @@ export function createForgeShort({
   const jobs = new Map();
   let loaded = false;
   let current = null; // { job, child, timer }
+  let aheadSlot = null; // the second slot: the planner of the next queued job, never anything else (see PLAN_AHEAD)
+  const slotOf = (job) => [current, aheadSlot].find((s) => s?.job === job) ?? null;
+  let aheadHold = false; // a planner that ran ahead did not end well (the usage limit, an error): no other is started ahead until a job starts in the main slot
+  // Sessions the dashboard before this one left running (found by load): no job starts beside them, so a restart never puts two builders on the card.
+  // ponytail: "still running" is the process id alone (on Windows the cmd shim, which lives as long as its session). A number that Windows gave to
+  // another program after the session ended would hold the queue, so the hold ends at that session's own time limit at the latest, and a
+  // dashboard restart clears it. If that ever bites, match the session id in the process's command line instead.
+  let strays = []; let strayTimer = null;
+  const held = () => { strays = strays.filter((s) => now() < s.until && pidAlive(s.pid)); return strays.length > 0; };
+  const waitingCount = () => [...jobs.values()].filter((j) => j.state === 'queued').length + (aheadSlot ? 1 : 0); // the job planned ahead keeps its place in the line
   let settling = 0; // voice takes of stopped voice jobs still being ended inside the container: no job starts until this is 0
   const settle = (job) => {
     settling += 1;
@@ -94,10 +110,11 @@ export function createForgeShort({
       if (!job || !ID_RE.test(job.id ?? '')) continue;
       jobs.set(job.id, job);
       if (job.state === 'running') {
-        const stray = Number.isInteger(job.pid) && pidAlive(job.pid);
+        const stray = Number.isInteger(job.pid) && (job.runStartedAt ?? 0) > BOOTED_AT && pidAlive(job.pid);
+        if (stray) strays.push({ pid: job.pid, until: job.runStartedAt + (job.kind === 'revoice' ? revoiceMaxMs : maxRunMs) });
         if (job.kind === 'revoice' && typeof job.source === 'string' && !job.applying) settle(job); // its voice take may still hold the card
         job.applying = undefined;
-        Object.assign(job, { state: 'failed', endedAt: now(), runStartedAt: undefined, error: `Dashboard restarted while this job was running.${stray ? ` The old session (process ${job.pid}) may still be running; check Task Manager before you press Resume.` : ''}`, elapsedMs: (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0) });
+        Object.assign(job, { state: 'failed', endedAt: now(), runStartedAt: undefined, error: `Dashboard restarted while this job was running.${stray ? ` Its old session (process ${job.pid}) is still running: no job starts until it has ended.` : ''}`, elapsedMs: (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0) });
         save(job);
       }
     }
@@ -155,8 +172,7 @@ export function createForgeShort({
     const rawCount = body.count ?? 1;
     if (!Number.isInteger(rawCount) || rawCount < 1 || rawCount > MAX_COUNT) throw new ForgeShortError(400, `How many must be a whole number from 1 to ${MAX_COUNT}`);
     if (rawCount > 1 && sentence) throw new ForgeShortError(400, 'How many can be more than 1 only when the sentence is empty');
-    const waiting = [...jobs.values()].filter((j) => j.state === 'queued').length;
-    if (waiting + rawCount > MAX_QUEUED) throw new ForgeShortError(429, `${MAX_QUEUED} jobs are already waiting`);
+    if (waitingCount() + rawCount > MAX_QUEUED) throw new ForgeShortError(429, `${MAX_QUEUED} jobs are already waiting`);
     const model = String(body.model ?? 'sonnet').toLowerCase(); const channel = String(body.channel ?? 'default');
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(channel) || !channelIds().includes(channel)) throw new ForgeShortError(400, 'Unknown channel');
     // The channel's own defaults fill what the request leaves on Auto (route, voice) or leaves out (length). A voice folder deleted later counts as Auto.
@@ -229,7 +245,7 @@ export function createForgeShort({
     const source = revoiceSource(draftId);
     if (!source) throw new ForgeShortError(409, 'The voice of this video cannot be redone alone: it was not made with Make a short, or its job folder no longer has the sound script.');
     if ([...jobs.values()].some((j) => ACTIVE.has(j.state) && j.draftId === draftId)) throw new ForgeShortError(409, 'A job for this video is already waiting or running');
-    if ([...jobs.values()].filter((j) => j.state === 'queued').length + 1 > MAX_QUEUED) throw new ForgeShortError(429, `${MAX_QUEUED} jobs are already waiting`);
+    if (waitingCount() + 1 > MAX_QUEUED) throw new ForgeShortError(429, `${MAX_QUEUED} jobs are already waiting`);
     let id = null;
     for (let n = 1; n < 100 && !id; n += 1) { const c = `fs-${stamp(new Date(now()))}-voice-${n}`; if (!jobs.has(c) && !isDir(path.join(jobsDir, c))) id = c; }
     if (!id) throw new ForgeShortError(409, 'Too many voice jobs today');
@@ -311,22 +327,23 @@ export function createForgeShort({
   }
 
   // Before the planner: what is being watched right now, read from YouTube by the dashboard (the planner itself has no way to see view counts).
-  // It holds the one running slot while it reads, so no second job starts; a scan that fails only leaves a warning.
-  function scanFirst(job, next) {
+  // It holds its slot (the running one, or the plan-ahead one) while it reads, so no second job starts there; a scan that fails only leaves a warning.
+  function scanFirst(job, next, ahead) {
     // The scan has its own short clock and can be stopped: `end` runs once, whichever comes first (the answer, the clock, a cancel, the kill switch).
     const abort = new AbortController();
-    const slot = { job, child: null, scanning: true, done: false };
-    current = slot;
+    const slot = { job, child: null, scanning: true, done: false, ahead };
+    if (ahead) aheadSlot = slot; else current = slot;
     Object.assign(job, { state: 'running', startedAt: job.startedAt ?? now(), runStartedAt: now(), endedAt: undefined, error: undefined, stopped: undefined, trendingTried: true });
     save(job);
     const end = (warning) => {
       if (slot.done) return;
       slot.done = true; clearT(slot.timer); abort.abort();
       if (current === slot) current = null;
+      if (aheadSlot === slot) aheadSlot = null;
       if (warning) job.warnings = [...(job.warnings ?? []), warning];
       job.elapsedMs = (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0); job.runStartedAt = undefined;
       if (job.cancelRequested) { job.state = 'cancelled'; job.endedAt = now(); save(job); return pump(); }
-      next();
+      next(slot.ahead); // still ahead, or the current job by now (pump moved it over)
     };
     slot.end = end;
     slot.timer = setT(() => end('Trending scan took too long and was stopped; the planner searches the web instead.'), scanMs);
@@ -339,9 +356,9 @@ export function createForgeShort({
     }).catch((error) => end(`Trending scan failed (${String(error?.message ?? error).slice(0, 200)}); the planner searches the web instead.`));
   }
 
-  function start(job, { resume, continued }) {
+  function start(job, { resume, continued, ahead = false }) {
     if (job.kind === 'revoice') return startRevoice(job);
-    if (job.phase === 'plan' && trendingFn && !job.trendingTried) return scanFirst(job, () => start(job, { resume, continued }));
+    if (job.phase === 'plan' && trendingFn && !job.trendingTried) return scanFirst(job, (a) => start(job, { resume, continued, ahead: a }), ahead);
     const jobDir = dirOf(job);
     let child;
     try {
@@ -366,10 +383,11 @@ export function createForgeShort({
     } catch (error) {
       return fail(job, `Could not start the Claude CLI: ${String(error?.message ?? error).slice(0, 200)}`);
     }
-    const slot = { job, child, timer: setT(() => { slot.timedOut = true; killTreeFn(child); }, maxRunMs) };
-    current = slot;
+    const slot = { job, child, ahead, timer: setT(() => { slot.timedOut = true; killTreeFn(child); }, maxRunMs) };
+    if (ahead) aheadSlot = slot; else current = slot;
     child.on('error', (error) => { if (!slot.done) { slot.spawnError = error; finish(slot, null); } });
     child.on('close', (code) => finish(slot, code));
+    if (!ahead) planNext();
   }
 
   function logTail(job, bytes = TAIL_BYTES) {
@@ -390,6 +408,7 @@ export function createForgeShort({
     clearT(slot.timer);
     const { job } = slot;
     if (current === slot) current = null;
+    if (aheadSlot === slot) aheadSlot = null;
     const lines = logTail(job, 1024 * 1024, job.logFrom ?? 0);
     const events = lines.map(parsed);
     const result = [...events].reverse().find((e) => e?.type === 'result') ?? null;
@@ -411,6 +430,8 @@ export function createForgeShort({
         job.planDone = true; job.planSummary = resultText.slice(0, 1500);
       } else job.warnings = [...(job.warnings ?? []), 'The planner ended without a readable plan; the builder chooses the topic itself.'];
       job.phase = 'build'; job.sessionId = undefined; job.freshTried = undefined; job.endedAt = undefined;
+      // Planned ahead: back to the queue in its old place; when its turn comes pump starts its builder exactly as below.
+      if (slot.ahead) { job.state = 'queued'; save(job); return pump(); }
       save(job);
       return start(job, { resume: false, continued: false });
     }
@@ -444,8 +465,16 @@ export function createForgeShort({
       const limit = limitFrom(failure);
       if (limit.reached) { job.state = 'stopped'; job.stopped = { reason: 'limit', resetText: limit.resetText }; job.error = undefined; }
       else if (job.lastRun?.resume && /no conversation found|session.*not found|could not find.*session/i.test(failure) && !job.freshTried) {
-        job.freshTried = true; save(job); return start(job, { resume: false, continued: true });
+        job.freshTried = true; save(job); return start(job, { resume: false, continued: true, ahead: slot.ahead });
       } else job.error = (failure || `The Claude CLI exited with code ${code}`).slice(0, 500);
+    }
+    // The second slot never decides what becomes of a job: a planner that ran ahead and did not end well goes back to its place in the line and is
+    // planned again when its turn comes (in the same session when there is one). No other planner is started ahead meanwhile: the usage limit is
+    // one for the whole account, and every waiting job would stop on it in turn while the current video is still being made.
+    if (slot.ahead && job.state !== 'cancelled') {
+      const why = job.stopped ? `the usage limit${job.stopped.resetText ? `, ${job.stopped.resetText}` : ''}` : String(job.error ?? 'it failed').slice(0, 160);
+      Object.assign(job, { state: 'queued', error: undefined, stopped: undefined, endedAt: undefined, resumeNext: true, warnings: [...(job.warnings ?? []), `Planning ahead did not finish (${why}); this job is planned again when its turn comes.`] });
+      aheadHold = true;
     }
     save(job);
     pump();
@@ -462,12 +491,13 @@ export function createForgeShort({
     load();
     const job = jobs.get(id);
     if (!job) throw new ForgeShortError(404, 'No such job');
-    if (job.state === 'queued') { job.state = 'cancelled'; job.endedAt = now(); save(job); return view(job); }
+    if (job.state === 'queued') { job.state = 'cancelled'; job.endedAt = now(); save(job); pump(); return view(job); } // the job behind it may now be the one to plan ahead
     if (job.state === 'stopped') { job.state = 'cancelled'; job.endedAt = now(); job.stopped = undefined; save(job); return view(job); }
     if (job.state !== 'running') throw new ForgeShortError(409, `The job is ${job.state}; nothing to cancel`);
     job.cancelRequested = true; save(job);
-    if (current?.job === job && current.scanning) current.end(); // the trending scan: stop waiting for it and free the slot now
-    else if (current?.job === job && current.child) killTreeFn(current.child); // this job's own process id, nothing else
+    const slot = slotOf(job);
+    if (slot?.scanning) slot.end(); // the trending scan: stop waiting for it and free the slot now
+    else if (slot?.child) killTreeFn(slot.child); // this job's own process id, nothing else
     return view(job);
   }
 
@@ -476,23 +506,36 @@ export function createForgeShort({
     const job = jobs.get(id);
     if (!job) throw new ForgeShortError(404, 'No such job');
     if (!['stopped', 'failed'].includes(job.state)) throw new ForgeShortError(409, 'Only a stopped or failed job can be resumed');
-    if (current || settling) { job.state = 'queued'; job.error = undefined; job.createdAt = now(); job.resumeNext = true; save(job); return view(job); }
+    if (current || aheadSlot || settling || held()) { job.state = 'queued'; job.error = undefined; job.createdAt = now(); job.resumeNext = true; save(job); pump(); return view(job); }
     start(job, { resume: Boolean(job.sessionId && job.attempts > 0), continued: false });
     return view(job);
   }
   // The one door every queued job (new, or resumed while another ran) goes through.
+  const firstQueued = () => [...jobs.values()].filter((j) => j.state === 'queued').sort((a, b) => a.createdAt - b.createdAt)[0];
   function pump() {
     load();
-    if (current || settling) return;
-    const next = [...jobs.values()].filter((j) => j.state === 'queued').sort((a, b) => a.createdAt - b.createdAt)[0];
+    if (held()) { strayTimer ??= setT(() => { strayTimer = null; pump(); }, pollMs); return; } // look again in a moment
+    if (current || settling) return planNext();
+    // The current job ended while the next one was being planned ahead: that planner simply becomes the current job and keeps running.
+    if (aheadSlot) { current = aheadSlot; current.ahead = false; aheadSlot = null; return; }
+    const next = firstQueued();
     if (!next) return;
     const again = next.resumeNext; next.resumeNext = undefined;
+    aheadHold = false;
     start(next, { resume: Boolean(again && next.sessionId && next.attempts > 0), continued: false });
+  }
+  // The second slot: only while the current job is a video job past its plan phase, only the first queued job, only its planner, one at a time.
+  function planNext() {
+    if (!planAhead || aheadHold || aheadSlot || settling || !current || current.job.kind === 'revoice' || current.job.phase === 'plan') return;
+    const next = firstQueued();
+    if (!next || next.kind === 'revoice' || next.phase !== 'plan' || !next.options?.thinker) return;
+    const again = next.resumeNext; next.resumeNext = undefined;
+    start(next, { resume: Boolean(again && next.sessionId && next.attempts > 0), continued: false, ahead: true });
   }
 
   function stopAll(reason = 'stopped') {
     for (const job of jobs.values()) if (job.state === 'queued') { job.state = 'cancelled'; job.endedAt = now(); job.error = reason; save(job); }
-    if (current) { const slot = current; slot.job.cancelRequested = true; save(slot.job); if (slot.scanning) slot.end(); else if (slot.child) killTreeFn(slot.child); }
+    for (const slot of [current, aheadSlot]) if (slot) { slot.job.cancelRequested = true; save(slot.job); if (slot.scanning) slot.end(); else if (slot.child) killTreeFn(slot.child); }
   }
 
   // ---- what the page sees ------------------------------------------------------------------------------------------------------------
@@ -521,7 +564,8 @@ export function createForgeShort({
     }
     if (running || job.state === 'stopped' || job.state === 'failed' || job.state === 'done') {
       const stage = deriveStage({ jobDir, draftsDir, draftId: job.draftId, length: job.options.length });
-      v.stage = job.phase === 'plan' ? { key: 'plan', label: current?.job === job && current.scanning ? 'reading what is trending on YouTube' : `planning: topic, length and script (${job.options.thinker})` }
+      const ahead = running && aheadSlot?.job === job ? 'planning ahead: ' : '';
+      v.stage = job.phase === 'plan' ? { key: 'plan', label: slotOf(job)?.scanning ? `${ahead}reading what is trending on YouTube` : `${ahead || 'planning: '}topic, length and script (${job.options.thinker})` }
         : job.phase === 'review' ? { key: 'review', label: `review by ${job.options.reviewer}: first second, weakest second, ending` }
         : job.phase === 'finish' && stage.key !== 'draft' ? { key: 'finish', label: job.review?.fixes?.length ? `fixing ${job.review.fixes.length} thing${job.review.fixes.length === 1 ? '' : 's'} the reviewer named, then drafting` : 'review passed, drafting' } : stage;
     }
@@ -542,7 +586,7 @@ export function createForgeShort({
   function list() {
     load();
     const order = { running: 0, stopped: 1, queued: 2 };
-    return [...jobs.values()].sort((a, b) => (order[a.state] ?? 3) - (order[b.state] ?? 3) || (a.state === 'queued' ? a.createdAt - b.createdAt : b.createdAt - a.createdAt)).map((j) => view(j, { detail: j.state === 'running' }));
+    return [...jobs.values()].sort((a, b) => (order[a.state] ?? 3) - (order[b.state] ?? 3) || (a.state === 'running' ? Number(aheadSlot?.job === a) - Number(aheadSlot?.job === b) : a.state === 'queued' ? a.createdAt - b.createdAt : b.createdAt - a.createdAt)).map((j) => view(j, { detail: j.state === 'running' }));
   }
   function get(id) { load(); const job = jobs.get(id); if (!job) throw new ForgeShortError(404, 'No such job'); return view(job, { detail: true }); }
   function fileOf(id, kind) {
@@ -551,5 +595,5 @@ export function createForgeShort({
     return servedFile(dirOf(jobs.get(id)), kind);
   }
 
-  return { options, create, createMany, revoice, list, get, cancel, resume, stopAll, fileOf, recover: load, pump, isBusy: () => Boolean(current) || settling > 0, queueDir, _jobs: jobs };
+  return { options, create, createMany, revoice, list, get, cancel, resume, stopAll, fileOf, recover: load, pump, isBusy: () => Boolean(current || aheadSlot) || settling > 0, queueDir, _jobs: jobs };
 }
