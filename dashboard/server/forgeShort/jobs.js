@@ -346,6 +346,7 @@ export function createForgeShort({
       if (warning) job.warnings = [...(job.warnings ?? []), warning];
       job.elapsedMs = (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0); job.runStartedAt = undefined;
       if (job.cancelRequested) { job.state = 'cancelled'; job.endedAt = now(); save(job); return pump(); }
+      if (slot.ahead && limitStop()) { job.state = 'queued'; save(job); return pump(); } // the line is held: back to its place; what the scan found stays
       next(slot.ahead); // still ahead, or the current job by now (pump moved it over)
     };
     slot.end = end;
@@ -393,13 +394,15 @@ export function createForgeShort({
     if (!ahead) planNext();
   }
 
-  function logTail(job, bytes = TAIL_BYTES) {
+  // The last `bytes` of the job's log, and nothing from before `since` (where this attempt's output starts): the result of an earlier attempt
+  // (a usage limit, say) must not be read as the result of this one.
+  function logTail(job, bytes = TAIL_BYTES, since = 0) {
     try {
       const fd = fs.openSync(file(job.id, '.log'), 'r');
       try {
-        const size = fs.fstatSync(fd).size; const from = Math.max(0, size - bytes); const buf = Buffer.alloc(size - from);
+        const size = fs.fstatSync(fd).size; const start = Math.min(since, size); const from = Math.max(start, size - bytes); const buf = Buffer.alloc(size - from);
         fs.readSync(fd, buf, 0, buf.length, from);
-        return buf.toString('utf8').split(/\r?\n/).slice(from > 0 ? 1 : 0).filter(Boolean);
+        return buf.toString('utf8').split(/\r?\n/).slice(from > start ? 1 : 0).filter(Boolean); // cut inside a line only when the tail was cut
       } finally { fs.closeSync(fd); }
     } catch { return []; }
   }
@@ -467,7 +470,7 @@ export function createForgeShort({
       const failure = result?.is_error ? resultText : raw;
       const limit = limitFrom(failure);
       if (limit.reached) { job.state = 'stopped'; job.stopped = { reason: 'limit', resetText: limit.resetText }; job.error = undefined; }
-      else if (job.lastRun?.resume && /no conversation found|session.*not found|could not find.*session/i.test(failure) && !job.freshTried) {
+      else if (job.lastRun?.resume && /no conversation found|session.*not found|could not find.*session/i.test(failure) && !job.freshTried && !(slot.ahead && limitStop())) {
         job.freshTried = true; save(job); return start(job, { resume: false, continued: true, ahead: slot.ahead });
       } else job.error = (failure || `The Claude CLI exited with code ${code}`).slice(0, 500);
     }
@@ -509,7 +512,9 @@ export function createForgeShort({
     const job = jobs.get(id);
     if (!job) throw new ForgeShortError(404, 'No such job');
     if (!['stopped', 'failed'].includes(job.state)) throw new ForgeShortError(409, 'Only a stopped or failed job can be resumed');
-    if (current || aheadSlot || settling || held()) { job.state = 'queued'; job.error = undefined; job.createdAt = now(); job.resumeNext = true; save(job); pump(); return view(job); }
+    // Resumed while something else runs: a failed job goes to the back of the line; a job stopped on the limit keeps its place at the head, so
+    // it is the one that tries the account again, before any video that was waiting behind it.
+    if (current || aheadSlot || settling || held()) { if (job.state !== 'stopped') job.createdAt = now(); job.state = 'queued'; job.error = undefined; job.resumeNext = true; save(job); pump(); return view(job); }
     start(job, { resume: Boolean(job.sessionId && job.attempts > 0), continued: false });
     return view(job);
   }
@@ -520,8 +525,13 @@ export function createForgeShort({
     if (held()) { strayTimer ??= setT(() => { strayTimer = null; pump(); }, pollMs); return; } // look again in a moment
     if (current || settling) return planNext();
     // The current job ended while the next one was being planned ahead: that planner simply becomes the current job and keeps running.
-    // Not while a usage limit holds the line: then it stays the planner ahead, and its job goes back into the line when it ends.
-    if (aheadSlot) { if (!limitStop()) { current = aheadSlot; current.ahead = false; aheadSlot = null; } return; }
+    // Not while a usage limit holds the line, and not while an older job waits (a job stopped on the limit that was resumed): then it stays the
+    // planner ahead, its job goes back into the line when it ends, and the line goes on in its order.
+    if (aheadSlot) {
+      const first = firstQueued();
+      if (!limitStop() && !(first && first.createdAt < aheadSlot.job.createdAt)) { current = aheadSlot; current.ahead = false; aheadSlot = null; }
+      return;
+    }
     const next = firstQueued();
     if (!next || (next.kind !== 'revoice' && limitStop())) return;
     const again = next.resumeNext; next.resumeNext = undefined;

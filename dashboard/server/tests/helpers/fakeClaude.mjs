@@ -4,6 +4,7 @@
 //   crash      exits 1 with a plain error line           nodraft exits 0 without making the draft
 //   slow       writes a little, then waits (and starts a child process) until it is killed
 //   quota      the PLANNER stops on the account limit, and plans when resumed
+//   bust       with "limit": the limit first; when resumed, exits 1 at once with a plain error line and no result
 // FAKE_HOLD_DIR: while the file <dir>/plan-<sentence> (or build-<sentence>) exists, the planner (or the builder) waits there.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -52,6 +53,7 @@ if (/The reviewer \(/.test(prompt)) {
   fs.mkdirSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`), { recursive: true }); fs.writeFileSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`, 'metadata.json'), '{}');
   done(`Draft cb-${draftId}. Reviewed.`);
 }
+if (resuming && fs.existsSync(path.join(cwd, 'bust.flag'))) { process.stdout.write('boom: bust at the start\n'); process.exit(1); } // the resume prompt has no sentence: the first attempt left this mark
 if (/crash/.test(sentence)) { await sleep(step); process.stdout.write('boom: something broke\n'); process.exit(1); }
 if (/slow/.test(sentence)) {
   const kid = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });
@@ -64,7 +66,7 @@ say('Loading the skill forge-short');
 await hold('build');
 await sleep(step); write('MAKING-OF.md', '# Making of\n## Fact table\n- a fact\n');
 await sleep(step); write('voice/timing.json', '{}');
-if (/limit/.test(sentence) && !resuming) { await sleep(step); write('test1/sheet_a.jpg'); stop("You've hit your session limit · resets 9pm (Asia/Tokyo)"); }
+if (/limit/.test(sentence) && !resuming) { await sleep(step); write('test1/sheet_a.jpg'); if (/bust/.test(sentence)) write('bust.flag'); stop("You've hit your session limit · resets 9pm (Asia/Tokyo)"); }
 await sleep(step); write('test1/sheet_a.jpg');
 await sleep(step); for (let i = 0; i < 100; i += 1) write(`frames/f_${String(i).padStart(4, '0')}.jpg`, '');
 await sleep(step); write('final.mp4', 'not really a video'); write('final_sheet.jpg', 'not really a picture');

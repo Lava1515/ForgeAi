@@ -181,7 +181,9 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - **The counter, when there is one,** is big, top left, always on. If it cannot honestly run in real time, make it a
   story clock that spins up at the cuts, and say so in the making-of. In the loop shot it counts back to frame 0's
   value. Without a counter, leave the top-left box out.
-- **Length.** When 30 s is asked, this route makes 30 to 37 s (80 to 95 words); the 30 s unreal shorts did best on
+- **Length.** When 30 s is asked, this route makes 30 to 37 s (80 to 95 words); the finished video is checked
+  against that range (on this route it stands in for SKILL.md's "within 5 s of the target"). The 30 s unreal
+  shorts did best on
   ForgeIf and Zack D. Films' best run 29 to 41 s. If 60 s is asked for: 150 to 170 words and 12 to 20 sets, the same
   rule of a new set or scale every 2 to 3 seconds, and say in the making-of that 30 s is the tested length.
   **30 s is the standard; at most one 60 to 70 s video a week, as a test (owner, 2026-11-26).** **That weekly test
@@ -223,7 +225,8 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   on "The dark is the only place you can see." (the 2026-12-10 test the owner kept). The shot before the loop
   return shows that turned thing, and it must read with the sound off: in that test the last room was lit like
   any room, and the reviewer had to ask for it darker. Write the two lines next to each other in plan/PLAN.md (in
-  MAKING-OF.md when there is no plan), with one line on how the second answers the first.
+  MAKING-OF.md when there is no plan), with one line on how the second answers the first, and mark the shot before
+  the loop return "payoff" in the shot list, with what it shows.
 - **Loop with the picture, not the words.** After the payoff line, the last shot returns to frame 0's camera, pose
   and counter value (if there is one) in about one second, so the video restarts cleanly.
 - **Voice (owner, 2026-12-09: "keep Leo for now"):** `man-young` (named Leo on the Voices page) on every video of
@@ -255,8 +258,12 @@ Write it in one of three shapes. Pick the one that fits the idea, and vary the s
    → the payoff line. Example: "You wake up, and every fork in the kitchen is stuck to your arm. Your skin has turned
    into a magnet. [...] You're the middle of a ball of scrap metal."
 
-In every shape the everyday comparison (its rule is below) comes right after the first turn to a cost: after the
-"But ..." sentence in shapes 1 and 2, after "Then <it reaches the world around you>" in shape 3.
+In every shape the everyday comparison (its rule is below) comes right after the first concrete cost: the first
+sentence that says something bad that happens to "you" and that a picture can show. The turn word can come a
+sentence earlier: "But your hands could never rest." only says that trouble is coming; "Lean on a table, and that
+eye goes dark." is the cost. In shape 1 the cost is the "But ..., so ..." sentence. In shape 2 it is the first
+daily-life example, and the comparison takes the place of one of the two or three examples. In shape 3 it is the
+first thing that goes wrong for "you" once the change reaches the world around you, which can be later than "Then".
 
 Rules for every shape:
 - The first spoken words are the premise ("If your...", "Put a...", "You wake up..."). The voice does not say "What
@@ -272,7 +279,8 @@ Rules for every shape:
   words that gives a cause or says how the change works; the two 2026-12-09 tests had no sentence over 13 words,
   and the owner called those scripts weird. This is not a quota: an example ("Grab a cup, and that eye goes
   dark.") or two short lines with a clear link do the same job, and no script needs a "because" in every beat.
-  Each middle beat adds something: a new consequence, a new size, a reaction, or a piece of how it works. Join
+  Each middle beat adds something: a new consequence, a new size, a reaction, or a piece of how it works (the one
+  everyday comparison of the next rule is the exception: it adds nothing new, and it is not a repeat). Join
   beats that only repeat the same thing (a smoking shirt, a scorched chair, a smoking footprint).
   **For 30 s, 8 to 12 sentences with none over about 20 words (2026-12-09) is a check on the reading, not on the
   story:** both weird tests passed it. The 2026-12-08 test video had six sentences of about 15 words with a 0.7 s
@@ -281,24 +289,28 @@ Rules for every shape:
   roof caves in.") works only as a ladder, where each one is the next step of one count (half the size every
   second 84% watched, a sense lost every five seconds 78%, time racing past 76%); otherwise join them with
   reasons. Plain spoken words: nothing nobody would say aloud ("Stairs and traffic are over for you").
-- **One everyday comparison, right after the first turn to a cost (owner, 2026-12-10).** One sentence says the cost
+- **One everyday comparison, right after the first concrete cost (owner, 2026-12-10).** One sentence says the cost
   that was just named as something ordinary that everybody has felt ("It's like carrying a packed suitcase on your
   back, every hour of the day."; in the test the owner kept: "It's like walking out of a dark cinema into the midday
   sun, all day long.").
-  - Where: after the sentence that first turns the gift into a cost, whatever word starts that turn ("But", "Then",
-    "Now"), and before the next, worse consequence.
+  - Where: right after the first concrete cost (the first sentence that says something bad that happens to "you"
+    and that a picture can show), whatever word starts the turn ("But", "Then", "Now"), and before the next, worse
+    consequence. Exactly one in a script.
   - The words: 10 to 16 words, said as a likeness ("It's like ...", "The same way ..."). It compares the cost, not
     the change itself. It brings no new change, no new rule and no new number. It is from daily life: not from a
     film or a game, and nothing with a brand.
   - It is the one beat that adds nothing new: it only makes the cost easier to feel, and the story gets worse again
     with the very next sentence. It is one of the script's sentences and its words are inside the word count below:
-    it takes the place of a middle beat, it does not make the video longer.
+    it takes the place of a middle beat, it does not make the video longer. What is checked is the finished
+    length, not the word count: before the render, the voice take plus the loop return must fit this route's
+    length ("Length" above). If it runs over, cut words from other middle beats and give their time in the shot
+    list to what stays; never cut the comparison or the payoff, and never change the speed of the voice.
   - Every script has one. When the first cost has no ordinary likeness, say that cost another way (what it is like
     to carry, to wait for, to hear all day) until it has one. Do not leave the comparison out, and do not force one
     that a viewer would not feel.
   - Its picture has rules of its own: "The comparison picture" in "How to build it".
   - Write in plan/PLAN.md (in MAKING-OF.md when there is no plan): the sentence, the cost it compares, and what its
-    picture shows.
+    picture shows; mark that picture "comparison" in the shot list.
 - At most one or two real numbers, each one a viewer can picture (thirty extra kilos, as heavy as a bowling ball),
   not a run of statistics. Numbers as words in the voice text, digits on screen.
   For every number the viewer hears or sees (2026-12-09): a real-world number has where it was checked; a
@@ -312,7 +324,8 @@ Rules for every shape:
 - The last line is the payoff, as "The ending answers the question" says.
 - **Check the words before the voice is recorded (2026-12-09).** Answer the five script questions of the judge
   round (the one change, the causes, the comparison, the numbers, the payoff) for the final script. The builder
-  may mend words, but never drops or weakens the comparison or the answering payoff. Where it breaks one, change
+  may mend words, but never drops or weakens the comparison or the answering payoff: both are settled here, on
+  the words and on the planned pictures, because nobody can change them after the render. Where it breaks one, change
   the fewest lines that mend it, update the sums and the shot times, and say each change in MAKING-OF.md. After
   the render the reviewer can ask for new pictures, not for new words.
 - **One reaction, named before you write (2026-11-26).** People share and like a feeling, not information; on
@@ -354,21 +367,26 @@ Rules for every shape:
   sentence, and may give the last words of a sentence zero length (spread them inside the sentence).
 - In the overlay, end each caption chunk 0.045 s before the next one starts, or two captions overlap for a frame.
 
-- **The comparison picture (owner, 2026-12-10).** While the comparison sentence of "The script" is spoken (about 3
-  to 5 s) the picture shows "you" doing the ordinary thing. It is a short likeness, not a new event in the story:
-  - The same person, looking as she or he looks at that moment of the story: the change on the body stays visible,
-    so it never looks as if the change went away or a second change began.
+- **The comparison picture (owner, 2026-12-10).** It starts and ends with the comparison sentence of "The script"
+  as timed in `voice/timing.json` (about 3 to 5 s) and shows "you" doing the ordinary thing. It is a short
+  likeness, not a new event in the story:
+  - The same person, looking as she or he looks at that moment of the story. Where the change shows on the body,
+    it stays visible; where it does not (a sense that is gone, a change inside), the reaction and the pose of the
+    cost picture carry over. Either way it never looks as if the change went away or a second change began.
   - The same side of the frame and the same pose as in the cost picture before it, and the ordinary thing is what
     explains that pose (bent under a load, squinting at a light). That is the link the eye needs with the sound
     off. The framing size differs from the picture before, as at every cut.
-  - Something visibly changes inside it by its third second (the action goes on, or the camera moves).
+  - A clear change inside it by its third second: the action reaches a new state (the load comes down on the back,
+    the door opens onto the sun) or the framing size changes. A slow camera drift alone is not enough. That change
+    is this picture's "new picture every 2 to 3 seconds"; it needs no cut.
   - The six have no finger bones: the ordinary thing works with open hands (a load on the back, a push, a brace),
     never with a grip.
   - A new place for it counts as one of the video's sets, inside the usual number. The picture counts in the checks
     like any other (60% waist-up or tighter, the full-body size floor, a named reaction at least every 5 s).
   - A counter stays on screen and keeps its story value: the comparison does not move it.
   - It is not one of the mechanism cutaways: when the idea has an inside, the 2 to 4 cutaways are still owed.
-  - In the making-of: its seconds and what it shows, and that the sentence is still in the final voice take.
+  - In the making-of: the start and end second of the comparison picture and of the shot before the loop return,
+    what each shows, and both lines (the comparison and the payoff) quoted from the final `voice/timing.json`.
 
 ## Traps
 - Emission washes to pastel under AgX: strength under about 1.5 on big surfaces, with a saturated base colour.
@@ -391,16 +409,21 @@ Rules for every shape:
   sets it off? Quote any later beat that needs a new trigger, power, immunity or a wider effect: does the
   opening set it up?
 - The causes: for each turn of the story, quote the cause and the effect, or name the frame that shows the link.
-  Do two beats repeat the same thing? Quote both and say what the later one adds.
-- The comparison: quote it and the cost it compares. Is it 10 to 16 words, from daily life, with no new change,
-  rule or number? Does the story get worse again with the next sentence? With the sound off, does its picture
-  read as a likeness (the same person, the change still on the body, the same pose) and not as a second change?
-  (Do not ask it for a new consequence: it is not meant to bring one.)
+  Do two beats repeat the same thing? Quote both and say what the later one adds. (Leave the comparison out of
+  this: it has its own question.)
+- The comparison (the words from `voice/timing.json`, the picture from the frames): is there exactly one? Quote
+  it and the first concrete cost before it. Does it come right after that cost, and does it make that cost easier
+  to feel? Is it 10 to 16 words, from daily life, with no new change, rule or number? Does the story get worse
+  again with the next sentence? With the sound off, does its picture read as a likeness (the same person, the
+  reaction and pose of the cost picture, the change still on the body where it shows there) and not as a second
+  change, and is there a clear change inside it by its third second? (Do not ask it for a new consequence: it is
+  not meant to bring one.)
 - The numbers: list the spoken numbers and the counter's values. Redo each sum from its starting value. Does any
   disagree with the voice or the counter, or have no source? Does the voice say the counter's unit?
 - The payoff: quote the final spoken beat and name the shot before the loop return. What in that frame shows it?
   Does the line hold when taken literally? Quote the opening next to it: which thing, word or picture of the
-  opening does the payoff turn into the cost, and does that last shot show it with the sound off?
+  opening does the payoff turn into the cost, and does the shot before the loop return show it with the sound
+  off? (That shot is the "last picture" of the review, not the one-second loop return after it.)
 - Does the change keep going with a step that repeats (preferred, not required)?
 - Count on the contact sheet: how many shots are waist-up or tighter? At least 60%?
 - How many full-body shots have the person under 30% of the frame height? At most one, as a scale reveal?
@@ -417,7 +440,7 @@ Rules for every shape:
 - Which reaction did the making-of name, and does the last line cause it? Which sentences do not build to it?
 - Are the first three tags `what if`, the subject, one wide word, with no title, `shorts` or `blender` among them?
 - Is the extreme thing visible in frame 0 (with the counter already moving, if there is one)?
-- Which of the three shapes is the script? Is there a "but" where the gift turns into a cost?
+- Which of the three shapes is the script? Which sentence turns the gift into a cost, whatever word starts it?
 - Does the voice start on the premise, not on "What if"? Are the sentences joined by reasons, not scene captions?
 - Does it cost "you" something, said plainly by the last line?
 - Would a viewer who saw only seconds 0 to 3 know what is happening to "you"?

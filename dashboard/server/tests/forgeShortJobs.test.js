@@ -40,7 +40,7 @@ const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { 
 const state = (fs_, id) => fs_.get(id).state;
 // These tests share one jobs folder, and a queue made while an older one's session is still alive waits for it (as after a restart): a test that
 // stops its queue waits until its sessions are gone.
-const stopped = async (q) => { q.stopAll('test cleanup'); await until(() => !q.isBusy()); };
+const stopped = async (q) => { q.stopAll('test cleanup'); await until(() => !q.isBusy()); for (const j of q.list()) if (j.state === 'stopped') q.cancel(j.id); }; // a stopped job left on disk would hold every later queue
 const calls = (id) => fs.readFileSync(path.join(jobsDir, id, 'stub-calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 
 test('one job at a time, in order; cancelling a queued job leaves the others; cancelling the running job stops only its own process tree', async () => {
@@ -627,7 +627,7 @@ test('after a restart no job starts beside a session of the old dashboard that i
 });
 
 // Owner, 2026-12-10: after a usage limit the line waits. Before, every waiting video started, stopped on the same limit and needed its own Resume.
-test('a job stopped on the usage limit holds the line and says so; Resume, or Cancel, lets the line go on', async (t) => {
+test('a job stopped on the usage limit holds the line and says so; Resume, or Cancel, lets the line go on; the resumed job goes first', async (t) => {
   const { fsx, n, wait } = fenced(t);
   hold('plan', 'pg waits behind');
   const a = fsx.create({ sentence: 'limit holds line' });
@@ -635,8 +635,8 @@ test('a job stopped on the usage limit holds the line and says so; Resume, or Ca
   await wait(() => state(fsx, a.id) === 'stopped');
   assert.match(fsx.get(b.id).stage.label, /^planning ahead: /); // a planner that was already running stays the planner ahead: it may finish its plan
   release('plan', 'pg waits behind');
-  await wait(() => state(fsx, b.id) === 'queued' && raw(fsx, b.id).planDone);
-  assert.equal(n(b.id), 1, 'its builder is not started');
+  await wait(() => raw(fsx, b.id).planDone);
+  assert.equal(state(fsx, b.id), 'queued'); assert.equal(n(b.id), 1, 'its builder is not started');
   assert.match(fsx.get(b.id).warnings.join(' '), /waits for the Claude usage limit/);
   const c = fsx.create({ sentence: 'pg also waits' });
   assert.equal(state(fsx, c.id), 'queued'); assert.equal(n(c.id), 0);
@@ -651,5 +651,42 @@ test('a job stopped on the usage limit holds the line and says so; Resume, or Ca
   fsx.cancel(d.id);
   assert.equal(state(fsx, e.id), 'running'); // the cancel itself starts it
   await wait(() => state(fsx, e.id) === 'done');
+
+  // Resume pressed while the planner ahead still runs: the stopped job keeps its place and tries the account first; the planner is not promoted.
+  hold('plan', 'pg planner runs on');
+  const f = fsx.create({ sentence: 'limit keeps place' });
+  const g = fsx.create({ sentence: 'pg planner runs on', thinker: 'opus' });
+  await wait(() => state(fsx, f.id) === 'stopped');
+  fsx.resume(f.id);
+  assert.equal(state(fsx, f.id), 'queued'); assert.equal(fsx.get(f.id).queuePosition, 1);
+  assert.match(fsx.get(g.id).stage.label, /^planning ahead: /);
+  release('plan', 'pg planner runs on');
+  await wait(() => n(f.id) === 2);
+  assert.equal(n(g.id), 1, 'the resumed job starts before the builder of the job behind it');
+  await wait(() => state(fsx, g.id) === 'done');
+  assert.equal(state(fsx, f.id), 'done');
+
+  // A resumed session that dies at once with a plain error is a failure, not the old limit read again from the log (that would hold the line).
+  const h = fsx.create({ sentence: 'limit then bust' });
+  await wait(() => state(fsx, h.id) === 'stopped');
+  fsx.resume(h.id);
+  await wait(() => state(fsx, h.id) !== 'running');
+  assert.equal(state(fsx, h.id), 'failed'); assert.match(fsx.get(h.id).error, /bust at the start/);
 });
 
+test('a trending scan that ran ahead and ends while the line is held starts no session: its job goes back to its place', async (t) => {
+  let scanDone; let scans = 0;
+  const { fsx, n, wait } = fenced(t, { trendingFn: () => { scans += 1; return new Promise((r) => { scanDone = r; }); } });
+  hold('build', 'limit during scan');
+  const a = fsx.create({ sentence: 'limit during scan' });
+  const b = fsx.create({ sentence: 'pg scanned ahead', thinker: 'opus' });
+  assert.match(fsx.get(b.id).stage.label, /^planning ahead: reading what is trending/);
+  release('build', 'limit during scan');
+  await wait(() => state(fsx, a.id) === 'stopped');
+  scanDone(null);
+  await wait(() => state(fsx, b.id) === 'queued');
+  assert.equal(n(b.id), 0, 'no planner session during the hold');
+  fsx.resume(a.id);
+  await wait(() => state(fsx, b.id) === 'done');
+  assert.equal(state(fsx, a.id), 'done'); assert.equal(scans, 1, 'not scanned a second time');
+});

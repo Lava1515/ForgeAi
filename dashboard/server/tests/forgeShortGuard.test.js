@@ -119,7 +119,8 @@ import { fileURLToPath } from 'node:url';
 import { buildSettings, cliCommand, forgeShortArgv, TOOLS } from '../forgeShort/cli.js';
 
 const guardFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../forgeShort/guard.js');
-const scratch = fs.mkdtempSync(path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../output/temp'), 'guard-'));
+const scratchRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../output/temp'); fs.mkdirSync(scratchRoot, { recursive: true }); // a fresh checkout has none
+const scratch = fs.mkdtempSync(path.join(scratchRoot, 'guard-'));
 const policyFile = path.join(scratch, 'policy.json');
 fs.writeFileSync(policyFile, JSON.stringify(policy));
 const hook = (input, file = policyFile) => spawnSync(process.execPath, [guardFile, file], { input: typeof input === 'string' ? input : JSON.stringify(input), encoding: 'utf8' });
