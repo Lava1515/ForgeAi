@@ -183,6 +183,13 @@ Arial Black, white with a thick black outline, key words yellow, shrunk to fit o
 from the first seconds; labels that stick to the saved 3D points. Keep text out of the top 8% and bottom 20%.
 Two texts never overlap. No fade in and no fade out, in the picture or in the overlay: the first and the last frame
 are at full brightness (a Short loops), and the last caption has left the screen before the last frame. Bahnschrift lacks some symbols (check marks, arrows): write words.
+The `overlay.py` of `example-shrink` and `example-bees` draw the frames in several processes (one benchmark, video
+fs-1209-auto-9 of 2026-12-09: 930 frames in 15 s with sixteen processes, 102 s with one, the same pictures byte for byte).
+Keep that only when `draw(f)` gives the same picture whatever was drawn before it. It may read the source frame, the
+anchors and the timing; it must not use anything an earlier frame left behind. If it does, run with `OVERLAY_PROCS=1`
+(the plain loop). Every worker imports the script and what it imports again, so nothing may write a file at import
+time, and the processes start under `if __name__ == "__main__":`. After you change `draw`, draw thirty frames once
+with `OVERLAY_PROCS=1` and once without into two folders and compare the files.
 
 ## 7. Sound
 
