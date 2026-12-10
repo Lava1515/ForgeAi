@@ -3,6 +3,7 @@
 //   (none)     a normal run to a finished draft          limit   stops on the account limit ("resets 9pm"), finishes when resumed
 //   crash      exits 1 with a plain error line           nodraft exits 0 without making the draft
 //   slow       writes a little, then waits (and starts a child process) until it is killed
+// FAKE_HOLD_DIR: while the file <dir>/plan-<sentence> (or build-<sentence>) exists, the planner (or the builder) waits there.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -24,13 +25,14 @@ const sentence = /Sentence: "([^"]*)"/.exec(prompt)?.[1] ?? '';
 fs.appendFileSync(path.join(cwd, 'stub-calls.jsonl'), `${JSON.stringify({ argv, cwd, temp: process.env.TEMP, key: process.env.ANTHROPIC_API_KEY ?? null, home: process.env.HOME, pid: process.pid, prompt })}\n`);
 
 emit({ type: 'system', subtype: 'init', session_id: sid, tools: ['Skill', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash', 'WebFetch', 'WebSearch'] });
+const hold = async (what) => { const f = process.env.FAKE_HOLD_DIR && path.join(process.env.FAKE_HOLD_DIR, `${what}-${sentence}`); while (f && fs.existsSync(f)) await sleep(20); };
 const say = (text) => emit({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
 const done = (text) => { emit({ type: 'result', subtype: 'success', is_error: false, result: text, session_id: sid }); process.exit(0); };
 const stop = (text, code = 1) => { emit({ type: 'result', subtype: 'error', is_error: true, result: text, session_id: sid }); process.exit(code); };
 
 // The planner session (its prompt says so): it writes only the plan, then ends.
 if (/as the PLANNER/.test(prompt)) {
-  await sleep(step); write('plan/PLAN.md', '# Plan');
+  await hold('plan'); await sleep(step); write('plan/PLAN.md', '# Plan');
   if (!/noplan/.test(sentence)) write('plan/plan.json', JSON.stringify({ topic: 'bees', route: 'unreal', length: 60, title: 'T', tags: [], narration: [] }));
   done('Plan: bees, unreal, 60 s.');
 }
@@ -56,6 +58,7 @@ if (/slow/.test(sentence)) {
 }
 
 say('Loading the skill forge-short');
+await hold('build');
 await sleep(step); write('MAKING-OF.md', '# Making of\n## Fact table\n- a fact\n');
 await sleep(step); write('voice/timing.json', '{}');
 if (/limit/.test(sentence) && !resuming) { await sleep(step); write('test1/sheet_a.jpg'); stop("You've hit your session limit · resets 9pm (Asia/Tokyo)"); }
