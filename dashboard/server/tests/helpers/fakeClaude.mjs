@@ -3,6 +3,7 @@
 //   (none)     a normal run to a finished draft          limit   stops on the account limit ("resets 9pm"), finishes when resumed
 //   crash      exits 1 with a plain error line           nodraft exits 0 without making the draft
 //   slow       writes a little, then waits (and starts a child process) until it is killed
+//   quota      the PLANNER stops on the account limit, and plans when resumed
 // FAKE_HOLD_DIR: while the file <dir>/plan-<sentence> (or build-<sentence>) exists, the planner (or the builder) waits there.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,7 +33,9 @@ const stop = (text, code = 1) => { emit({ type: 'result', subtype: 'error', is_e
 
 // The planner session (its prompt says so): it writes only the plan, then ends.
 if (/as the PLANNER/.test(prompt)) {
-  await hold('plan'); await sleep(step); write('plan/PLAN.md', '# Plan');
+  await hold('plan'); await sleep(step);
+  if (/quota/.test(sentence) && !resuming) stop("You've hit your session limit · resets 9pm (Asia/Tokyo)"); // the account limit, met by the planner
+  write('plan/PLAN.md', '# Plan');
   if (!/noplan/.test(sentence)) write('plan/plan.json', JSON.stringify({ topic: 'bees', route: 'unreal', length: 60, title: 'T', tags: [], narration: [] }));
   done('Plan: bees, unreal, 60 s.');
 }

@@ -32,11 +32,15 @@ const make = (extra = {}) => createForgeShort({
   root: base, jobsDir, draftsDir, channelIds: () => ['default', 'ch2'],
   commandFor: (argv) => ({ bin: process.execPath, args: [STUB, ...argv], shell: false }),
   envFor: (o) => ({ ...cliEnv(o), FAKE_STEP_MS: '30', FORGEAI_DRAFTS_DIR: draftsDir }),
+  pollMs: 25,
   ...extra,
 });
 const until = async (fn, ms = 20000) => { const t = Date.now(); for (;;) { const v = fn(); if (v) return v; if (Date.now() - t > ms) throw new Error(`timed out waiting: ${fn}`); await new Promise((r) => setTimeout(r, 25)); } };
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code !== 'ESRCH'; } };
 const state = (fs_, id) => fs_.get(id).state;
+// These tests share one jobs folder, and a queue made while an older one's session is still alive waits for it (as after a restart): a test that
+// stops its queue waits until its sessions are gone.
+const stopped = async (q) => { q.stopAll('test cleanup'); await until(() => !q.isBusy()); };
 const calls = (id) => fs.readFileSync(path.join(jobsDir, id, 'stub-calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 
 test('one job at a time, in order; cancelling a queued job leaves the others; cancelling the running job stops only its own process tree', async () => {
@@ -93,14 +97,14 @@ test('a finished job: stage from the folder, the files, the draft, and what the 
   assert.equal(policy.draftId, job.draftId); assert.ok(policy.rootPid > 0);
 });
 
-test('a job names are made from the sentence and made unique; the form is checked', () => {
+test('a job names are made from the sentence and made unique; the form is checked', async () => {
   const fsx = make();
   const a = fsx.create({ sentence: '' }); const b = fsx.create({ sentence: '' });
   assert.match(a.id, /^fs-\d{4}-auto$/); assert.match(b.id, /^fs-\d{4}-auto-2$/);
   for (const [body, why] of [[{ model: 'gpt' }, /model/], [{ length: 45 }, /Length/], [{ route: 'x' }, /route/], [{ voice: 'nobody' }, /voice/], [{ channel: 'nope' }, /channel/], [{ sentence: 'x'.repeat(301) }, /300/]]) {
     assert.throws(() => fsx.create(body), (e) => e instanceof ForgeShortError && e.status === 400 && why.test(e.message), JSON.stringify(body));
   }
-  fsx.stopAll('test cleanup');
+  await stopped(fsx);
 });
 
 test('the Claude limit stops the job with the reset time; Resume continues the SAME session; a crash and an unfinished run are failures, not done', async () => {
@@ -175,7 +179,7 @@ test('the routes: create, list, detail, video with ranges, cancel; bad ids and b
     assert.equal((await post(`/api/forge-short/jobs/${id}/cancel`)).r.status, 409);
     assert.equal((await post(`/api/forge-short/jobs/${id}/resume`)).r.status, 409);
     assert.equal((await call('/api/forge-short/jobs/fs-0101-unknown')).r.status, 404);
-  } finally { fsx.stopAll(); server.close(); }
+  } finally { await stopped(fsx); server.close(); }
 });
 
 test('the stage is read from the job folder, in the order the skill works', () => {
@@ -213,7 +217,7 @@ test('the channel defaults fill Auto route and voice and a missing length, never
   assert.equal(fsx.create({ channel: 'default' }).options.route, 'auto'); // a channel without the field: today's behaviour
   ch = { ...CH2, forge_short: { route: 'not-a-route', length: 45 } }; // a hand-edited file never breaks the page or a job
   assert.deepEqual(fsx.create({ channel: 'ch2' }).options, { route: 'auto', length: 30, voice: 'auto', model: 'sonnet', channel: 'ch2' });
-  fsx.stopAll('test cleanup');
+  await stopped(fsx);
 });
 
 test('the author is told the channel name, text and niche, and nothing secret', async () => {
@@ -232,7 +236,7 @@ test('count: 1 to 5 jobs, only with an empty sentence; ids stay unique; the rout
   }
   assert.equal(fsx.list().length, before, 'a refused request makes no job');
   assert.equal(fsx.create({ count: 1, sentence: 'one is fine with a sentence' }).state, 'running');
-  fsx.stopAll('test cleanup');
+  await stopped(fsx);
   const counted = make(); const app = express(); app.use(express.json()); mountForgeShort(app, counted);
   const server = http.createServer(app); await new Promise((r) => server.listen(0, '127.0.0.1', r));
   try {
@@ -241,7 +245,7 @@ test('count: 1 to 5 jobs, only with an empty sentence; ids stay unique; the rout
     assert.equal(r.status, 201); assert.equal(body.jobs.length, 5); assert.equal(body.job.id, body.jobs[0].id);
     assert.equal(new Set(body.jobs.map((j) => j.id)).size, 5);
     assert.deepEqual(body.jobs.map((j) => j.state), ['running', 'queued', 'queued', 'queued', 'queued']);
-  } finally { counted.stopAll('test cleanup'); server.close(); }
+  } finally { await stopped(counted); server.close(); }
 });
 
 test('forge_short on a channel: the allowed values, and no daily time in the night', () => {
@@ -477,47 +481,55 @@ test('redo the voice: the draft gets all three files or stays as it was', async 
 });
 
 // Plan ahead (owner, 2026-12-10): the next job's planner runs while the current job builds. Real damage guarded: two builders (Blender, the voice,
-// the card) never run at once; only one planner runs ahead, only for the first queued job with a planner; cancel and the kill switch reach it.
+// the card) never run at once; only one planner runs ahead, only for the first queued job with a planner; cancel and the kill switch reach it;
+// a usage limit met ahead does not stop the waiting jobs; after a restart nothing starts beside a session that is still alive.
 const { PLAN_TOOLS } = await import('../forgeShort/cli.js');
 const holdDir = fs.mkdtempSync(path.join(base, 'hold-'));
 const hold = (what, sentence) => fs.writeFileSync(path.join(holdDir, `${what}-${sentence}`), '');
 const release = (what, sentence) => fs.rmSync(path.join(holdDir, `${what}-${sentence}`), { force: true });
-// Counts the live CLI children: a "heavy" one is any session that is not a planner (builder, reviewer, finish).
-const fenced = (extra = {}) => {
-  const live = new Map(); const seen = { heavy: 0, all: 0 };
+// A queue whose CLI children are written down by the parent the moment it starts them: a "heavy" one is any session that is not a planner
+// (builder, reviewer, finish). `n(id)` is how many sessions that job has had; `wait` fails at once when two heavy ones ran together.
+// When the test ends, whatever still runs is stopped and every hold is lifted, so a failed test cannot leave a child waiting.
+const fenced = (t, extra = {}) => {
+  const live = new Map(); const seen = { heavy: 0, all: 0 }; const started = [];
   const fsx = make({
     envFor: (o) => ({ ...cliEnv(o), FAKE_STEP_MS: '30', FORGEAI_DRAFTS_DIR: draftsDir, FAKE_HOLD_DIR: holdDir }),
     spawnImpl: (bin, args, opts) => {
       const child = spawn(bin, args, opts);
-      live.set(child, args[args.indexOf('--tools') + 1] !== PLAN_TOOLS.join(','));
+      const heavy = args[args.indexOf('--tools') + 1] !== PLAN_TOOLS.join(',');
+      live.set(child, heavy); started.push({ id: path.basename(opts.cwd), heavy, pid: child.pid });
       seen.heavy = Math.max(seen.heavy, [...live.values()].filter(Boolean).length); seen.all = Math.max(seen.all, live.size);
       child.on('close', () => live.delete(child));
       return child;
     },
     ...extra,
   });
-  return { fsx, seen };
+  t.after(async () => { for (const f of fs.readdirSync(holdDir)) fs.rmSync(path.join(holdDir, f), { force: true }); await stopped(fsx); });
+  const of = (id) => started.filter((s) => s.id === id);
+  const wait = (fn) => until(() => { assert.ok(seen.heavy <= 1, 'two builders ran at once'); return fn(); });
+  return { fsx, seen, of, n: (id) => of(id).length, wait };
 };
 const raw = (fsx, id) => fsx._jobs.get(id);
 
-test('plan ahead: the next planner runs while the current job builds; it goes back to its place; its builder waits for the current job', async () => {
-  const { fsx, seen } = fenced();
+test('plan ahead: the next planner runs while the current job builds; it goes back to its place; its builder waits for the current job', async (t) => {
+  const { fsx, seen, n, wait } = fenced(t);
   hold('build', 'pa first'); hold('plan', 'pa second');
   const a = fsx.create({ sentence: 'pa first' });
   const b = fsx.create({ sentence: 'pa second', thinker: 'opus', length: 'auto' });
   const c = fsx.create({ sentence: 'pa third', thinker: 'opus' });
-  await until(() => state(fsx, b.id) === 'running');
-  assert.equal(state(fsx, a.id), 'running'); assert.match(fsx.get(b.id).stage.label, /^planning ahead: topic, length and script \(opus\)/);
+  assert.equal(state(fsx, a.id), 'running'); assert.equal(state(fsx, b.id), 'running'); assert.equal(n(b.id), 1); // started the moment it was queued
+  assert.match(fsx.get(b.id).stage.label, /^planning ahead: topic, length and script \(opus\)/);
   assert.deepEqual(fsx.list().slice(0, 2).map((j) => j.id), [a.id, b.id]); // the current job is listed first
+  raw(fsx, a.id).createdAt = raw(fsx, b.id).createdAt + 5; // the clock went back: the order on the page is the slot, not the time
+  assert.deepEqual(fsx.list().slice(0, 2).map((j) => j.id), [a.id, b.id]);
   assert.equal(fsx.isBusy(), true);
   release('plan', 'pa second');
-  await until(() => state(fsx, b.id) === 'queued' && raw(fsx, b.id).planDone);
-  assert.equal(raw(fsx, b.id).phase, 'build'); assert.equal(fsx.get(b.id).queuePosition, 1); assert.equal(calls(b.id).length, 1);
-  await new Promise((r) => setTimeout(r, 300));
-  assert.equal(fs.existsSync(path.join(jobsDir, c.id, 'stub-calls.jsonl')), false, 'only the first queued job is planned ahead');
-  assert.equal(state(fsx, a.id), 'running'); assert.equal(calls(b.id).length, 1, 'the builder waits for the current job');
+  await wait(() => state(fsx, b.id) === 'queued' && raw(fsx, b.id).planDone);
+  assert.equal(raw(fsx, b.id).phase, 'build'); assert.equal(fsx.get(b.id).queuePosition, 1);
+  assert.equal(n(c.id), 0, 'only the first queued job is planned ahead');
+  assert.equal(state(fsx, a.id), 'running'); assert.equal(n(b.id), 1, 'the builder waits for the current job');
   release('build', 'pa first');
-  await until(() => state(fsx, c.id) === 'done');
+  await wait(() => state(fsx, c.id) === 'done');
   assert.equal(state(fsx, a.id), 'done'); assert.equal(state(fsx, b.id), 'done');
   const [plan, build] = calls(b.id);
   assert.equal(calls(b.id).length, 2); assert.equal(plan.argv[plan.argv.indexOf('--model') + 1], 'opus'); assert.match(build.prompt, /plan\/PLAN\.md/);
@@ -525,56 +537,91 @@ test('plan ahead: the next planner runs while the current job builds; it goes ba
   assert.equal(seen.heavy, 1, 'never two builders at once'); assert.equal(seen.all, 2);
 });
 
-test('plan ahead: when the current job ends first, the planner keeps running as the current job; a job without a planner is never started ahead', async () => {
-  const { fsx, seen } = fenced();
+test('plan ahead: when the current job ends first, the planner keeps running as the current job; a job without a planner is never started ahead', async (t) => {
+  const { fsx, seen, n, wait } = fenced(t);
   hold('build', 'pb first'); hold('plan', 'pb second');
   const a = fsx.create({ sentence: 'pb first' });
   const b = fsx.create({ sentence: 'pb second', thinker: 'opus' });
-  await until(() => state(fsx, b.id) === 'running');
+  assert.equal(state(fsx, b.id), 'running');
   release('build', 'pb first');
-  await until(() => state(fsx, a.id) === 'done');
-  assert.equal(state(fsx, b.id), 'running'); assert.equal(calls(b.id).length, 1, 'not killed and started again');
+  await wait(() => state(fsx, a.id) === 'done');
+  assert.equal(state(fsx, b.id), 'running'); assert.equal(n(b.id), 1, 'not killed and started again');
   assert.match(fsx.get(b.id).stage.label, /^planning: /);
   hold('build', 'pb third'); const c = fsx.create({ sentence: 'pb third' }); // no planner: waits even while only a planner runs
-  await new Promise((r) => setTimeout(r, 300));
-  assert.equal(state(fsx, c.id), 'queued');
+  assert.equal(state(fsx, c.id), 'queued'); assert.equal(n(c.id), 0);
   release('plan', 'pb second');
-  await until(() => state(fsx, b.id) === 'done' && state(fsx, c.id) === 'running');
+  await wait(() => state(fsx, b.id) === 'done' && state(fsx, c.id) === 'running');
   const d = fsx.create({ sentence: 'pb fourth' }); // no planner, behind a builder: not touched
-  await new Promise((r) => setTimeout(r, 300));
-  assert.equal(state(fsx, d.id), 'queued'); assert.equal(fs.existsSync(path.join(jobsDir, d.id, 'stub-calls.jsonl')), false);
+  assert.equal(state(fsx, d.id), 'queued'); assert.equal(n(d.id), 0);
   release('build', 'pb third');
-  await until(() => state(fsx, d.id) === 'done');
-  assert.equal(calls(b.id).length, 2); assert.equal(seen.heavy, 1);
+  await wait(() => state(fsx, d.id) === 'done');
+  assert.equal(n(b.id), 2); assert.equal(seen.heavy, 1);
 });
 
-test('plan ahead: cancel of the job planned ahead and stopAll end its session and leave the right jobs alone; switched off, one at a time', async () => {
-  const { fsx } = fenced();
+test('plan ahead: cancel of the job planned ahead and stopAll end its session and leave the right jobs alone; a cancelled job in front frees the slot; switched off, one at a time', async (t) => {
+  const { fsx, of, n, wait } = fenced(t);
   hold('build', 'pc first'); hold('plan', 'pc second'); hold('plan', 'pc third');
   const a = fsx.create({ sentence: 'pc first' });
   const b = fsx.create({ sentence: 'pc second', thinker: 'opus' });
-  await until(() => state(fsx, b.id) === 'running' && fs.existsSync(path.join(jobsDir, b.id, 'stub-calls.jsonl')));
-  const bPid = calls(b.id)[0].pid;
+  assert.equal(state(fsx, b.id), 'running');
+  const bPid = of(b.id)[0].pid;
   fsx.cancel(b.id);
-  await until(() => state(fsx, b.id) === 'cancelled' && !alive(bPid));
+  await wait(() => state(fsx, b.id) === 'cancelled' && !alive(bPid));
   assert.equal(state(fsx, a.id), 'running');
+  const front = fsx.create({ sentence: 'pc in front' }); // no planner: while it waits in front, nothing behind it is planned ahead
   const c = fsx.create({ sentence: 'pc third', thinker: 'opus' });
-  await until(() => state(fsx, c.id) === 'running' && fs.existsSync(path.join(jobsDir, c.id, 'stub-calls.jsonl')));
-  const cPid = calls(c.id)[0].pid; const aPid = calls(a.id)[0].pid;
+  assert.equal(state(fsx, c.id), 'queued'); assert.equal(n(c.id), 0);
+  fsx.cancel(front.id);
+  assert.equal(state(fsx, c.id), 'running'); assert.equal(n(c.id), 1); // the cancel itself starts it, not the current job's next step
+  const cPid = of(c.id)[0].pid; const aPid = of(a.id)[0].pid;
   assert.equal(fsx.isBusy(), true);
   fsx.stopAll('kill switch test');
-  await until(() => state(fsx, a.id) === 'cancelled' && state(fsx, c.id) === 'cancelled' && !alive(aPid) && !alive(cPid));
+  await wait(() => state(fsx, a.id) === 'cancelled' && state(fsx, c.id) === 'cancelled' && !alive(aPid) && !alive(cPid));
   assert.equal(fsx.isBusy(), false);
-  for (const s of ['pc first', 'pc second', 'pc third']) release(s.endsWith('first') ? 'build' : 'plan', s);
 
-  const off = fenced({ planAhead: false });
+  const off = fenced(t, { planAhead: false });
   hold('build', 'pd first');
   const x = off.fsx.create({ sentence: 'pd first' });
   const y = off.fsx.create({ sentence: 'pd second', thinker: 'opus' });
-  await new Promise((r) => setTimeout(r, 400));
-  assert.equal(state(off.fsx, x.id), 'running'); assert.equal(state(off.fsx, y.id), 'queued');
-  assert.equal(fs.existsSync(path.join(jobsDir, y.id, 'stub-calls.jsonl')), false);
+  assert.equal(state(off.fsx, x.id), 'running'); assert.equal(state(off.fsx, y.id), 'queued'); assert.equal(off.n(y.id), 0);
   release('build', 'pd first');
-  await until(() => state(off.fsx, y.id) === 'done');
+  await off.wait(() => state(off.fsx, y.id) === 'done');
   assert.equal(off.seen.all, 1, 'with the setting off only one session ever runs');
+});
+
+test('plan ahead: the usage limit met by the planner that runs ahead does not stop the waiting jobs; that job is planned again in its turn', async (t) => {
+  const { fsx, seen, n, wait } = fenced(t);
+  hold('build', 'pe first');
+  const a = fsx.create({ sentence: 'pe first' });
+  const b = fsx.create({ sentence: 'pe quota second', thinker: 'opus' });
+  const c = fsx.create({ sentence: 'pe third', thinker: 'opus' });
+  await wait(() => state(fsx, b.id) === 'queued' && raw(fsx, b.id).warnings?.length);
+  assert.match(raw(fsx, b.id).warnings[0], /Planning ahead did not finish \(the usage limit, resets 9pm/); assert.equal(raw(fsx, b.id).phase, 'plan');
+  assert.equal(fsx.get(b.id).queuePosition, 1); assert.equal(fsx.get(b.id).stopped, null);
+  assert.equal(n(c.id), 0, 'no other planner is started ahead'); assert.equal(state(fsx, c.id), 'queued'); assert.equal(state(fsx, a.id), 'running');
+  release('build', 'pe first');
+  await wait(() => state(fsx, c.id) === 'done');
+  assert.equal(state(fsx, a.id), 'done'); assert.equal(state(fsx, b.id), 'done');
+  const [first, second] = calls(b.id); // the same planner session goes on when its turn comes
+  assert.equal(second.argv[second.argv.indexOf('--resume') + 1], first.argv[first.argv.indexOf('--session-id') + 1]);
+  assert.equal(n(b.id), 3); assert.equal(n(c.id), 2); assert.equal(seen.heavy, 1);
+});
+
+test('after a restart no job starts beside a session of the old dashboard that is still alive; Resume waits too', async (t) => {
+  const old = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' }); // stands in for a builder the old dashboard left running
+  t.after(() => old.kill());
+  const dir = path.join(jobsDir, '_forge-short-queue'); fs.mkdirSync(dir, { recursive: true });
+  const id = 'fs-0101-left-running';
+  fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ version: 1, id, draftId: 'hm-0101-left-running', sentence: 'left running', options: { route: 'auto', length: 30, voice: 'auto', model: 'sonnet', channel: 'default' }, state: 'running', pid: old.pid, runStartedAt: Date.now(), createdAt: Date.now(), elapsedMs: 0, attempts: 0 }));
+  const { fsx, seen, n, wait } = fenced(t);
+  const next = fsx.create({ sentence: 'pf after restart' });
+  assert.equal(state(fsx, id), 'failed'); assert.match(fsx.get(id).error, new RegExp(`process ${old.pid}\\) is still running: no job starts`));
+  assert.equal(state(fsx, next.id), 'queued'); assert.equal(n(next.id), 0);
+  fsx.resume(id);
+  assert.equal(state(fsx, id), 'queued'); assert.equal(n(id), 0);
+  await new Promise((r) => setTimeout(r, 120)); // several looks at the old session: still nothing
+  assert.equal(n(next.id) + n(id), 0);
+  old.kill();
+  await wait(() => state(fsx, next.id) === 'done' && state(fsx, id) === 'done');
+  assert.equal(seen.all, 1, 'one after the other');
 });
