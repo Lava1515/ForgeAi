@@ -625,3 +625,31 @@ test('after a restart no job starts beside a session of the old dashboard that i
   await wait(() => state(fsx, next.id) === 'done' && state(fsx, id) === 'done');
   assert.equal(seen.all, 1, 'one after the other');
 });
+
+// Owner, 2026-12-10: after a usage limit the line waits. Before, every waiting video started, stopped on the same limit and needed its own Resume.
+test('a job stopped on the usage limit holds the line and says so; Resume, or Cancel, lets the line go on', async (t) => {
+  const { fsx, n, wait } = fenced(t);
+  hold('plan', 'pg waits behind');
+  const a = fsx.create({ sentence: 'limit holds line' });
+  const b = fsx.create({ sentence: 'pg waits behind', thinker: 'opus' });
+  await wait(() => state(fsx, a.id) === 'stopped');
+  assert.match(fsx.get(b.id).stage.label, /^planning ahead: /); // a planner that was already running stays the planner ahead: it may finish its plan
+  release('plan', 'pg waits behind');
+  await wait(() => state(fsx, b.id) === 'queued' && raw(fsx, b.id).planDone);
+  assert.equal(n(b.id), 1, 'its builder is not started');
+  assert.match(fsx.get(b.id).warnings.join(' '), /waits for the Claude usage limit/);
+  const c = fsx.create({ sentence: 'pg also waits' });
+  assert.equal(state(fsx, c.id), 'queued'); assert.equal(n(c.id), 0);
+  fsx.resume(a.id);
+  await wait(() => state(fsx, c.id) === 'done');
+  assert.equal(state(fsx, a.id), 'done'); assert.equal(state(fsx, b.id), 'done'); assert.deepEqual(fsx.get(b.id).warnings, []);
+
+  const d = fsx.create({ sentence: 'limit again' });
+  const e = fsx.create({ sentence: 'pg after cancel' });
+  await wait(() => state(fsx, d.id) === 'stopped');
+  assert.equal(n(e.id), 0);
+  fsx.cancel(d.id);
+  assert.equal(state(fsx, e.id), 'running'); // the cancel itself starts it
+  await wait(() => state(fsx, e.id) === 'done');
+});
+

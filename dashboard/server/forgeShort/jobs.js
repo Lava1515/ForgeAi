@@ -82,6 +82,9 @@ export function createForgeShort({
   // dashboard restart clears it. If that ever bites, match the session id in the process's command line instead.
   let strays = []; let strayTimer = null;
   const held = () => { strays = strays.filter((s) => now() < s.until && pidAlive(s.pid)); return strays.length > 0; };
+  // A job stopped on the Claude usage limit holds the line (owner, 2026-12-10): the limit is one for the whole account, so the next video would
+  // only start and stop on it too. Resume or Cancel on that job lets the line go on. A voice job at the head of the line needs no Claude and runs.
+  const limitStop = () => [...jobs.values()].find((j) => j.state === 'stopped') ?? null;
   const waitingCount = () => [...jobs.values()].filter((j) => j.state === 'queued').length + (aheadSlot ? 1 : 0); // the job planned ahead keeps its place in the line
   let settling = 0; // voice takes of stopped voice jobs still being ended inside the container: no job starts until this is 0
   const settle = (job) => {
@@ -492,7 +495,7 @@ export function createForgeShort({
     const job = jobs.get(id);
     if (!job) throw new ForgeShortError(404, 'No such job');
     if (job.state === 'queued') { job.state = 'cancelled'; job.endedAt = now(); save(job); pump(); return view(job); } // the job behind it may now be the one to plan ahead
-    if (job.state === 'stopped') { job.state = 'cancelled'; job.endedAt = now(); job.stopped = undefined; save(job); return view(job); }
+    if (job.state === 'stopped') { job.state = 'cancelled'; job.endedAt = now(); job.stopped = undefined; save(job); pump(); return view(job); } // the line it held goes on
     if (job.state !== 'running') throw new ForgeShortError(409, `The job is ${job.state}; nothing to cancel`);
     job.cancelRequested = true; save(job);
     const slot = slotOf(job);
@@ -517,9 +520,10 @@ export function createForgeShort({
     if (held()) { strayTimer ??= setT(() => { strayTimer = null; pump(); }, pollMs); return; } // look again in a moment
     if (current || settling) return planNext();
     // The current job ended while the next one was being planned ahead: that planner simply becomes the current job and keeps running.
-    if (aheadSlot) { current = aheadSlot; current.ahead = false; aheadSlot = null; return; }
+    // Not while a usage limit holds the line: then it stays the planner ahead, and its job goes back into the line when it ends.
+    if (aheadSlot) { if (!limitStop()) { current = aheadSlot; current.ahead = false; aheadSlot = null; } return; }
     const next = firstQueued();
-    if (!next) return;
+    if (!next || (next.kind !== 'revoice' && limitStop())) return;
     const again = next.resumeNext; next.resumeNext = undefined;
     aheadHold = false;
     start(next, { resume: Boolean(again && next.sessionId && next.attempts > 0), continued: false });
@@ -528,7 +532,7 @@ export function createForgeShort({
   function planNext() {
     if (!planAhead || aheadHold || aheadSlot || settling || !current || current.job.kind === 'revoice' || current.job.phase === 'plan') return;
     const next = firstQueued();
-    if (!next || next.kind === 'revoice' || next.phase !== 'plan' || !next.options?.thinker) return;
+    if (!next || next.kind === 'revoice' || next.phase !== 'plan' || !next.options?.thinker || limitStop()) return;
     const again = next.resumeNext; next.resumeNext = undefined;
     start(next, { resume: Boolean(again && next.sessionId && next.attempts > 0), continued: false, ahead: true });
   }
@@ -545,7 +549,8 @@ export function createForgeShort({
       id: job.id, ...(job.kind ? { kind: job.kind } : {}), draftId: job.draftId, libraryDraftId: `cb-${job.draftId}`, sentence: job.sentence, options: job.options, state: job.state,
       createdAt: job.createdAt, startedAt: job.startedAt ?? null, endedAt: job.endedAt ?? null,
       elapsedMs: (job.elapsedMs ?? 0) + (running && job.runStartedAt ? now() - job.runStartedAt : 0),
-      attempts: job.attempts ?? 0, error: job.error ?? null, stopped: job.stopped ?? null, warnings: job.warnings ?? [],
+      attempts: job.attempts ?? 0, error: job.error ?? null, stopped: job.stopped ?? null,
+      warnings: [...(job.warnings ?? []), ...(job.state === 'queued' && limitStop() ? ['The line waits for the Claude usage limit. Press Resume on the stopped video (or Cancel it) and the line goes on.'] : [])],
       queuePosition: job.state === 'queued' ? [...jobs.values()].filter((j) => j.state === 'queued').sort((a, b) => a.createdAt - b.createdAt).findIndex((j) => j.id === job.id) + 1 : null,
     };
     const jobDir = dirOf(job);
