@@ -28,6 +28,10 @@ export const MAX_RUN_MS = 4 * 60 * 60 * 1000;
 // planner (and its trending scan) of the next queued job runs in a second slot. Only a planner ever runs there: it uses no Blender, voice or card.
 // Set to false to go back to strictly one session at a time.
 export const PLAN_AHEAD = true;
+// Two at once (owner, 2026-12-10): the second slot runs a whole video job (plan, build, review, finish) beside the current one, not only its
+// planner. Two sessions at most. What keeps two videos off the graphics card at the same time is no longer "one builder session" but the card
+// gate in guard.js, which every Blender command and every voice take of a session passes. Set to false for plan-ahead alone (needs PLAN_AHEAD).
+export const TWO_AT_ONCE = true;
 export const ID_RE = /^fs-\d{4}-[a-z0-9-]{1,36}$/;
 const SENTENCE_MAX = 300;
 const TAIL_BYTES = 256 * 1024;
@@ -65,7 +69,7 @@ export class ForgeShortError extends Error { constructor(status, message) { supe
 
 export function createForgeShort({
   root, jobsDir, draftsDir, now = () => Date.now(), spawnImpl = spawn, commandFor = cliCommand, envFor = cliEnv, killTreeFn = killTree,
-  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, revoiceCommand = null, applyRevoice = null, revoiceMaxMs = REVOICE_MAX_MS, stopRevoiceTake = defaultStopRevoiceTake, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, planAhead = PLAN_AHEAD, pollMs = 2000, maxRunMs = MAX_RUN_MS, scanMs = 90 * 1000, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
+  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, revoiceCommand = null, applyRevoice = null, revoiceMaxMs = REVOICE_MAX_MS, stopRevoiceTake = defaultStopRevoiceTake, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, planAhead = PLAN_AHEAD, twoAtOnce = TWO_AT_ONCE, pollMs = 2000, maxRunMs = MAX_RUN_MS, scanMs = 90 * 1000, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
 } = {}) {
   const repo = path.resolve(root).replace(/\\/g, '/');
   const queueDir = path.join(jobsDir, QUEUE_DIRNAME);
@@ -73,9 +77,9 @@ export function createForgeShort({
   const jobs = new Map();
   let loaded = false;
   let current = null; // { job, child, timer }
-  let aheadSlot = null; // the second slot: the planner of the next queued job, never anything else (see PLAN_AHEAD)
+  let aheadSlot = null; // the second slot: the next job in line, as a whole (TWO_AT_ONCE) or only its planner (PLAN_AHEAD alone)
   const slotOf = (job) => [current, aheadSlot].find((s) => s?.job === job) ?? null;
-  let aheadHold = false; // a planner that ran ahead did not end well (the usage limit, an error): no other is started ahead until a job starts in the main slot
+  let aheadHold = false; // plan-ahead alone: a planner that ran ahead did not end well (the usage limit, an error): no other is started ahead until a job starts in the main slot
   // Sessions the dashboard before this one left running (found by load): no job starts beside them, so a restart never puts two builders on the card.
   // ponytail: "still running" is the process id alone (on Windows the cmd shim, which lives as long as its session). A number that Windows gave to
   // another program after the session ended would hold the queue, so the hold ends at that session's own time limit at the latest, and a
@@ -84,8 +88,9 @@ export function createForgeShort({
   const held = () => { strays = strays.filter((s) => now() < s.until && pidAlive(s.pid)); return strays.length > 0; };
   // A job stopped on the Claude usage limit holds the line (owner, 2026-12-10): the limit is one for the whole account, so the next video would
   // only start and stop on it too. Resume or Cancel on that job lets the line go on. A voice job at the head of the line needs no Claude and runs.
+  // A job that is already being made goes on; when it meets the limit too it goes back into the line (see finish), so there is one stopped card.
   const limitStop = () => [...jobs.values()].find((j) => j.state === 'stopped') ?? null;
-  const waitingCount = () => [...jobs.values()].filter((j) => j.state === 'queued').length + (aheadSlot ? 1 : 0); // the job planned ahead keeps its place in the line
+  const waitingCount = () => [...jobs.values()].filter((j) => j.state === 'queued').length + (aheadSlot && !twoAtOnce ? 1 : 0); // a job only planned ahead keeps its place in the line
   let settling = 0; // voice takes of stopped voice jobs still being ended inside the container: no job starts until this is 0
   const settle = (job) => {
     settling += 1;
@@ -436,10 +441,10 @@ export function createForgeShort({
         job.planDone = true; job.planSummary = resultText.slice(0, 1500);
       } else job.warnings = [...(job.warnings ?? []), 'The planner ended without a readable plan; the builder chooses the topic itself.'];
       job.phase = 'build'; job.sessionId = undefined; job.freshTried = undefined; job.endedAt = undefined;
-      // Planned ahead: back to the queue in its old place; when its turn comes pump starts its builder exactly as below.
-      if (slot.ahead) { job.state = 'queued'; save(job); return pump(); }
+      // Planned ahead, with plan-ahead alone: back to the queue in its old place; when its turn comes pump starts its builder exactly as below.
+      if (slot.ahead && !twoAtOnce) { job.state = 'queued'; save(job); return pump(); }
       save(job);
-      return start(job, { resume: false, continued: false });
+      return start(job, { resume: false, continued: false, ahead: slot.ahead });
     }
     else if (result && !result.is_error && code === 0 && job.phase === 'review') {
       // The reviewer is done: read its verdict (an unreadable one counts as a pass, with a warning) and reopen the builder's own session.
@@ -452,7 +457,7 @@ export function createForgeShort({
       job.review = { by: job.options.reviewer, verdict: fixes.length ? 'fix' : 'pass', fixes, firstSecond: text(raw?.first_second, 300), weakestSecond: text(raw?.weakest_second, 300) };
       job.reviewDone = true; job.phase = 'finish'; job.sessionId = job.buildSessionId; job.freshTried = undefined; job.endedAt = undefined;
       save(job);
-      return start(job, { resume: Boolean(job.sessionId), continued: false });
+      return start(job, { resume: Boolean(job.sessionId), continued: false, ahead: slot.ahead });
     }
     else if (result && !result.is_error && code === 0) {
       const stage = deriveStage({ jobDir: dirOf(job), draftsDir, draftId: job.draftId, length: job.options.length });
@@ -461,7 +466,7 @@ export function createForgeShort({
         job.phase = 'review'; job.buildSessionId = job.sessionId; job.sessionId = undefined; job.freshTried = undefined; job.endedAt = undefined;
         job.lastMessageBuild = job.lastMessage;
         save(job);
-        return start(job, { resume: false, continued: false });
+        return start(job, { resume: false, continued: false, ahead: slot.ahead });
       }
       if (stage.key === 'draft' && job.options.reviewer && !job.reviewDone) job.warnings = [...(job.warnings ?? []), 'The builder made the draft before the review; it was not reviewed.'];
       if (stage.key === 'draft') job.state = 'done';
@@ -469,15 +474,17 @@ export function createForgeShort({
     } else {
       const failure = result?.is_error ? resultText : raw;
       const limit = limitFrom(failure);
-      if (limit.reached) { job.state = 'stopped'; job.stopped = { reason: 'limit', resetText: limit.resetText }; job.error = undefined; }
-      else if (job.lastRun?.resume && /no conversation found|session.*not found|could not find.*session/i.test(failure) && !job.freshTried && !(slot.ahead && limitStop())) {
+      // The first job to meet the limit is the stopped card and holds the line. One that meets it while another is already stopped goes back
+      // to its place with its phase and session kept, and goes on in its turn: one stopped card, one Resume, whichever slot met it first.
+      if (limit.reached && twoAtOnce && limitStop()) Object.assign(job, { state: 'queued', error: undefined, endedAt: undefined, resumeNext: true });
+      else if (limit.reached) { job.state = 'stopped'; job.stopped = { reason: 'limit', resetText: limit.resetText }; job.error = undefined; }
+      else if (job.lastRun?.resume && /no conversation found|session.*not found|could not find.*session/i.test(failure) && !job.freshTried && !(slot.ahead && !twoAtOnce && limitStop())) {
         job.freshTried = true; save(job); return start(job, { resume: false, continued: true, ahead: slot.ahead });
       } else job.error = (failure || `The Claude CLI exited with code ${code}`).slice(0, 500);
     }
-    // The second slot never decides what becomes of a job: a planner that ran ahead and did not end well goes back to its place in the line and is
-    // planned again when its turn comes (in the same session when there is one). No other planner is started ahead meanwhile: the usage limit is
-    // one for the whole account, and every waiting job would stop on it in turn while the current video is still being made.
-    if (slot.ahead && job.state !== 'cancelled') {
+    // Plan-ahead alone: the second slot never decides what becomes of a job. A planner that ran ahead and did not end well goes back to its place
+    // in the line and is planned again when its turn comes; no other planner is started ahead meanwhile. (With two at once the job is its own.)
+    if (slot.ahead && !twoAtOnce && job.state !== 'cancelled') {
       const why = job.stopped ? `the usage limit${job.stopped.resetText ? `, ${job.stopped.resetText}` : ''}` : String(job.error ?? 'it failed').slice(0, 160);
       Object.assign(job, { state: 'queued', error: undefined, stopped: undefined, endedAt: undefined, resumeNext: true, warnings: [...(job.warnings ?? []), `Planning ahead did not finish (${why}); this job is planned again when its turn comes.`] });
       aheadHold = true;
@@ -524,12 +531,13 @@ export function createForgeShort({
     load();
     if (held()) { strayTimer ??= setT(() => { strayTimer = null; pump(); }, pollMs); return; } // look again in a moment
     if (current || settling) return planNext();
-    // The current job ended while the next one was being planned ahead: that planner simply becomes the current job and keeps running.
-    // Not while a usage limit holds the line, and not while an older job waits (a job stopped on the limit that was resumed): then it stays the
-    // planner ahead, its job goes back into the line when it ends, and the line goes on in its order.
+    // The current job ended while the next one was running in the second slot: that job simply becomes the current job and keeps running,
+    // and the job behind it may take the second slot. Not while a usage limit holds the line. With plan-ahead alone also not while an older job
+    // waits (a job stopped on the limit that was resumed): then it stays the planner ahead, its job goes back into the line when it ends, and
+    // the line goes on in its order. With two at once the older job takes the second slot instead (planNext), at once or after the plan.
     if (aheadSlot) {
       const first = firstQueued();
-      if (!limitStop() && !(first && first.createdAt < aheadSlot.job.createdAt)) { current = aheadSlot; current.ahead = false; aheadSlot = null; }
+      if (!limitStop() && (twoAtOnce || !(first && first.createdAt < aheadSlot.job.createdAt))) { current = aheadSlot; current.ahead = false; aheadSlot = null; planNext(); }
       return;
     }
     const next = firstQueued();
@@ -538,11 +546,13 @@ export function createForgeShort({
     aheadHold = false;
     start(next, { resume: Boolean(again && next.sessionId && next.attempts > 0), continued: false });
   }
-  // The second slot: only while the current job is a video job past its plan phase, only the first queued job, only its planner, one at a time.
+  // The second slot: only while the current job is a video job past its plan phase (so the next planner can read its plan and take another
+  // subject), only the first queued job, never a voice job, never during a hold, one at a time. With plan-ahead alone, only a planner.
   function planNext() {
-    if (!planAhead || aheadHold || aheadSlot || settling || !current || current.job.kind === 'revoice' || current.job.phase === 'plan') return;
+    if (!planAhead || aheadHold || aheadSlot || settling || !current || current.job.kind === 'revoice' || current.job.phase === 'plan' || limitStop()) return;
     const next = firstQueued();
-    if (!next || next.kind === 'revoice' || next.phase !== 'plan' || !next.options?.thinker || limitStop()) return;
+    if (!next || next.kind === 'revoice') return;
+    if (!twoAtOnce && (next.phase !== 'plan' || !next.options?.thinker)) return;
     const again = next.resumeNext; next.resumeNext = undefined;
     start(next, { resume: Boolean(again && next.sessionId && next.attempts > 0), continued: false, ahead: true });
   }
@@ -579,7 +589,7 @@ export function createForgeShort({
     }
     if (running || job.state === 'stopped' || job.state === 'failed' || job.state === 'done') {
       const stage = deriveStage({ jobDir, draftsDir, draftId: job.draftId, length: job.options.length });
-      const ahead = running && aheadSlot?.job === job ? 'planning ahead: ' : '';
+      const ahead = running && !twoAtOnce && aheadSlot?.job === job ? 'planning ahead: ' : ''; // with two at once the second job is a whole video, not a plan ahead
       v.stage = job.phase === 'plan' ? { key: 'plan', label: slotOf(job)?.scanning ? `${ahead}reading what is trending on YouTube` : `${ahead || 'planning: '}topic, length and script (${job.options.thinker})` }
         : job.phase === 'review' ? { key: 'review', label: `review by ${job.options.reviewer}: first second, weakest second, ending` }
         : job.phase === 'finish' && stage.key !== 'draft' ? { key: 'finish', label: job.review?.fixes?.length ? `fixing ${job.review.fixes.length} thing${job.review.fixes.length === 1 ? '' : 's'} the reviewer named, then drafting` : 'review passed, drafting' } : stage;

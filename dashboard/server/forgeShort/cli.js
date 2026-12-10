@@ -43,7 +43,9 @@ export function buildSettings({ guardFile, policyFile, node = 'node' }) {
       allow: ['Skill', 'Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'Bash'],
       deny: ['Bash(*taskkill*)', 'Bash(*Stop-Process*)', 'Bash(*pkill*)', 'Bash(*killall*)', 'Bash(*uploader*)', 'Bash(git commit*)', 'Bash(git push*)', 'Bash(curl*)', 'Bash(wget*)', 'Bash(*Invoke-WebRequest*)'],
     },
-    hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `${node} ${abs(guardFile)} ${abs(policyFile)}`, timeout: 60 }] }] },
+    // 300 s: the guard may wait up to 150 s for the graphics card while another video uses it (guard.js cardGate). A hook that runs out of
+    // time lets the call through, so the limit stays well above the longest wait.
+    hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `${node} ${abs(guardFile)} ${abs(policyFile)}`, timeout: 300 }] }] },
   };
 }
 

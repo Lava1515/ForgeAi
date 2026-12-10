@@ -132,7 +132,8 @@ MSYS_NO_PATHCONV=1 docker exec forgeai-narrative python3 /forgeai/.claude/skills
 later host commands that use `/c/...` paths. Give host tools `C:/...` paths.)
 
 It writes `voiceover.wav` and `timing.json` (exact sentence times, repaired word times). It needs about 5 GB of
-card memory and a few minutes. If the take is too long or short, change the words and take again; do not stretch
+card memory and a few minutes. When another video is on the card, the take waits its turn (section 9, "Two videos
+take turns"). If the take is too long or short, change the words and take again; do not stretch
 the audio or shift it afterwards without rewriting `timing.json` (the subtitles are built from it).
 
 ## 5. One timeline, then the picture
@@ -219,6 +220,13 @@ this folder through `tools/sfx.py` (host python; read its top comment), the way 
 
 - Check the card first: `nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader`. Above about 7 GB
   used, wait a minute and check again.
+- **Two videos take turns on the card (2026-12-10).** Another video may be in the making beside yours. A Blender
+  command or a voice take then starts only while the other video has no Blender and no voice take running: your
+  command may sit for up to a few minutes before it starts, and it may be refused with "the graphics card is busy
+  with another video". Both are normal. After a refusal wait about a minute, or do work that needs no card (the
+  script, the overlay, the sound), then give exactly the same command again, as often as it takes. Do not change the
+  command to get around it, do not render on the processor instead, and never stop a process that is not yours. Keep
+  each Blender command to what you need now: the other video waits for as long as yours runs.
 - 1080x1920, 30 fps, 16 samples. EEVEE ray tracing only when the card is free (it cost 2.3 s a frame alone and up to
   70 s a frame on a shared card; off is 0.5 to 1.5 s).
 - Render each range as ONE animation, the way `example-bees/build_and_render.py` ends: `pose(t)` in a
