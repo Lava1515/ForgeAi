@@ -83,7 +83,9 @@ what is moving there, and say in the making-of which listed videos it is related
 the audience already asked for and watched (`data/trends/`, comments when there are any), then search the web for
 what is rising this week in this kind of video; for the route `unreal`, `proven-questions.md` is only a fallback when
 the search gives nothing usable. Do not ask a model for "viral ideas". From another channel you may take the subject
-or the question, never a title's wording, a script line, a shot, a character or a look.
+or the question, never a title's wording, a script line, a shot, a character or a look as a whole. Three broad
+traits are ours to use (owner, 2026-12-11): a warm low sun with a cool fill, haze, a camera that keeps moving; on the
+route `unreal` they are the default look ("The look" in `unreal.md`).
 Before you settle, list the titles in `output/drafts/*/metadata.json` (`product.title` and `listing_copy.title`) and
 pick something not made yet, compared by meaning and not only by exact words, in a place and palette the last few
 drafts did not use. YouTube demonetizes channels whose videos look alike.

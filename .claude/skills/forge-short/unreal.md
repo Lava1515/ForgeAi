@@ -337,7 +337,9 @@ Rules for every shape:
 - The question may be one that already worked on other channels (2026-11-26, owner approved): nobody owns a
   question. Choose it fresh from what is being watched now, as SKILL.md section 1 says (owner, 2026-12-01: no fixed
   list; `proven-questions.md` is only a fallback). Never take another channel's title wording, script lines, shots,
-  character, model or look, and never a title already in our drafts.
+  character, model or its look as a whole, and never a title already in our drafts. The three broad traits of "The
+  look" in "How to build it" (a warm low sun with a cool fill, haze, a moving camera) are ours to use (owner,
+  2026-12-11).
 
 ## How to build it (worked in all five)
 - "You" is one of the six ForgeIf characters (owner, 2026-12-08): `person_max`, `person_adam` (men), `person_maya`,
@@ -354,8 +356,55 @@ Rules for every shape:
 - Keep the person 1 unit tall at the origin. Each set has a root that may scale or move around the person, and a rig
   (lights, a big emissive backdrop sphere) that does not. Park unused sets 30,000 units below. Then only transforms
   change per frame, and every frame renders alone in any process.
-- Light each set with area lights in its rig, not a sun; the HDRI only at low strength for reflections. If the sets
-  wash out under AgX, cut the example's light energies to about half.
+- **The look (owner, 2026-12-11: "Good, keep the look").** Every what-if video has three things: a warm low sun with
+  a cool fill, haze that grows with distance, and a camera that keeps moving. Only these three; the sets, shots,
+  people and story stay our own. The test that set the values: `output/agent-jobs/fs-1210-look-test-for-owner`
+  (`src/build_and_render.py`, lines 276 to 376 the light, `drift_vec` and `cam_state` the camera; its MAKING-OF.md
+  has every value it tried). The values below are in metres, as in that test; the person here is 1 unit tall, so
+  the haze density and the area and point light watts are given per unit.
+  - **Sun.** One sun object for the whole video: 21° above the horizon, energy 3.0, colour (1.00, 0.58, 0.28),
+    angle 2°. It reaches the face from the side or the side-front; a sun straight behind the person leaves the face
+    black. `pose(t)` may turn it at a cut to fit the next set, never during a shot. Indoors, walls, floor and roof
+    at least 0.25 units thick with overlapping corners, and a window or a door where the sun must come in, or the
+    sun and the lit haze leak through.
+  - **Cool fill.** Disk area lights in each set's rig, shadows off, colour (0.38, 0.48, 1.00), specular 0.35, so
+    shadows are cool and never black. Indoors under the ceiling. Set the strength by eye: in the test 25 to 55 W
+    each in metres, so about 10 to 20 W at 1 unit; too strong makes the room flat white, too weak makes faces dark.
+  - **Warm bounce.** Ray tracing stays off (SKILL.md section 9), so the sun does not bounce and all it misses goes
+    dark. Add a few weak warm point lights, shadows off, colour about (1.0, 0.63, 0.37): where the sun patch falls,
+    and one on the shaded side of the face. In the test 30 to 55 W in metres, about 10 to 20 W at 1 unit.
+  - **The face reads in every shot that shows it:** the lit side warm, the shaded side half to a third as bright,
+    never dark. Turn the person or move the camera before you move the sun. In the test the faces read too dark in
+    three framings (darker skin under a darkened skin material): look at the closest face shot before the render.
+  - **Haze.** A box with Volume Scatter in the rig, colour (0.82, 0.65, 0.56), anisotropy 0.28, `visible_shadow`
+    off, fitted around the active set and past its farthest thing, so no edge of the box shows against the sky;
+    `pose(t)` may move or scale it at a cut. Density 0.012 in metres, about 0.02 at 1 unit; set it by eye: the far
+    things clearly paler than the middle, the person at full colour and contrast. The test stills at 0.020 to 0.027
+    in metres were pale all over. EEVEE: `use_volumetric_shadows` on, `volumetric_start` 0.1, `volumetric_end` just
+    past the farthest thing in view, `volumetric_samples` 48, `volumetric_tile_size` "8".
+  - **Sky and colour.** Outdoors a real evening sky, `library.hdri(scene, "qwantani_dusk_2_puresky", strength=0.25,
+    visible=True)` (its default hides the sky behind one flat colour; 0.55 flattened the shadows, 0.12 made faces
+    dark). AgX, look "AgX - Medium High Contrast", exposure +0.10 (+0.40 washed the walls white).
+  - **Where it does not fit.** A dark or neon set (space, a night street) stays dark: its key is then a warm low light
+    from one side, the fill stays cool, the haze stays. A mechanism cutaway (X-ray, cross-section) may use its own
+    light and no haze; its camera still moves.
+  - **The camera keeps moving.** The cut rhythm of this route stays (a new picture every 2 to 3 s, each cut changes
+    the framing size); what changes is that every shot moves for its whole length. A move (a push in, a glide, an
+    arc) starts and ends softly; a move from one framing to the next inside a shot takes about 0.8 s. On top, a
+    slow drift runs for the whole video, a little closer or sideways, about 4.5% of the camera's distance to the
+    subject, with periods of 4 to 7 s, so near and far things shift against each other. On the strongest words push
+    in so the subject grows by about a fifth. The camera stands fully still for at most 0.5 s, and only to let a
+    hit land. The path never passes through a wall, a thing or the person: look at a frame every 8 frames along it
+    before the full render. The camera is a function of the time, like everything in `pose(t)`. The loop return
+    may be a cut when a move would pass through a wall.
+  - **Render cost.** The test (one whole home live, the haze, a person with three modifiers every frame) took 1.4 to
+    2.6 s a frame, 2 s on average, at 16 samples with ray tracing off; one process used 16.8 GB of memory and 7.3 GB
+    of the card, so it ran alone (SKILL.md section 9). With parked sets it is lighter, but measure: in the ten-frame
+    test aim for 2.5 s a frame or less, 4 s at most. If slower or over section 9's memory limits, lower the volume
+    samples to 24 to 32, raise the volume tile size to "16", make the far things simpler, in that order, and measure
+    again. If the haze or the shadows flicker in two frames side by side from the fastest move, make the box smaller
+    or raise the volume samples.
+  - In the making-of: the final sun, fill, bounce, haze and exposure values, and each one you changed, with why.
 - In the making-of, list per shot the framing size (wide / full / waist-up / close / point of view / cutaway) and
   the `react_person` pose and face name.
 - Show the person's face or the action from the side. A shot with the person's back to the camera was the weakest
@@ -434,6 +483,8 @@ Rules for every shape:
 - If the idea has an inside or a mechanism, how many cutaways (2 to 4)?
 - Is there a point-of-view shot of "your" hands, arms or feet when the change shows there?
 - In the last 2 s, is the cost on the body with the person at 30% of the frame height or more?
+- The look: in which shots do you see a warm lit side, cool shadows and haze that grows with distance? Is a face
+  too dark or the picture too pale anywhere? Does the camera stand still for more than 0.5 s anywhere?
 - Against the day's other videos: is the script shape, person, set palette and ending kind different?
 - Does the title hold back the answer? Do two or more of the last four draft titles start with "What If", and if so,
   does this one not?
