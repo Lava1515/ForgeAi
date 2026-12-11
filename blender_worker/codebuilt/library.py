@@ -13,15 +13,15 @@ downloaded at render time: `tools/asset_library.py` fetches assets on the host a
     library.dress_person(person, top="red", bottom="black")   # once, after model: this video's clothes (OUTFIT_COLOURS)
     library.pov_hands(person, cam)       # camera at the person's eyes, looking down at their hands
     library.sit_person(person, seat_height=0.45, seat_front=0.0)   # every frame: on a seat the scene built
-    library.idle_person(bystander)        # once: breathing, sway, a look around (bystanders are never statues)
+    library.idle_person(bystander, t)     # every frame: breathing, sway, a look around (bystanders are never statues)
 
 `catalog()`, `find()` and `picker_text()` need no Blender. Author: claude-pro · claude-fable-5-2, 2026-11-19.
 People are fully rigged (137 bones: spine, elbows, knees, fingers, jaw, eyelids, brows, mouth corners).
 `pose_person` swings arms and legs only; `react_person` (REACTIONS, FACES, HANDS) gives a whole-body reaction with
 a face and hands, and `pov_hands` / `pov_hands_off` give a first-person view of the person's own hands.
-`sit_person` seats a person on a seat the scene built (seat height and front edge as arguments); `idle_person` switches
-on breathing and a slow sway with one call. `react_person` keeps hands and elbows in front of the torso and the neck,
-and a raised arm lifts its shoulder (2026-12-11, claude-max · claude-opus-5-5).
+`sit_person` seats a person on a seat the scene built (seat height and front edge as arguments); `idle_person(root, t)`
+adds breathing and a slow sway, called every frame. `react_person` keeps hands and elbows in front of the torso and
+the neck, and a raised arm lifts its shoulder (2026-12-11, claude-max · claude-opus-5-5).
 The six ForgeIf main characters (`person_max`, `person_maya`, `person_ruby`, `person_lena`, `person_dana`,
 `person_adam`; 2026-12-08) have 29 bones and no face or finger bones: their faces are shape keys named after FACES,
 which `react_person` sets, and their hands stay open. "smile" and "worried" exist on these six only.
@@ -715,9 +715,16 @@ def _rig_pose(rig, spec, hands_a, hands_b, hand_w, face, face_amount, head_yaw, 
                 T = keep_in_front(n, cur(), T, sd)
                 l1 = (rest["lowerarm01." + sd].translation - rest[n].translation).length
                 l2 = arm[sd] - l1
-                E, Tc = _solve_ik(S, T, l1, l2, side_vec(sd, spec["pole_" + sd]))
-                if (keep_in_front(n, cur(), E, sd) - E).length > 0.02 * k:   # elbow behind the body: bend it forward
-                    E, Tc = _solve_ik(S, T, l1, l2, side_vec(sd, (0.5, 1.0, -0.4)))
+                pole = side_vec(sd, spec["pole_" + sd])
+                E, Tc = _solve_ik(S, T, l1, l2, pole)
+                # an elbow behind the body is bent forward by how far behind it is: the pole is blended, never swapped,
+                # so a reaction that blends into it moves the elbow smoothly; the solved elbow is checked once more
+                w = 0.0
+                for _ in range(2):
+                    w = min(1.0, w + (keep_in_front(n, cur(), E, sd) - E).length / (0.06 * k))
+                    if w <= 0.0:
+                        break
+                    E, Tc = _solve_ik(S, T, l1, l2, pole.normalized().lerp(side_vec(sd, (0.5, 1.0, -0.4)).normalized(), w))
                 st["T" + sd] = Tc
                 add(aim(cur(), n, "lowerarm01." + sd, E - S))
             if n == "lowerarm01." + sd and "T" + sd in st:
@@ -828,6 +835,43 @@ def react_person(root, pose, amount=1.0, to=None, blend=0.0, face=None, face_amo
     return root
 
 
+def _seat_sizes(root, rig, c):
+    """How far the person's own body reaches behind the hip joint (the buttocks), and behind the thigh and shin bones,
+    measured once on the rest mesh: seated, the back of the body is what lies on the seat. Body meshes only (no
+    hair, no head mesh). Returns (butt, thigh, shin) in armature units."""
+    import numpy as np
+
+    if "seat" in c:
+        return c["seat"]
+    rest, k = c["rest"], c["k"]
+    to_arm = rig.matrix_world.inverted()
+    P = []
+    for o in parts(root).values():
+        if o.get("face_keys") or _POV_HIDE.search(o.name.partition(".")[2]) or o.name.endswith(".head"):
+            continue
+        a = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", a)
+        M = np.array(to_arm @ o.matrix_world)
+        P.append(a.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3])
+    P = np.concatenate(P) if P else np.zeros((0, 3))
+    out = []
+    H = [np.array(rest["upperleg01." + sd].translation) for sd in "LR"]
+    K = [np.array(rest["lowerleg01." + sd].translation) for sd in "LR"]
+    A = [np.array(rest["foot." + sd].translation) for sd in "LR"]
+    mid = (H[0] + H[1]) / 2
+    m = (np.abs(P[:, 0] - mid[0]) < 0.18 * k) & (P[:, 2] > mid[2] - 0.15 * k) & (P[:, 2] < mid[2] + 0.05 * k)
+    out.append(float(P[m, 1].max() - mid[1]) if m.any() else 0.095 * k)
+    for J0, J1, dflt in ((H, K, 0.065), (K, A, 0.05)):
+        back = []
+        for j0, j1 in zip(J0, J1):
+            q = (j0 + j1) / 2
+            m = (np.abs(P[:, 2] - q[2]) < 0.03 * k) & (np.abs(P[:, 0] - q[0]) < 0.1 * k)
+            if m.any():
+                back.append(float(P[m, 1].max() - q[1]))
+        out.append(max(back) if back else dflt * k)
+    c["seat"] = tuple(max(v, 0.03 * k) for v in out)
+    return c["seat"]
+
+
 def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amount=1.0, head_yaw=0.0):
     """Sit a library person on a seat you built: hips on the seat's top, knees past its front edge, feet on the floor.
 
@@ -836,9 +880,10 @@ def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amo
     seat (the person faces -Y). seat_height: the seat's top above that floor, in scene units (the same units as the
     seat you made, whatever the person's height). seat_front: how far the seat's front edge lies in front of the root,
     along the way the person faces, in scene units (0: the root is under the front edge; negative: behind it). The
-    thighs rest on the seat, the shins come down in front of the edge, the hands lie on the thighs. On a seat higher
-    than the knee (a stool, a wall) the thighs stay level and the feet hang; a seat lower than about a third of the
-    person's height is treated as that low. Checked on seats of 0.3 to 0.8 m for a 1.7 m person.
+    thighs rest on the seat, the shins come down in front of the edge, the hands lie on the thighs. The legs are solved
+    and checked against the seat (a box behind the front edge, up to seat_height): the feet move forward until no
+    thigh or shin is inside it. On a seat higher than the knee (a stool, a wall) the thighs stay level and the feet
+    hang; on a low one the hips stay on it and the knees come up. Checked on 0.25 to 0.8 m for a 1.7 m person.
     face, face_amount, head_yaw as in `react_person`. lean: forward lean of the back in radians.
     (2026-12-11: legs went through benches and seats made up by a builder.)
     """
@@ -864,34 +909,113 @@ def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amo
     l1 = (rest["lowerleg01.L"].translation - rest["upperleg01.L"].translation).length
     l2 = (rest["foot.L"].translation - rest["lowerleg01.L"].translation).length
     ank = rest["foot.L"].translation.z                      # the ankle's height over the sole
-    seat = max(edge.z - floor.z, ank + l2 - 0.7 * l1)       # too low a seat: clamped
-    butt = 0.095 * k                                        # hip joint over the seat, seated
-    hz = floor.z + seat + butt
-    clear = edge.z + 0.065 * k                              # the thigh bone over the edge: a thigh's half thickness
-    # a usual seat: knee 7 cm past the edge with the shin upright and the foot flat, the hip a thigh's length behind
-    ky, kz = edge.y - 0.07 * k, floor.z + ank + l2
-    dz = max(-0.95 * l1, min(0.95 * l1, hz - kz))
-    hy = ky + (l1 * l1 - dz * dz) ** 0.5
-    t = (hy - edge.y) / max(hy - ky, 1e-6)
-    ay, az = ky - 0.03 * k, floor.z + ank
-    if hz + (kz - hz) * t < clear:
-        # a high seat (a stool, a wall, a bar): the hip half a thigh behind the edge, the thigh just over the edge,
-        # the shin hanging straight down; the feet reach the floor only if the shin is long enough
+    butt, r_th, r_sh = _seat_sizes(root, rig, c)            # this body's buttocks, thigh and shin, measured at rest
+    clear = edge.z + r_th + 0.005 * k                       # the thigh bone over the edge: the thigh's own thickness
+
+    def plan(hz):
+        """Hip, knee and ankle targets for hips at height hz. A usual seat: knee 7 cm past the edge with the shin
+        upright and the foot flat, the hip a thigh's length behind (a low seat: knees up, feet forward, hips on it).
+        A high seat (a stool, a wall, a bar): the hip half a thigh behind the edge, the thigh just over the edge, the
+        shin hanging straight down; the feet reach the floor only if the shin is long enough."""
+        ky, kz = edge.y - max(0.07 * k, r_th + 0.02 * k), floor.z + ank + l2
+        dz = max(-0.95 * l1, min(0.95 * l1, hz - kz))
+        hy = ky + (l1 * l1 - dz * dz) ** 0.5
+        t = (hy - edge.y) / max(hy - ky, 1e-6)
+        if hz - kz <= 0.95 * l1 and hz + (kz - hz) * t >= clear:   # the thigh reaches the knee and clears the edge
+            return False, hy, ky, kz, ky - 0.03 * k, floor.z + ank
         d = 0.5 * l1
-        th = math.atan2(max(hz - clear, 0.0), d)
+        th = math.atan2(max(hz - clear, 0.0), d + r_th)     # still over the seat a thigh's thickness past the edge
         hy = edge.y + d
         ky, kz = hy - l1 * math.cos(th), hz - l1 * math.sin(th)
-        ay, az = ky - 0.02 * k, max(floor.z + ank, kz - l2)
+        drop = kz - (floor.z + ank)                         # knee over the ankle's floor height
+        if drop >= l2:                                      # the shin hangs straight, the foot off the floor
+            return True, hy, ky, kz, ky - 0.02 * k, kz - l2
+        return True, hy, ky, kz, ky - (l2 * l2 - drop * drop) ** 0.5, floor.z + ank   # foot planted a shin ahead
+
     spec = dict(_STAND)
-    spec.update(root=(0.0, -(hy - H0.y) / k, (hz - H0.z) / k), knee=(0.1, 1.0, 0.5), lean=(lean, 0.0, 0.0),
-                foot_L=(0.03, -(ay - rest["foot.L"].translation.y) / k, (az - rest["foot.L"].translation.z) / k),
-                foot_R=(0.03, -(ay - rest["foot.R"].translation.y) / k, (az - rest["foot.R"].translation.z) / k),
-                hands="relaxed")
-    # hands on the thighs, halfway to the knee, on top of the leg
+    spec.update(knee=(0.1, 1.0, 0.5), lean=(lean, 0.0, 0.0), hands="relaxed")
+
+    def legs(hz, hy, ay, az):
+        spec.update(root=(0.0, -(hy - H0.y) / k, (hz - H0.z) / k),
+                    foot_L=(0.03, -(ay - rest["foot.L"].translation.y) / k, (az - rest["foot.L"].translation.z) / k),
+                    foot_R=(0.03, -(ay - rest["foot.R"].translation.y) / k, (az - rest["foot.R"].translation.z) / k))
+        return _rig_pose(rig, spec, "relaxed", "relaxed", 0.0, _FACE.get(face, {}), face_amount, head_yaw)
+
+    def inside_seat(pose):
+        """How deep the solved thighs and the solved shins (as tubes of this body's thickness) reach into the seat:
+        behind its front edge and under its top. Returns (thighs, shins)."""
+        deep = [0.0, 0.0]
+        for sd in "LR":
+            H, K, A = (pose[b + sd].translation for b in ("upperleg01.", "lowerleg01.", "foot."))
+            for i, (P0, P1, r) in enumerate(((H, K, r_th), (K, A, r_sh))):
+                for j in range(11):
+                    q = P0.lerp(P1, j / 10)
+                    dy, dz = q.y - edge.y, edge.z - q.z     # > 0: behind the front face / under the top
+                    if dy > 0 and dz > 0:
+                        deep[i] = max(deep[i], r + min(dy, dz))
+                    else:                                   # outside: the round distance to the seat's edge
+                        deep[i] = max(deep[i], r - math.hypot(min(dy, 0.0), min(dz, 0.0)))
+        return deep
+
+    def under_seat(pose):
+        """Where the posed mesh itself is inside the seat (skinned buttocks and thighs reach further under the hip joint
+        than the rest shape says; calves and heels hang just behind the front face). Returns (how far under the top,
+        more than 5 cm behind the edge; how far behind the front face, under the top)."""
+        import numpy as np
+        bpy.context.view_layer.update()
+        dg, to_arm_m, low = bpy.context.evaluated_depsgraph_get(), np.array(rig.matrix_world.inverted()), []
+        Hm = (pose["upperleg01.L"].translation + pose["upperleg01.R"].translation) / 2
+        for o in parts(root).values():
+            if o.get("face_keys") or _POV_HIDE.search(o.name.partition(".")[2]) or o.name.endswith(".head"):
+                continue
+            me = o.evaluated_get(dg).data
+            q = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", q)
+            M = to_arm_m @ np.array(o.matrix_world)
+            q = q.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
+            m = (q[:, 1] > edge.y) & (np.abs(q[:, 0] - Hm.x) < 0.3 * k) & (q[:, 2] < edge.z)
+            if m.any():
+                deep = q[m, 1] > edge.y + 0.05 * k
+                low.append((float(edge.z - q[m][deep, 2].min()) if deep.any() else 0.0,
+                            float(q[m][~deep, 1].max() - edge.y) if (~deep).any() else 0.0))
+        return tuple(max((v[i] for v in low), default=0.0) for i in (0, 1))
+
+    def solve(hz, ahead):
+        high, hy, ky, kz, ay, az = plan(hz)
+        return legs(hz, hy, ay - ahead, az)
+
+    # Solve the legs and look where they really are: a thigh in the seat lifts the hips, a shin in it moves the feet
+    # forward, and last the posed mesh is measured and the hips go up until nothing is under the seat's top. The
+    # result only depends on the seat's height, so it is kept per person and height: a held seat measures once.
+    key = ("seat", round((edge.z - floor.z) / k, 3))
+    if key in c:
+        lift, ahead = c[key]
+        hz = edge.z + lift
+        pose = solve(hz, ahead)
+    else:
+        hz, ahead, tol = edge.z + butt + 0.005 * k, 0.0, 0.002 * k
+        for _ in range(12):
+            pose = solve(hz, ahead)
+            thigh, shin = inside_seat(pose)
+            if thigh > tol:
+                hz += thigh + 0.003 * k
+                continue
+            if shin > tol:
+                ahead += shin + 0.01 * k
+                continue
+            top, front = under_seat(pose)
+            if top > 0.0:
+                hz += top + 0.004 * k
+                continue
+            if front > 0.0:
+                ahead += front + 0.01 * k
+                continue
+            break
+        c[key] = (hz - edge.z, ahead)
+    # hands on top of the solved thighs, a little past halfway to the knee
     hands = {}
     for sd in "LR":
-        hip = rest["upperleg01." + sd].translation
-        hands[sd] = Vector((hip.x * 1.7, (hy + ky) / 2 + 0.02 * k, (hz + kz) / 2 + 0.07 * k))
+        H, K = pose["upperleg01." + sd].translation, pose["lowerleg01." + sd].translation
+        hands[sd] = H.lerp(K, 0.55) + Vector((0.0, 0.0, max(r_th, 0.07 * k) + 0.025 * k))
     _rig_pose(rig, spec, "relaxed", "relaxed", 0.0, _FACE.get(face, {}), face_amount, head_yaw, abs_hands=hands)
     _face_keys(root, face, face_amount)
     return root
@@ -903,40 +1027,35 @@ _IDLE = (("spine01", 0, 0.018, 4.2), ("spine03", 1, 0.022, 7.3), ("spine02", 1, 
          ("head", 0, 0.035, 5.7), ("clavicle.L", 1, 0.02, 4.2), ("clavicle.R", 1, -0.02, 4.2))
 
 
-def idle_person(root, amount=1.0):
-    """Switch a person's idle motion on (once, after `model`): breathing, a slow sway and a look around.
+def idle_person(root, t, amount=1.0):
+    """Idle motion for a standing person: breathing, a slow sway and a look around. Call it every frame with the
+    video's time t in seconds, after `react_person` or `pose_person` (or alone, for a bystander nobody poses).
 
-    One call; it runs by itself from then on, on top of whatever `react_person` or `pose_person` sets each frame (it is
-    a driven bone constraint, so it needs no call per frame and works in every render). amount scales it (1 is calm
-    standing; 2 nervous); amount=0 switches it off again. For bystanders and crowds, and for "you" in a held shot.
-    The motion follows the scene's frame number, so stills rendered from one frame are the same each time.
+    A pure function of t: it turns a hidden helper per bone that a bone constraint adds on top of the pose, so any
+    still renders alone and the same t gives the same picture (no frame number, no drivers). amount scales it (1 is
+    calm; 2 nervous); amount=0 is still. For bystanders and crowds, and for "you" in a held shot.
+    (2026-12-11: bystanders stood like statues.)
     """
     import bpy
 
     rig = _rig(root)
-    fps = bpy.context.scene.render.fps / max(bpy.context.scene.render.fps_base, 1e-6)
     seed = sum(map(ord, root.name)) % 97
     for name, axis, size, period in _IDLE:
         pb = rig.pose.bones.get(name)
         if pb is None:
             continue
-        cname = "idle"
-        con = pb.constraints.get(cname)
+        con = pb.constraints.get("idle")
         if con is None:
             src = bpy.data.objects.new(f"{root.name}_idle_{name}", None)
             for col in rig.users_collection:
                 col.objects.link(src)
             src.hide_render = src.hide_viewport = True
             con = pb.constraints.new('COPY_ROTATION')
-            con.name, con.target = cname, src
+            con.name, con.target = "idle", src
             con.mix_mode, con.target_space, con.owner_space = 'ADD', 'LOCAL', 'LOCAL'
-        src = con.target
-        src.animation_data_clear()
-        drv = src.driver_add("rotation_euler", axis).driver
-        drv.type = 'SCRIPTED'
-        w = 2 * math.pi / (period * fps)
-        drv.expression = f"{size * amount:.5f}*sin(frame*{w:.6f}+{seed * 0.37 + axis:.3f})"
-        con.influence = 1.0 if amount else 0.0
+        rot = [0.0, 0.0, 0.0]
+        rot[axis] = size * amount * math.sin(2 * math.pi * t / period + seed * 0.37 + axis)
+        con.target.rotation_euler = rot
     return root
 
 
