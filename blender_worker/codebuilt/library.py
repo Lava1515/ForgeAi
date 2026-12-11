@@ -12,11 +12,16 @@ downloaded at render time: `tools/asset_library.py` fetches assets on the host a
     library.react_person(person, "flinch", to="cover_face", blend=0.5, face="gasp", hands="fist")   # reactions, every frame
     library.dress_person(person, top="red", bottom="black")   # once, after model: this video's clothes (OUTFIT_COLOURS)
     library.pov_hands(person, cam)       # camera at the person's eyes, looking down at their hands
+    library.sit_person(person, seat_height=0.45, seat_front=0.0)   # every frame: on a seat the scene built
+    library.idle_person(bystander)        # once: breathing, sway, a look around (bystanders are never statues)
 
 `catalog()`, `find()` and `picker_text()` need no Blender. Author: claude-pro · claude-fable-5-2, 2026-11-19.
 People are fully rigged (137 bones: spine, elbows, knees, fingers, jaw, eyelids, brows, mouth corners).
 `pose_person` swings arms and legs only; `react_person` (REACTIONS, FACES, HANDS) gives a whole-body reaction with
 a face and hands, and `pov_hands` / `pov_hands_off` give a first-person view of the person's own hands.
+`sit_person` seats a person on a seat the scene built (seat height and front edge as arguments); `idle_person` switches
+on breathing and a slow sway with one call. `react_person` keeps hands and elbows in front of the torso and the neck,
+and a raised arm lifts its shoulder (2026-12-11, claude-max · claude-opus-5-5).
 The six ForgeIf main characters (`person_max`, `person_maya`, `person_ruby`, `person_lena`, `person_dana`,
 `person_adam`; 2026-12-08) have 29 bones and no face or finger bones: their faces are shape keys named after FACES,
 which `react_person` sets, and their hands stay open. "smile" and "worried" exist on these six only.
@@ -451,7 +456,7 @@ def pose_person(root, arms_down=1.0, arms=(0.0, 0.0), legs=(0.0, 0.0), head_yaw=
 
 # ---------------------------------------------------------------- reactions (body, face, hands, point of view)
 REACTIONS = ("stand", "flinch", "cover_face", "grab", "reach", "crouch", "brace", "stagger", "fall_back",
-             "look_at_hands", "clutch_chest", "clutch_head", "shiver")
+             "look_at_hands", "clutch_chest", "clutch_head", "shiver", "facepalm", "hand_to_mouth", "think", "shrug")
 FACES = ("neutral", "gasp", "wince", "scream", "eyes_shut", "smile", "worried")
 HANDS = ("relaxed", "fist", "spread", "claw")
 
@@ -505,8 +510,24 @@ _POSES = {
     "clutch_chest": dict(hand_L=(-0.22, 0.2, -0.1), pole_L=(0.9, -0.2, -0.5), hand_R=(-0.18, 0.24, -0.02),
                          pole_R=(0.9, -0.2, -0.4), root=(0.0, 0.0, -0.05), lean=(0.22, 0.0, 0.0), head=(0.2, 0.0, 0.0),
                          shrug=0.12, hands="fist"),
-    "clutch_head": dict(_arms(((-0.02, 0.1, 0.5), (0.8, 0.6, 0.0))), root=(0.0, 0.0, -0.06), lean=(0.25, 0.0, 0.0),
-                        head=(0.25, 0.0, 0.0), shrug=0.15, hands="claw"),
+    # despair: one hand at the temple, the other higher on the side of the head, elbows forward, head bowed and tilted
+    # (2026-12-11: both hands flat on top of the crown, elbows by the ears, read stiff and slid behind the head)
+    "clutch_head": dict(hand_L=(-0.12, 0.3, 0.3), pole_L=(0.7, 0.7, -0.4), hand_R=(-0.2, 0.26, 0.42), pole_R=(0.6, 0.8, -0.2),
+                        root=(0.0, 0.0, -0.05), lean=(0.22, 0.06, 0.1), head=(0.32, 0.1, 0.12), shrug=0.08, hands="claw"),
+    # embarrassed or "oh no": one hand over the eyes, the other arm loose
+    "facepalm": dict(hand_R=(-0.3, 0.42, 0.3), pole_R=(0.3, 0.3, -1.0), roll_R=0.4, hand_L=(0.12, 0.1, -0.9),
+                     pole_L=(0.4, -0.6, -0.2), root=(0.0, 0.0, -0.03), lean=(0.2, 0.0, 0.0), head=(0.32, 0.0, -0.08),
+                     hands="relaxed"),
+    # shock or realising: fingers to the mouth, the other hand at the chest
+    "hand_to_mouth": dict(hand_R=(-0.27, 0.44, 0.06), pole_R=(0.3, 0.3, -1.0), roll_R=0.3, hand_L=(-0.1, 0.36, -0.3),
+                          pole_L=(0.6, -0.1, -0.8), root=(0.0, -0.03, -0.02), lean=(-0.05, 0.0, 0.0), head=(-0.08, 0.0, 0.05),
+                          shrug=0.1, hands="relaxed"),
+    # wondering: hand at the chin, the other arm across the waist under that elbow
+    "think": dict(hand_R=(-0.25, 0.44, -0.1), pole_R=(0.2, 0.2, -1.0), roll_R=0.5, hand_L=(-0.28, 0.36, -0.5),
+                  pole_L=(0.6, -0.2, -0.8), lean=(0.05, 0.0, 0.0), head=(0.08, -0.15, 0.1), hands="relaxed"),
+    # "who knows": forearms out, palms up, shoulders up
+    "shrug": dict(_arms(((0.3, 0.5, -0.5), (0.6, -0.4, -0.6))), roll_L=1.3, roll_R=1.3, shrug=0.35,
+                  head=(0.0, 0.0, 0.15), hands="spread"),
     "shiver": dict(hand_L=(-0.55, 0.33, -0.2), pole_L=(0.3, 0.0, -1.0), hand_R=(-0.6, 0.38, -0.15), pole_R=(0.3, 0.0, -1.0),
                    root=(0.0, 0.0, -0.04), lean=(0.2, 0.0, 0.0), head=(0.12, 0.0, 0.0), shrug=0.3,
                    foot_L=(-0.04, 0.0, 0.0), foot_R=(0.04, 0.0, 0.0), hands="fist"),
@@ -601,7 +622,7 @@ def _share(weights, has):
     return {n: w / total for n, w in got.items()}
 
 
-def _rig_pose(rig, spec, hands_a, hands_b, hand_w, face, face_amount, head_yaw):
+def _rig_pose(rig, spec, hands_a, hands_b, hand_w, face, face_amount, head_yaw, abs_hands=None):
     """Compute and write the basis of every bone this module drives. Pure: only its arguments matter."""
     from mathutils import Euler, Matrix, Vector
 
@@ -635,6 +656,25 @@ def _rig_pose(rig, spec, hands_a, hands_b, hand_w, face, face_amount, head_yaw):
     def side_vec(sd, v):
         return Vector((v[0] * (1 if sd == "L" else -1), -v[1], v[2]))
 
+    mid = rest["neck01"].translation if has("neck01") else Vector((0.0, 0.0, 1.4 * k))
+
+    def keep_in_front(n, C, P, sd):
+        """2026-12-11: a hand target or an elbow never goes behind the torso or the neck. P (armature space) is taken into
+        the torso's own rest frame (lean and shrug undone), pushed forward to the body's front if it lies in front of or
+        behind the body's width, and brought back."""
+        D3 = C.to_3x3() @ rest[n].to_3x3().inverted()
+        Sc, Sr = C.translation, rest[n].translation
+        p = D3.inverted() @ (P - Sc) + Sr
+        dx, h = abs(p.x - mid.x), (p.z - Sr.z) / k
+        inside = max(0.0, min(1.0, (0.24 * k - dx) / (0.07 * k)))      # 1 in front of the chest and head, 0 beside them
+        zone = 0.14 if h < 0.0 else 0.14 - 0.06 * min(1.0, h / 0.08)   # chest front, then face and neck
+        if h > 0.33:
+            zone += (-0.02 - zone) * min(1.0, (h - 0.33) / 0.12)        # above the head
+        f_min = (-0.12 + (zone + 0.12) * inside) * k
+        if mid.y - p.y < f_min:
+            p.y = mid.y - f_min
+        return Sc + D3 @ (p - Sr)
+
     arm = {sd: (rest["lowerarm01." + sd].translation - rest["upperarm01." + sd].translation).length +
            (rest["wrist." + sd].translation - rest["lowerarm01." + sd].translation).length
            for sd in "LR" if has("upperarm01." + sd) and has("lowerarm01." + sd) and has("wrist." + sd)}
@@ -664,15 +704,20 @@ def _rig_pose(rig, spec, hands_a, hands_b, hand_w, face, face_amount, head_yaw):
             h = spec["head"]
             add(delta_op(cur(), R('X', h[0] * w) @ R('Y', h[2] * w) @ R('Z', (h[1] + head_yaw) * w)))
         if n in ("clavicle.L", "clavicle.R"):
-            add(delta_op(cur(), R('Y', -spec["shrug"] if n.endswith("L") else spec["shrug"])))
+            # a raised hand lifts its shoulder too, as a real shoulder blade turns (2026-12-11: less stretch at the armpit)
+            lift = spec["shrug"] + 0.2 * max(0.0, min(1.0, (spec["hand_" + n[-1]][2] + 0.1) / 0.8))
+            add(delta_op(cur(), R('Y', -lift if n.endswith("L") else lift)))
         for sd in "LR":
             if n == "upperarm01." + sd and sd in arm:
                 S = cur().translation
                 s, f, u = spec["hand_" + sd]
-                T = S + side_vec(sd, (s, f, u)) * arm[sd]
+                T = (Vector(abs_hands[sd]) if abs_hands and sd in abs_hands else S + side_vec(sd, (s, f, u)) * arm[sd])
+                T = keep_in_front(n, cur(), T, sd)
                 l1 = (rest["lowerarm01." + sd].translation - rest[n].translation).length
                 l2 = arm[sd] - l1
                 E, Tc = _solve_ik(S, T, l1, l2, side_vec(sd, spec["pole_" + sd]))
+                if (keep_in_front(n, cur(), E, sd) - E).length > 0.02 * k:   # elbow behind the body: bend it forward
+                    E, Tc = _solve_ik(S, T, l1, l2, side_vec(sd, (0.5, 1.0, -0.4)))
                 st["T" + sd] = Tc
                 add(aim(cur(), n, "lowerarm01." + sd, E - S))
             if n == "lowerarm01." + sd and "T" + sd in st:
@@ -780,6 +825,118 @@ def react_person(root, pose, amount=1.0, to=None, blend=0.0, face=None, face_amo
     w = max(0.0, min(1.0, blend)) if (to is not None and hands is None) else 0.0
     _rig_pose(rig, spec, h1, h2, w, _FACE.get(face, {}), face_amount, head_yaw)
     _face_keys(root, face, face_amount)
+    return root
+
+
+def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amount=1.0, head_yaw=0.0):
+    """Sit a library person on a seat you built: hips on the seat's top, knees past its front edge, feet on the floor.
+
+    A pure function of its arguments, like `react_person` (call it every frame instead of react_person while seated;
+    it sets every bone). Put the root on the floor where the person sits, turned so the person faces away from the
+    seat (the person faces -Y). seat_height: the seat's top above that floor, in scene units (the same units as the
+    seat you made, whatever the person's height). seat_front: how far the seat's front edge lies in front of the root,
+    along the way the person faces, in scene units (0: the root is under the front edge; negative: behind it). The
+    thighs rest on the seat, the shins come down in front of the edge, the hands lie on the thighs. On a seat higher
+    than the knee (a stool, a wall) the thighs stay level and the feet hang; a seat lower than about a third of the
+    person's height is treated as that low. Checked on seats of 0.3 to 0.8 m for a 1.7 m person.
+    face, face_amount, head_yaw as in `react_person`. lean: forward lean of the back in radians.
+    (2026-12-11: legs went through benches and seats made up by a builder.)
+    """
+    import bpy
+    from mathutils import Vector
+
+    rig = _rig(root)
+    if face is not None and face not in FACES:
+        raise LibraryError(f"unknown face {face!r}; use one of {list(FACES)}")
+    bpy.context.view_layer.update()
+    c = _rest_info(rig)
+    rest, k = c["rest"], c["k"]
+    need = [b + sd for b in ("upperleg01.", "lowerleg01.", "foot.") for sd in "LR"]
+    if any(b not in rest for b in need):
+        raise LibraryError(f"{root.name!r} has no leg bones to sit with")
+    rw = root.matrix_world
+    fwd = (rw.to_3x3() @ Vector((0.0, -1.0, 0.0))).normalized()
+    up = Vector((0.0, 0.0, 1.0))
+    to_arm = rig.matrix_world.inverted()
+    floor = to_arm @ rw.translation
+    edge = to_arm @ (rw.translation + fwd * seat_front + up * seat_height)
+    H0 = (rest["upperleg01.L"].translation + rest["upperleg01.R"].translation) / 2
+    l1 = (rest["lowerleg01.L"].translation - rest["upperleg01.L"].translation).length
+    l2 = (rest["foot.L"].translation - rest["lowerleg01.L"].translation).length
+    ank = rest["foot.L"].translation.z                      # the ankle's height over the sole
+    seat = max(edge.z - floor.z, ank + l2 - 0.7 * l1)       # too low a seat: clamped
+    butt = 0.095 * k                                        # hip joint over the seat, seated
+    hz = floor.z + seat + butt
+    clear = edge.z + 0.065 * k                              # the thigh bone over the edge: a thigh's half thickness
+    # a usual seat: knee 7 cm past the edge with the shin upright and the foot flat, the hip a thigh's length behind
+    ky, kz = edge.y - 0.07 * k, floor.z + ank + l2
+    dz = max(-0.95 * l1, min(0.95 * l1, hz - kz))
+    hy = ky + (l1 * l1 - dz * dz) ** 0.5
+    t = (hy - edge.y) / max(hy - ky, 1e-6)
+    ay, az = ky - 0.03 * k, floor.z + ank
+    if hz + (kz - hz) * t < clear:
+        # a high seat (a stool, a wall, a bar): the hip half a thigh behind the edge, the thigh just over the edge,
+        # the shin hanging straight down; the feet reach the floor only if the shin is long enough
+        d = 0.5 * l1
+        th = math.atan2(max(hz - clear, 0.0), d)
+        hy = edge.y + d
+        ky, kz = hy - l1 * math.cos(th), hz - l1 * math.sin(th)
+        ay, az = ky - 0.02 * k, max(floor.z + ank, kz - l2)
+    spec = dict(_STAND)
+    spec.update(root=(0.0, -(hy - H0.y) / k, (hz - H0.z) / k), knee=(0.1, 1.0, 0.5), lean=(lean, 0.0, 0.0),
+                foot_L=(0.03, -(ay - rest["foot.L"].translation.y) / k, (az - rest["foot.L"].translation.z) / k),
+                foot_R=(0.03, -(ay - rest["foot.R"].translation.y) / k, (az - rest["foot.R"].translation.z) / k),
+                hands="relaxed")
+    # hands on the thighs, halfway to the knee, on top of the leg
+    hands = {}
+    for sd in "LR":
+        hip = rest["upperleg01." + sd].translation
+        hands[sd] = Vector((hip.x * 1.7, (hy + ky) / 2 + 0.02 * k, (hz + kz) / 2 + 0.07 * k))
+    _rig_pose(rig, spec, "relaxed", "relaxed", 0.0, _FACE.get(face, {}), face_amount, head_yaw, abs_hands=hands)
+    _face_keys(root, face, face_amount)
+    return root
+
+
+# Idle: small slow motions that make a standing person read as alive. Each entry: bone, the axis it turns about, the
+# size in radians and the period in seconds; the phase comes from the person's name so two bystanders never move alike.
+_IDLE = (("spine01", 0, 0.018, 4.2), ("spine03", 1, 0.022, 7.3), ("spine02", 1, 0.022, 7.3), ("neck01", 2, 0.09, 9.1),
+         ("head", 0, 0.035, 5.7), ("clavicle.L", 1, 0.02, 4.2), ("clavicle.R", 1, -0.02, 4.2))
+
+
+def idle_person(root, amount=1.0):
+    """Switch a person's idle motion on (once, after `model`): breathing, a slow sway and a look around.
+
+    One call; it runs by itself from then on, on top of whatever `react_person` or `pose_person` sets each frame (it is
+    a driven bone constraint, so it needs no call per frame and works in every render). amount scales it (1 is calm
+    standing; 2 nervous); amount=0 switches it off again. For bystanders and crowds, and for "you" in a held shot.
+    The motion follows the scene's frame number, so stills rendered from one frame are the same each time.
+    """
+    import bpy
+
+    rig = _rig(root)
+    fps = bpy.context.scene.render.fps / max(bpy.context.scene.render.fps_base, 1e-6)
+    seed = sum(map(ord, root.name)) % 97
+    for name, axis, size, period in _IDLE:
+        pb = rig.pose.bones.get(name)
+        if pb is None:
+            continue
+        cname = "idle"
+        con = pb.constraints.get(cname)
+        if con is None:
+            src = bpy.data.objects.new(f"{root.name}_idle_{name}", None)
+            for col in rig.users_collection:
+                col.objects.link(src)
+            src.hide_render = src.hide_viewport = True
+            con = pb.constraints.new('COPY_ROTATION')
+            con.name, con.target = cname, src
+            con.mix_mode, con.target_space, con.owner_space = 'ADD', 'LOCAL', 'LOCAL'
+        src = con.target
+        src.animation_data_clear()
+        drv = src.driver_add("rotation_euler", axis).driver
+        drv.type = 'SCRIPTED'
+        w = 2 * math.pi / (period * fps)
+        drv.expression = f"{size * amount:.5f}*sin(frame*{w:.6f}+{seed * 0.37 + axis:.3f})"
+        con.influence = 1.0 if amount else 0.0
     return root
 
 
