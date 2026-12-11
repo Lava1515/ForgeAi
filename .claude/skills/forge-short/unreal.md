@@ -327,8 +327,9 @@ Rules for every shape:
   shown. Write them in plan/PLAN.md (in MAKING-OF.md when there is no plan, or when the builder changes a
   value). Example: an ordinary half-metre jump is jump one, so jump four is 4 m and jump six is 16 m; 37 °C plus
   10 a minute is 97 °C after six minutes. Say the counter's unit once in the voice ("degrees Celsius" when the
-  screen says °C). A number on screen is the spoken number: the voice says "about seventy percent", so the label
-  says "70%", not "71%" (fs-1211-auto-2).
+  screen says °C). When the voice and the screen name the same quantity at the same moment, they agree: the voice says "about
+  seventy percent", so the label says "70%", not "71%" (fs-1211-auto-2). The counter's other readings follow its own
+  rule.
   **The payoff's number is checked too (2026-12-11).** A last line that states an amount ("You're awake one hour a
   year") gets its sum like any other, from the same rule the video set up. fs-1211-auto doubled each pause from
   five seconds; that gives no "one hour a year", and nobody checked the last line.
@@ -369,7 +370,8 @@ Rules for every shape:
   **Bystanders move (2026-12-11).** Every bystander in view walks, turns the head or reacts to "you" in every shot;
   none stands still as a statue. Plan each walk path on the set seen from above, so it passes no table, wall, car
   or other person.
-- **Contact (2026-12-11).** A person never passes through furniture, a wall, a car, water or another person; a hand
+- **Contact (2026-12-11).** A person never passes through furniture, a wall, a car or another person (water entered on purpose breaks its
+  surface visibly: a ring, splash or foam, never a clean slice); a hand
   that touches a thing stops on its surface; sitting means the hips on the seat, not hovering or sunk in it. In
   fs-1211-auto at 0:02.8 and 0:23.8 to 0:26.5 bodies went through furniture and each other. In every shot where a
   person touches or walks near something, look at a frame at its start, middle and end before the full render.
@@ -533,10 +535,13 @@ Rules for every shape:
 - After the hopeful start, is every beat worse, stranger or more dangerous than the one before (the comparison
   aside)?
 - Does the last spoken line say what finally happens? Would a viewer feel the question was answered?
+- The builder lists in MAKING-OF.md the exact frame numbers to check: the loop pair (frame 0 and the last frame),
+  the frame of each spoken action, the start, middle and end frame of each contact, each effect, and both sides of
+  each re-rendered join. Look at those finished frames (ask for any that are missing):
 - Does the last frame match frame 0 in set, camera, pose, face, props and counter (the two frames side by side)?
-- For each spoken action (push, hug, eat, brake ...): is it on screen in that shot? Which named pose is the main
-  pose of two shots, and is `clutch_head` used more than once?
-- At the start, middle and end of each shot where someone touches or walks near something: does a body pass
-  through a thing or a person, or hover over a seat? Does any bystander stand still?
+- For each spoken action (push, hug, eat, brake ...): is it on screen in that shot? From the shot list: which named
+  pose is the main pose of two shots, and is `clutch_head` used more than once?
+- At the listed contact frames: does a body pass through a thing or a person, or hover over a seat? Compare two
+  frames of each bystander shot: does any bystander stand still? At each join: does the light or a material jump?
 - Is the Earth (or any known real thing) the real one? Does every number on screen match the spoken one, and does
   the payoff's amount follow from the rule the video set up?

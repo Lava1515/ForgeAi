@@ -177,11 +177,14 @@ Start from the worked example in `example-bees/` (the bee what-if: `timeline.py`
   alpha. If a glow is driven by object colour, set colour alpha 0 on every object that must not glow, or it
   renders as a white blob.
 - **The picture tells the truth (2026-12-11).** What the voice says happens is on screen in that shot. Nobody
-  passes through furniture, a wall, a car, water or another person. A known real thing looks real (the Earth from
+  passes through furniture, a wall, a car or another person. Water may be entered on purpose: then the body visibly
+  breaks the surface (a ring, splash or foam where it meets the water), never sliced by a flat plane. A known real thing looks real (the Earth from
   the map kit, never made-up continents).
-- **Steady light and clean effects (2026-12-11).** No large flat white area with no detail. Inside one shot the
-  exposure and every material stay steady from frame to frame: change a light or a material only at a cut, and
-  when you re-render part of a shot, re-render all of it. Breath, dust, smoke or sparks sit where they come from
+- **Steady light and clean effects (2026-12-11).** No large flat white area with no detail. Inside one shot nothing
+  jumps from one frame to the next by accident: a light or a material changes inside a shot only as a planned
+  function of the time (a fade, a reveal, a glow that grows), everything else changes at a cut. When you re-render
+  part of a shot, compare the finished frames on both sides of each join; re-render the whole shot only when the
+  change touches all of it or a join shows a seam. Breath, dust, smoke or sparks sit where they come from
   (breath at the mouth, never on an eye) and read as what they are: dust as a fine haze or many small specks, not
   a few flat grey discs.
 
