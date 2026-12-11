@@ -204,7 +204,9 @@ gaps between captions (give it your hard cuts), and draws the small title (owner
 label, from frame 0 until just before 2.0 s, then gone (no fade), below the counter and clear of the captions;
 `tools/overlay_text.py` draws it. So `publish.json` and its title are final before the final overlay.
 The counter is drawn here in 2D on every frame, never in the 3D scene, and each value holds until the spoken word it
-belongs to. No fade in and no fade out, in the picture or in the overlay: the first and the last frame
+belongs to. A big number is written so a viewer reads it at a glance: thousands separators up to 99,999,
+then words ("173 million", "2.4 billion"), never a bare "172984064" (fs-1123-years-per-second at 0:29). No fade in
+and no fade out, in the picture or in the overlay: the first and the last frame
 are at full brightness (a Short loops), and the last caption has left the screen before the last frame. Bahnschrift lacks some symbols (check marks, arrows): write words.
 The `overlay.py` of `example-shrink` and `example-bees` draw the frames in several processes (one benchmark, video
 fs-1209-auto-9 of 2026-12-09: 930 frames in 15 s with sixteen processes, 102 s with one, the same pictures byte for byte).
