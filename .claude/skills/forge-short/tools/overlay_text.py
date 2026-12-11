@@ -1,6 +1,7 @@
 """Caption timing and opening title for the frame overlay."""
 
 import json
+import sys
 import math
 import re
 from pathlib import Path
@@ -18,6 +19,9 @@ def load_title(job_dir):
     try:
         title = json.loads((Path(job_dir) / "publish.json").read_text(encoding="utf-8"))["title"]
     except FileNotFoundError:
+        # Test frames may come before the title; the final overlay must not. Said loudly, so a missing title is never silent.
+        print("WARNING: no publish.json yet, so this overlay has NO TITLE. Write publish.json (its title) before the final overlay.",
+              file=sys.stderr)
         return ""
     title = " ".join(_EMOJI.sub("", title).split())
     return re.sub(r"\bWHAT IF\b", "What if", title)
