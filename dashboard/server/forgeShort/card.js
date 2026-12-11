@@ -4,18 +4,20 @@
 // This program stands in the line, runs the command when its turn comes and leaves the line when the command ends. The turn is held by a
 // live process (this one), not guessed from the process list, so it lasts exactly as long as the command, in the background too.
 //
-// The line is one small file per waiter in <queueDir>/_card/: <at>-<pid>.json. The holder is the oldest entry whose process is alive.
-// A waiter writes its entry first and looks second, after a short pause, so of two that come in the same moment each sees the other and the
-// older goes first. An entry whose process is gone (killed with its session) is ignored and removed by whoever sees it.
-// The fence refuses a card command with a lone & in it, since that work would outlive its turn. ponytail: a job script that starts Blender with
-// Popen and does not wait for it still gives the card back early; if that ever bites, wait here for the command's whole process tree.
+// The line is one small file per waiter in <queueDir>/_card/, named by its place: 000000000007.json. A place is taken by creating that file
+// exclusively (one creator wins, the other takes the next number), so the order is the order of arrival even when a waiter stalls. The
+// dashboard's own entries (0-<pid>-<job>.json) stand in front of all. The card belongs to the video of the first live entry; that video's
+// other commands share its turn while no other video waits in between. An entry whose process is gone is removed by whoever sees it.
+// ponytail, known limits (Codex review 2026-12-11, accepted by the supervisor): the turn ends when the wrapper ends, so (a) a voice take that
+// goes on inside the container after the Bash tool killed its wrapper on a timeout, (b) a script that starts Blender detached and exits, and
+// (c) a process number Windows gave again to another program, all count wrongly. Worst case: two renders share the card for a while and run
+// slower, or a waiter is refused and asks again. If that bites, track the workload itself (container process list, the command's process tree).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const CARD_WAIT_MS = 100_000; // under the Bash tool's own 2-minute default, so the author reads the "busy" words instead of a timeout
-const LOOK_MS = 300; // the pause between writing an entry and reading the line
 const POLL_MS = 3000;
 export const MAX_HOLD_MS = 4 * 60 * 60 * 1000; // an entry older than a whole session is dead, whatever its process number now belongs to
 
@@ -24,45 +26,55 @@ const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { 
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 /** The live entries, oldest first. Dead ones are removed on the way. */
+const placeOf = (name) => parseInt(name, 10);
 export function line(queueDir, { isAlive = alive, now = Date.now } = {}) {
   const dir = dirOf(queueDir);
-  let names = []; try { names = fs.readdirSync(dir); } catch { return []; }
+  const names = fs.readdirSync(dir).filter((n) => n.endsWith('.json') && Number.isFinite(placeOf(n))); // a folder that cannot be read throws: not "free"
   const out = [];
   for (const name of names) {
-    if (!name.endsWith('.json')) continue;
-    let e = null; try { e = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch { continue; } // being written: seen next time
-    if (!Number.isInteger(e?.pid) || !isAlive(e.pid) || now() - e.made > MAX_HOLD_MS) { try { fs.unlinkSync(path.join(dir, name)); } catch { /* gone */ } continue; }
+    const file = path.join(dir, name);
+    let e = null; try { e = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* just created, not written yet */ }
+    if (!e) {
+      let young = false; try { young = now() - fs.statSync(file).mtimeMs < 10_000; } catch { continue; }
+      if (young) { out.push({ owner: '?', pid: null, name }); continue; } // holds its place: someone owns it
+      try { fs.unlinkSync(file); } catch { /* gone */ } continue;
+    }
+    if (!Number.isInteger(e.pid) || !isAlive(e.pid) || now() - e.made > MAX_HOLD_MS) { try { fs.unlinkSync(file); } catch { /* gone */ } continue; }
     out.push({ ...e, name });
   }
-  return out.sort((a, b) => a.at - b.at || a.pid - b.pid);
+  return out.sort((a, b) => placeOf(a.name) - placeOf(b.name));
 }
 
-/** Stand in the line. Returns the entry's file name. `at` 0 goes to the front (the dashboard holding the card while it stops a voice take). */
-export function join(queueDir, owner, { pid = process.pid, at = Date.now(), made = Date.now() } = {}) {
-  fs.mkdirSync(dirOf(queueDir), { recursive: true });
-  const name = `${String(at).padStart(13, '0')}-${pid}-${owner}.json`;
-  const tmp = path.join(dirOf(queueDir), `${name}.tmp`);
-  fs.writeFileSync(tmp, JSON.stringify({ owner, pid, at, made }));
-  fs.renameSync(tmp, path.join(dirOf(queueDir), name));
-  return name;
+/** Stand in the line: take the next free place. Returns the entry's file name. `front`: the dashboard holding the card for a job it stops. */
+export function join(queueDir, owner, { pid = process.pid, front = false, made = Date.now() } = {}) {
+  const dir = dirOf(queueDir);
+  fs.mkdirSync(dir, { recursive: true });
+  const body = JSON.stringify({ owner, pid, made });
+  if (front) { const name = `0-${pid}-${owner}.json`; fs.writeFileSync(path.join(dir, name), body); return name; }
+  for (let tries = 0; tries < 200; tries += 1) {
+    const top = Math.max(0, ...fs.readdirSync(dir).map(placeOf).filter(Number.isFinite));
+    const name = `${String(top + 1).padStart(12, '0')}.json`;
+    try { fs.writeFileSync(path.join(dir, name), body, { flag: 'wx' }); return name; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+  throw new Error('could not take a place in the card line');
 }
 export const leave = (queueDir, name) => { try { fs.unlinkSync(path.join(dirOf(queueDir), name)); } catch { /* gone */ } };
 /** Every entry of one job (the dashboard, when that job has ended). */
 export function leaveAll(queueDir, owner) {
   let names = []; try { names = fs.readdirSync(dirOf(queueDir)); } catch { return; }
-  for (const n of names) if (n.endsWith(`-${owner}.json`)) leave(queueDir, n);
+  for (const n of names) { try { if (JSON.parse(fs.readFileSync(path.join(dirOf(queueDir), n), 'utf8')).owner === owner) leave(queueDir, n); } catch { /* not ours to judge */ } }
 }
 
 /** Wait for the turn. Resolves null when the card is ours, or the owner that held it the whole time. The entry stays only when it is ours. */
 export async function waitTurn(queueDir, owner, { waitMs = CARD_WAIT_MS, pid = process.pid, wait = sleep, now = Date.now } = {}) {
-  const name = join(queueDir, owner, { pid, at: now(), made: now() });
+  const name = join(queueDir, owner, { pid, made: now() });
   const until = now() + waitMs;
-  await wait(LOOK_MS);
   for (;;) {
     // The card is a video's, not a command's: this video's own commands (parallel render workers) share its turn, as long as no other video
     // waits in between, so a video that keeps sending commands never shuts the other one out.
-    const all = line(queueDir, { now }); const at = all.findIndex((e) => e.name === name);
-    const ahead = at < 0 ? all : all.slice(0, at);
+    let all = null; try { all = line(queueDir, { now }); } catch { /* unreadable: count it as busy */ }
+    const at = all ? all.findIndex((e) => e.name === name) : -1;
+    const ahead = !all ? [{ owner: 'unknown' }] : at < 0 ? all : all.slice(0, at);
     const other = ahead.find((e) => e.owner !== owner);
     if (!other) return { name, busy: null };
     if (now() >= until) { leave(queueDir, name); return { name: null, busy: other.owner }; }

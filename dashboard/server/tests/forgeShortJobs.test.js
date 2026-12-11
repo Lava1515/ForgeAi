@@ -812,14 +812,16 @@ test('two dashboard restarts in a row: a session of the first one that is still 
 
 test('two at once: a cancelled video has its voice take ended in the container, and holds the card and the line until then', async (t) => {
   const { line } = await import('../forgeShort/card.js');
-  const asked = []; let finishStop = null;
-  const { fsx, n, wait } = two(t, { stopRevoiceTake: (src, o) => { asked.push([path.basename(src), o]); return asked.length === 1 ? new Promise((r) => { finishStop = r; }) : Promise.resolve(); } });
+  const asked = []; let finishStop = null; const atKill = [];
+  const { killTree } = await import('../forgeShort/lookCall.js');
+  const { fsx, n, wait } = two(t, { killTreeFn: (c) => { atKill.push(line(path.join(jobsDir, '_forge-short-queue'))[0]?.owner ?? null); killTree(c); }, stopRevoiceTake: (src, o) => { asked.push([path.basename(src), o]); return asked.length === 1 ? new Promise((r) => { finishStop = r; }) : Promise.resolve(); } });
   hold('build', 'th first'); hold('build', 'th second');
   const a = fsx.create({ sentence: 'th first' });
   const b = fsx.create({ sentence: 'th second' });
   fsx.cancel(a.id);
   await wait(() => asked.length === 1 && finishStop);
   assert.deepEqual(asked[0], [a.id, { whole: true }]);
+  assert.equal(atKill[0], a.id, 'the card was held for it before its session was stopped');
   assert.equal(line(fsx.queueDir)[0]?.owner, a.id, 'the dashboard holds the card while the take is stopped');
   const c = fsx.create({ sentence: 'th third' });
   await new Promise((r) => setTimeout(r, 150));
