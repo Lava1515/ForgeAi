@@ -114,14 +114,17 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   table. In the making-of, list every real-world number the video shows or says and whether you checked it; do not
   state a real number you are unsure of.
 - **Frame 0 already shows the extreme thing.** Not the calm before it: not a person standing in a park, not a normal
-  room. No title card, no fade-in. The voice starts within 0.15 s. Keep a bigger beat for the end: frame 0 is strange,
+  room. No title card (only the small title line below), no fade-in. The voice starts within 0.15 s. Keep a bigger beat for the end: frame 0 is strange,
   the last beat is stranger.
-- **Text on screen (owner, 2026-12-09; replaces SKILL.md section 6's caption style for this route).** No title and
-  no hook text: the big "WHAT IF ..." text of 2026-11-24 is gone, so frame 0's picture and the first spoken words must
+- **Text on screen (owner, 2026-12-09; replaces SKILL.md section 6's caption style for this route).** No hook text
+  and no big title: the big "WHAT IF ..." text of 2026-11-24 is gone, so frame 0's picture and the first spoken words must
   say what is happening to "you". Captions: 1 to 3 words on the spoken word, sentence case (not all capitals), white
   with a thin dark outline, about 4% of the frame height tall, one line, centred, with its middle about 72% down the
   frame; no yellow key words; nothing in the bottom 20%. The counter, when there is one, stays as described below.
   `example-shrink/overlay.py` still writes its captions big, in capitals, with yellow key words: do not copy that.
+  The only other text is the small title (owner, 2026-12-11): the title from `publish.json` without its emoji, at the size of the counter's
+  label, from frame 0 until just before 2.0 s, then gone (no fade), below the counter and clear of the captions;
+  `tools/overlay_text.py` draws it. So `publish.json` and its title are final before the final overlay.
 - **Close on the body and the reaction (2026-11-24; rewritten 2026-11-26).** The person has elbows, knees and a face,
   so "you" acts in every shot. Each rule below can be checked by counting on the contact sheet:
   1. At least 60% of the shots are waist-up or tighter: the face, the hands, the changing body part, a point of view,
@@ -144,6 +147,13 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   7. When the idea has a mechanism or an inside, 2 to 4 cutaways to it (X-ray, cross-section, macro).
   8. At least one point-of-view shot of "your" own hands, arms or feet, with `pov_hands`, when the change shows there.
   9. The last 2 s before the loop return show the cost on the body, the person at 30% of the frame height or more.
+  10. **The body does what the words say (2026-12-11).** When the voice names an action (push, hug, bump a table,
+     eat, brake, lock the elbows, can't smile), that action is on screen in that shot, on that word: the hands on
+     the thing, the head turned to it, the face that fits. A reaction pose that only stands near it does not count.
+     When no named pose can show the action, change the words or the shot until they agree.
+  11. **No pose twice (2026-12-11).** Each named reaction is the main pose of at most one shot (`stand`, the
+     comparison picture and the loop return aside), and `clutch_head` (hands on the head) appears at most once in
+     the video. Seen in all three videos of 2026-12-10 and 11: the same shiver or clutch_head shot after shot.
   Helpers (all in `library.py`, pure functions of their arguments, call them every frame): `react_person(root, pose,
   amount, to, blend, face, face_amount, hands, head_yaw)` with `pose` and `to` from `REACTIONS` (stand, flinch,
   cover_face, grab, reach, crouch, brace, stagger, fall_back, look_at_hands, clutch_chest, clutch_head, shiver),
@@ -228,7 +238,9 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   MAKING-OF.md when there is no plan), with one line on how the second answers the first, and mark the shot before
   the loop return "payoff" in the shot list, with what it shows.
 - **Loop with the picture, not the words.** After the payoff line, the last shot returns to frame 0's camera, pose
-  and counter value (if there is one) in about one second, so the video restarts cleanly.
+  and counter value (if there is one) in about one second, so the video restarts cleanly. The last frame matches
+  frame 0: the same set, camera, pose, face, props and counter value. Put the two frames side by side before the
+  encode; anything that differs is a jump on the rewind.
 - **Voice (owner, 2026-12-09: "keep Leo for now"):** `man-young` (named Leo on the Voices page) on every video of
   this route, also on Auto; the 2026-11-26 rule "another voice for about one video in three" is gone. Why: all 8
   ForgeIf videos watched 76% or more used it, and none of the 12 videos with another voice passed 2,201 views. A
@@ -318,7 +330,12 @@ Rules for every shape:
   shown. Write them in plan/PLAN.md (in MAKING-OF.md when there is no plan, or when the builder changes a
   value). Example: an ordinary half-metre jump is jump one, so jump four is 4 m and jump six is 16 m; 37 °C plus
   10 a minute is 97 °C after six minutes. Say the counter's unit once in the voice ("degrees Celsius" when the
-  screen says °C).
+  screen says °C). When the voice and the screen name the same quantity at the same moment, they agree: the voice says "about
+  seventy percent", so the label says "70%", not "71%" (fs-1211-auto-2). The counter's other readings follow its own
+  rule.
+  **The payoff's number is checked too (2026-12-11).** A last line that states an amount ("You're awake one hour a
+  year") gets its sum like any other, from the same rule the video set up. fs-1211-auto doubled each pause from
+  five seconds; that gives no "one hour a year", and nobody checked the last line.
 - 80 to 95 words when 30 s is asked; `man-young` speaks about 3 words a second with the default pause (2.8 to
   3.5 in sixteen takes measured on 2026-12-09), so time the take.
 - The last line is the payoff, as "The ending answers the question" says.
@@ -337,7 +354,9 @@ Rules for every shape:
 - The question may be one that already worked on other channels (2026-11-26, owner approved): nobody owns a
   question. Choose it fresh from what is being watched now, as SKILL.md section 1 says (owner, 2026-12-01: no fixed
   list; `proven-questions.md` is only a fallback). Never take another channel's title wording, script lines, shots,
-  character, model or look, and never a title already in our drafts.
+  character, model or its look as a whole, and never a title already in our drafts. The three broad traits of "The
+  look" in "How to build it" (a warm low sun with a cool fill, haze, a moving camera) are ours to use (owner,
+  2026-12-11).
 
 ## How to build it (worked in all five)
 - "You" is one of the six ForgeIf characters (owner, 2026-12-08): `person_max`, `person_adam` (men), `person_maya`,
@@ -351,11 +370,76 @@ Rules for every shape:
   only swings limbs and is enough for them). Dress each once: `library.dress_person(p, top="red", bottom="black")`
   (names in `library.OUTFIT_COLOURS`, or an (r, g, b); 2026-12-01). The six are heavy (about 1 million polygons
   each): use one, at most two, of them in a scene.
+  **Bystanders move (2026-12-11).** Every bystander in view walks, turns the head or reacts to "you" in every shot;
+  none stands still as a statue. Plan each walk path on the set seen from above, so it passes no table, wall, car
+  or other person.
+- **Contact (2026-12-11).** A person never passes through furniture, a wall, a car or another person (water entered on purpose breaks its
+  surface visibly: a ring, splash or foam, never a clean slice); a hand
+  that touches a thing stops on its surface; sitting means the hips on the seat, not hovering or sunk in it. In
+  fs-1211-auto at 0:02.8 and 0:23.8 to 0:26.5 bodies went through furniture and each other. In every shot where a
+  person touches or walks near something, look at a frame at its start, middle and end before the full render.
 - Keep the person 1 unit tall at the origin. Each set has a root that may scale or move around the person, and a rig
   (lights, a big emissive backdrop sphere) that does not. Park unused sets 30,000 units below. Then only transforms
-  change per frame, and every frame renders alone in any process.
-- Light each set with area lights in its rig, not a sun; the HDRI only at low strength for reflections. If the sets
-  wash out under AgX, cut the example's light energies to about half.
+  change per frame, and every frame renders alone in any process. Three things besides transforms may also be set
+  in `pose(t)`, always as a function of the time: the camera's lens, focus distance and aperture (as
+  `example-shrink` does), and, at a cut only, the sun's energy (see "The look").
+- **The look (owner, 2026-12-11: "Good, keep the look").** Every what-if video has three things: a warm low sun with
+  a cool fill, haze that grows with distance, and a camera that keeps moving. Only these three; the sets, shots,
+  people and story stay our own. The test that set the values: `output/agent-jobs/fs-1210-look-test-for-owner`
+  (`src/build_and_render.py`, lines 276 to 376 the light, `drift_vec` and `cam_state` the camera; its MAKING-OF.md
+  has every value it tried). The values below are in metres, as in that test; the person here is 1 unit tall, so
+  the haze density and the area and point light watts are given per unit.
+  - **Sun.** One sun object for the whole video: 21° above the horizon, energy 3.0, colour (1.00, 0.58, 0.28),
+    angle 2°. It reaches the face from the side or the side-front; a sun straight behind the person leaves the face
+    black. A sun lights everything wherever it stands, so parking a set does not switch it off: `pose(t)` sets the
+    sun's rotation AND its energy for every shot, at the cut and never during a shot. Energy 0 on a set whose own
+    key takes over (a night set, space, a cutaway with its own light), 3.0 everywhere else. Indoors, walls, floor and roof
+    at least 0.25 units thick with overlapping corners, and a window or a door where the sun must come in, or the
+    sun and the lit haze leak through.
+  - **Cool fill.** Disk area lights in each set's rig, shadows off, colour (0.38, 0.48, 1.00), specular 0.35, so
+    shadows are cool and never black. Indoors under the ceiling. Set the strength by eye: in the test 25 to 55 W
+    each in metres, so about 10 to 20 W at 1 unit; too strong makes the room flat white, too weak makes faces dark.
+  - **Warm bounce.** Ray tracing stays off (SKILL.md section 9), so the sun does not bounce and all it misses goes
+    dark. Add a few weak warm point lights, shadows off, colour about (1.0, 0.63, 0.37): where the sun patch falls,
+    and one on the shaded side of the face. In the test 30 to 55 W in metres, about 10 to 20 W at 1 unit.
+  - **The face reads in every shot that shows it:** the lit side warm, the shaded side half to a third as bright,
+    never dark. Turn the person or move the camera before you move the sun. In the test the faces read too dark in
+    three framings (darker skin under a darkened skin material): look at the closest face shot before the render.
+  - **Haze.** A box with Volume Scatter in the rig, colour (0.82, 0.65, 0.56), anisotropy 0.28, `visible_shadow`
+    off, fitted around the active set and past its farthest thing, so no edge of the box shows against the sky;
+    `pose(t)` may move or scale it at a cut. Density 0.012 in metres, about 0.02 at 1 unit; set it by eye: the far
+    things clearly paler than the middle, the person at full colour and contrast. The test stills at 0.020 to 0.027
+    in metres were pale all over. EEVEE: `use_volumetric_shadows` on, `volumetric_start` 0.1, `volumetric_end` just
+    past the farthest thing in view, `volumetric_samples` 48, `volumetric_tile_size` "8".
+  - **Sky and colour.** Outdoors a real evening sky (leave the rig's emissive backdrop sphere out of a set that
+    shows the sky: the sphere surrounds the camera and hides it), `library.hdri(scene, "qwantani_dusk_2_puresky", strength=0.25,
+    visible=True)` (its default hides the sky behind one flat colour; 0.55 flattened the shadows, 0.12 made faces
+    dark). AgX, look "AgX - Medium High Contrast", exposure +0.10 (+0.40 washed the walls white).
+  - **Where it does not fit.** A dark or neon set (space, a night street) stays dark: its key is then a warm low light
+    from one side, the fill stays cool, the haze stays. A mechanism cutaway (X-ray, cross-section) may use its own
+    light and no haze; its camera still moves.
+  - **The camera keeps moving.** The cut rhythm of this route stays (a new picture every 2 to 3 s, each cut changes
+    the framing size); what changes is that every shot moves for its whole length. A move (a push in, a glide, an
+    arc) starts and ends softly; a move from one framing to the next inside a shot takes about 0.8 s. On top, a
+    slow drift runs for the whole video, a little closer or sideways, about 4.5% of the camera's distance to the
+    subject, with periods of 4 to 7 s, so near and far things shift against each other. On the strongest words push
+    in so the subject grows by about a fifth. The camera stands fully still for at most 0.5 s, and only to let a
+    hit land. The path never passes through a wall, a thing or the person: look at a frame every 8 frames along it
+    before the full render. The camera is a function of the time, like everything in `pose(t)`. The loop return
+    may be a cut when a move would pass through a wall.
+  - **Render cost.** The test (one whole home live, the haze, a person with three modifiers every frame) took 1.4 to
+    2.6 s a frame, 2 s on average, at 16 samples with ray tracing off; one process used 16.8 GB of memory and 7.3 GB
+    of the card, so it ran alone (SKILL.md section 9). Parked sets leave the view but stay loaded, so the whole video
+    is one scene: measure it assembled, at full size, on frames of the heaviest shots (the biggest set, the crowd,
+    the thickest haze), not the first set alone. Aim for 2.5 s a frame or less, 4 s at most, and judge memory by
+    the peak against section 9's limits before you start more than one Blender process; when one process is
+    already too heavy, simplify geometry and textures first. If slower or over section 9's memory limits, lower the volume
+    samples to 24 to 32, raise the volume tile size to "16", make the far things simpler, in that order, and measure
+    again. If the haze or the shadows flicker in two frames side by side from the fastest move, make the box smaller
+    or raise the volume samples.
+  - In the making-of: the final sun, fill, bounce, haze and exposure values, and each one you changed, with why;
+    and the longest camera hold, measured on the path `pose(t)` gives (frames where the camera moves less than 0.2%
+    of its distance to the subject), with its start and end second.
 - In the making-of, list per shot the framing size (wide / full / waist-up / close / point of view / cutaway) and
   the `react_person` pose and face name.
 - Show the person's face or the action from the side. A shot with the person's back to the camera was the weakest
@@ -397,11 +481,13 @@ Rules for every shape:
 - Planet rings drawn with a fine stripe texture read as striped ground and shimmer. Use a few wide bands.
 - Windows on towers: Blender's Brick texture needs its vector mapped to (x + y, z), or it draws stripes; a checker
   gated by floored noise also works.
+- A known real thing is shown real (2026-12-11). The Earth is built with the map kit (its globe set,
+  `codebuilt-maps`), never with made-up continents: fs-1211-auto-2's globe had invented land.
 - Write JSON files with Python or the Write tool. PowerShell `Out-File` adds a BOM that breaks `to_draft.py`.
 - One voice take on the card at a time: two together both stall for half an hour.
 
 ## Judge round, extra questions
-- Does frame 0 show the change on "your" body? Is there no title and no hook text on screen, and are the captions
+- Does frame 0 show the change on "your" body? Is there no hook text and no big title on screen (only the small title until 2 s), and are the captions
   small, sentence case and about 72% down the frame?
 - Is the voice `man-young` (or the voice the task named) with no `pause_s` in the request? For 30 s: how many
   sentences (8 to 12), and is any over 20 words?
@@ -434,6 +520,11 @@ Rules for every shape:
 - If the idea has an inside or a mechanism, how many cutaways (2 to 4)?
 - Is there a point-of-view shot of "your" hands, arms or feet when the change shows there?
 - In the last 2 s, is the cost on the body with the person at 30% of the frame height or more?
+- The look (not on a dark set or a cutaway with its own light): in which shots do you see a warm lit side, cool
+  shadows and haze that grows with distance? Is a face too dark or the picture too pale anywhere? The making-of
+  gives the longest camera hold and its seconds: look at frames around it. Is it over 0.5 s? Is any area flat
+  blown-out white, does the exposure or a material jump between two frames of one shot, and is every breath, dust
+  or smoke effect where it belongs and readable as what it is?
 - Against the day's other videos: is the script shape, person, set palette and ending kind different?
 - Does the title hold back the answer? Do two or more of the last four draft titles start with "What If", and if so,
   does this one not?
@@ -447,4 +538,13 @@ Rules for every shape:
 - After the hopeful start, is every beat worse, stranger or more dangerous than the one before (the comparison
   aside)?
 - Does the last spoken line say what finally happens? Would a viewer feel the question was answered?
-- Does the last frame match frame 0?
+- The builder lists in MAKING-OF.md the exact frame numbers to check: the loop pair (frame 0 and the last frame),
+  the frame of each spoken action, the start, middle and end frame of each contact, each effect, and both sides of
+  each re-rendered join. Look at those finished frames (ask for any that are missing):
+- Does the last frame match frame 0 in set, camera, pose, face, props and counter (the two frames side by side)?
+- For each spoken action (push, hug, eat, brake ...): is it on screen in that shot? From the shot list: which named
+  pose is the main pose of two shots, and is `clutch_head` used more than once?
+- At the listed contact frames: does a body pass through a thing or a person, or hover over a seat? Compare two
+  frames of each bystander shot: does any bystander stand still? At each join: does the light or a material jump?
+- Is the Earth (or any known real thing) the real one? Does every number on screen match the spoken one, and does
+  the payoff's amount follow from the rule the video set up?

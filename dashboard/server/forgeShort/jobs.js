@@ -95,9 +95,12 @@ export function createForgeShort({
   const waitingCount = () => [...jobs.values()].filter((j) => j.state === 'queued').length + (aheadSlot && !twoAtOnce ? 1 : 0); // a job only planned ahead keeps its place in the line
   let settling = 0; // voice takes of stopped jobs still being ended inside the container: no job starts until this is 0
   // Meanwhile the dashboard holds the card at the front of its line (card.js), so the other video's next Blender or voice command waits too.
+  // Before a video's session is stopped from outside, the dashboard takes the front of the card line for it, so no other video's command
+  // starts in the moment between the kill and the end of its voice take (settle lets go).
+  const holdCard = (job) => { try { joinCard(queueDir, job.id, { pid: process.pid, front: true }); } catch { /* the take is still stopped */ } };
   const settle = (job) => {
     settling += 1;
-    try { joinCard(queueDir, job.id, { pid: process.pid, at: 0 }); } catch { /* the line folder cannot be written: the take is still stopped */ }
+    holdCard(job);
     Promise.resolve().then(() => stopRevoiceTake(job.kind === 'revoice' ? job.source : dirOf(job), { whole: job.kind !== 'revoice' })).catch(() => {})
       .then(() => { leaveCard(queueDir, job.id); settling -= 1; pump(); });
   };
@@ -400,7 +403,7 @@ export function createForgeShort({
     } catch (error) {
       return fail(job, `Could not start the Claude CLI: ${String(error?.message ?? error).slice(0, 200)}`);
     }
-    const slot = { job, child, ahead, timer: setT(() => { slot.timedOut = true; killTreeFn(child); }, maxRunMs) };
+    const slot = { job, child, ahead, timer: setT(() => { slot.timedOut = true; holdCard(job); killTreeFn(child); }, maxRunMs) };
     if (ahead) aheadSlot = slot; else current = slot;
     child.on('error', (error) => { if (!slot.done) { slot.spawnError = error; finish(slot, null); } });
     child.on('close', (code) => finish(slot, code));
@@ -520,7 +523,7 @@ export function createForgeShort({
     job.cancelRequested = true; save(job);
     const slot = slotOf(job);
     if (slot?.scanning) slot.end(); // the trending scan: stop waiting for it and free the slot now
-    else if (slot?.child) killTreeFn(slot.child); // this job's own process id, nothing else
+    else if (slot?.child) { holdCard(job); killTreeFn(slot.child); } // this job's own process id, nothing else
     return view(job);
   }
 
@@ -547,7 +550,7 @@ export function createForgeShort({
     // the line goes on in its order. With two at once the older job takes the second slot instead (planNext), at once or after the plan.
     if (aheadSlot) {
       if (limitStop()) return;
-      const first = firstQueued(); const older = Boolean(first && first.createdAt < aheadSlot.job.createdAt);
+      const first = firstQueued(); const older = Boolean(first && (first.createdAt < aheadSlot.job.createdAt || (first.createdAt === aheadSlot.job.createdAt && first.resumeNext))); // a tie (made in one request): the resumed one
       // Two at once: an older job waiting (one stopped on the limit and resumed) takes the free slot itself and is the first to try the account
       // again; the job in the second slot goes on where it is. A voice job never runs beside a video, so it waits for both.
       if (twoAtOnce && older && first.kind !== 'revoice') {
@@ -575,7 +578,7 @@ export function createForgeShort({
 
   function stopAll(reason = 'stopped') {
     for (const job of jobs.values()) if (job.state === 'queued') { job.state = 'cancelled'; job.endedAt = now(); job.error = reason; save(job); }
-    for (const slot of [current, aheadSlot]) if (slot) { slot.job.cancelRequested = true; save(slot.job); if (slot.scanning) slot.end(); else if (slot.child) killTreeFn(slot.child); }
+    for (const slot of [current, aheadSlot]) if (slot) { slot.job.cancelRequested = true; save(slot.job); if (slot.scanning) slot.end(); else if (slot.child) { if (slot.job.kind !== 'revoice') holdCard(slot.job); killTreeFn(slot.child); } }
   }
 
   // ---- what the page sees ------------------------------------------------------------------------------------------------------------

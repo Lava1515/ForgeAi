@@ -245,7 +245,7 @@ test('the prompt names each craft skill file, says to read them, and asks for fu
 });
 
 // ---- the graphics card: two videos take turns (2026-12-10, real lock 2026-12-11) ------------------------------------------------------------
-import { line, join, leave, waitTurn } from '../forgeShort/card.js';
+import { line, join, leave, leaveAll, waitTurn } from '../forgeShort/card.js';
 const REAL_VOICE = 'MSYS_NO_PATHCONV=1 docker exec forgeai-narrative python3 /forgeai/.claude/skills/forge-short/tools/voice.py /forgeai/output/agent-jobs/fs-1121-bee/voice/request.json 2>&1 | tail -15';
 
 test('the card: which commands run inside its line', () => {
@@ -272,19 +272,44 @@ test('as a process: a card command comes back wrapped in the line, with the comm
   assert.equal(hook({ tool_name: 'Bash', tool_input: { command: 'date' } }).stdout, '');
 });
 
-test('the card line: the oldest live entry holds it; dead and too old entries do not; the front place for the dashboard', async () => {
+test('the card line: places in order of arrival; dead, too old and stalled entries; the front place; one video shares its turn', async () => {
   const q = fs.mkdtempSync(path.join(scratch, 'card-'));
-  const mine = join(q, 'fs-1-a', { pid: process.pid, at: 1000 });
-  join(q, 'fs-1-dead', { pid: 999999, at: 500 }); // its process is gone (a killed session)
-  join(q, 'fs-1-b', { pid: process.pid, at: 2000 });
+  const free = (owner) => { let t = Date.now(); return waitTurn(q, owner, { waitMs: 0, now: () => t, wait: async () => {} }); };
+  join(q, 'fs-1-a'); join(q, 'fs-1-dead', { pid: 999999 }); join(q, 'fs-1-b'); // the second one's process is gone (a killed session)
   assert.deepEqual(line(q).map((e) => e.owner), ['fs-1-a', 'fs-1-b']); assert.equal(fs.readdirSync(path.join(q, '_card')).length, 2, 'the dead entry is removed');
-  join(q, 'fs-1-dash', { pid: process.pid, at: 0 }); assert.equal(line(q)[0].owner, 'fs-1-dash');
-  assert.deepEqual(line(q, { now: () => Date.now() + 5 * 60 * 60 * 1000 }).length, 0, 'older than a whole session: dead whatever its process number');
+  join(q, 'fs-1-dash', { front: true }); assert.equal(line(q)[0].owner, 'fs-1-dash', 'the dashboard stands in front');
+  assert.equal(line(q, { now: () => Date.now() + 5 * 60 * 60 * 1000 }).length, 0, 'older than a whole session: dead whatever its process number');
+  // A place taken but not written yet (its owner stalled) still holds that place: nobody behind it starts. Ten seconds on, it is dead.
+  const stalled = path.join(q, '_card', '000000000500.json'); fs.writeFileSync(stalled, '');
+  assert.equal((await free('fs-1-c')).busy, '?'); assert.ok(fs.existsSync(stalled));
+  const old = (Date.now() - 20_000) / 1000; fs.utimesSync(stalled, old, old);
+  assert.equal((await free('fs-1-c')).busy, null); assert.ok(!fs.existsSync(stalled));
+  for (const e of line(q)) leave(q, e.name);
+  // Two that arrive together get two places: the later never takes the earlier's number.
+  const [x, y] = [join(q, 'fs-1-x'), join(q, 'fs-1-y')]; assert.ok(parseInt(y, 10) > parseInt(x, 10));
   // Waiting: refused with the holder's name after the wait; the waiter leaves no entry behind.
-  leave(q, mine); join(q, 'fs-1-a', { pid: process.pid, at: 1000 }); // the look above removed them all
   let t = Date.now(); const r = await waitTurn(q, 'fs-1-c', { waitMs: 10_000, now: () => t, wait: async (ms) => { t += ms; } });
-  assert.deepEqual(r, { name: null, busy: 'fs-1-a' }); assert.ok(!line(q).some((e) => e.owner === 'fs-1-c'));
+  assert.deepEqual(r, { name: null, busy: 'fs-1-x' }); assert.ok(!line(q).some((e) => e.owner === 'fs-1-c'));
+  for (const e of line(q)) leave(q, e.name);
+  // One video's own commands share its turn (parallel render workers), but not past another video that waits in between.
+  join(q, 'fs-1-a');
+  assert.equal((await free('fs-1-a')).busy, null, 'its own second command goes at once');
+  join(q, 'fs-1-b');
+  assert.equal((await free('fs-1-a')).busy, 'fs-1-b', 'not past the other video waiting in between');
+  leaveAll(q, 'fs-1-a'); assert.deepEqual(line(q).map((e) => e.owner), ['fs-1-b'], 'the dashboard clears one job\'s entries');
   fs.rmSync(q, { recursive: true, force: true });
+});
+
+test('the fence: inline programs that start Blender take a turn; a quoted & is not a background &; a card command too long for Windows is refused', () => {
+  const heavy = (cmd) => { let h = false; const why = bash(cmd, { ...deps(), onHeavy: () => { h = true; } }); return [why, h]; };
+  assert.deepEqual(heavy(`python -c "import subprocess; subprocess.run(['blender', '-b', '-P', 'src/a.py'])"`), [null, true]);
+  assert.deepEqual(heavy(`blender -b -P src/a.py -- --out "${JOB}/rock&roll"`), [null, true]);
+  const long = `python - <<'EOF'
+import subprocess
+# ${'x'.repeat(23000)}
+subprocess.run(['blender', '-b', '-P', 'src/a.py'])
+EOF`;
+  assert.match(heavy(long)[0] ?? '', /too long to run in its turn/);
 });
 
 test('the card line for real: two wrapped commands that come at the same moment run one after the other, each with its exit code', async () => {

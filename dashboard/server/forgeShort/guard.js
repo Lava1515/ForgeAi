@@ -320,9 +320,11 @@ function checkBash(command, policy, deps) {
   }
   if (/\b(?:python3?|py)\b\s+(?:-[A-Za-z]*c\b)/.test(text)) { const why = scanScriptText(text, policy); if (why) return `inline python: ${why}`; }
   // Last, and only for a command that is allowed: it puts work on the graphics card, so it runs inside the card's line (card.js).
-  if (heavyCommand(segments, [...bodies, ...scripts.map((f) => f.text)])) {
+  if (heavyCommand(segments, [text, ...bodies, ...scripts.map((f) => f.text)])) { // text: an inline python -c program that starts Blender
+    // Wrapped, the command travels on one Windows command line (32,767 characters) in base64: a long one must be a script file instead.
+    if (whole.length > 22000) return 'this command for the graphics card is too long to run in its turn: write the program into a .py or .sh file in your job folder and run that file';
     // Its turn ends when the command returns: work sent to the background with & would keep the card after that.
-    if (/(?:^|[^&<>|])&(?![&>])/.test(text)) return 'a command for the graphics card may not send work to the background with &: its turn on the card would end while the work goes on. Run it without &, or use the background option of the Bash tool';
+    if (backgrounded(text)) return 'a command for the graphics card may not send work to the background with &: its turn on the card would end while the work goes on. Run it without &, or use the background option of the Bash tool';
     deps.onHeavy?.();
   }
   return null;
@@ -335,6 +337,17 @@ function checkBash(command, policy, deps) {
 export const CARD_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'card.js');
 /** The command as it really runs: inside the card's line. */
 export const wrapForCard = (command, policy, queueDir, node = 'node') => `${node} '${slash(CARD_FILE)}' '${slash(queueDir)}' ${policy.jobId} ${encodeCommand(command)}`;
+/** A lone & outside quotes: work sent to the background (not &&, not 2>&1 or &>). */
+export function backgrounded(text) {
+  let quote = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (quote) { if (c === quote && text[i - 1] !== '\\') quote = null; continue; }
+    if (c === '"' || c === "'") { quote = c; continue; }
+    if (c === '&' && !'&<>|'.includes(text[i - 1] ?? ' ') && !'&>'.includes(text[i + 1] ?? ' ')) return true;
+  }
+  return false;
+}
 const startsBlender = (text) => /blender/i.test(text) && /\bsubprocess\b|\bPopen\b|os\.(?:system|spawn|exec|popen)/.test(text);
 /** Does this command put work on the card? Blender, a voice take, or a program (a job script, a heredoc) that starts Blender itself. */
 export function heavyCommand(segments, texts = []) {

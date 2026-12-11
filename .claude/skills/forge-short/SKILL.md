@@ -83,7 +83,9 @@ what is moving there, and say in the making-of which listed videos it is related
 the audience already asked for and watched (`data/trends/`, comments when there are any), then search the web for
 what is rising this week in this kind of video; for the route `unreal`, `proven-questions.md` is only a fallback when
 the search gives nothing usable. Do not ask a model for "viral ideas". From another channel you may take the subject
-or the question, never a title's wording, a script line, a shot, a character or a look.
+or the question, never a title's wording, a script line, a shot, a character or a look as a whole. Three broad
+traits are ours to use (owner, 2026-12-11): a warm low sun with a cool fill, haze, a camera that keeps moving; on the
+route `unreal` they are the default look ("The look" in `unreal.md`).
 Before you settle, list the titles in `output/drafts/*/metadata.json` (`product.title` and `listing_copy.title`) and
 pick something not made yet, compared by meaning and not only by exact words, in a place and palette the last few
 drafts did not use. YouTube demonetizes channels whose videos look alike.
@@ -106,6 +108,9 @@ For a what-if with an imaginary start: the start needs no source, and the script
 ("imagine", "what if"). Every real number still gets a source. Each consequence is either sourced or reasoned from a
 sourced fact, marked "reasoned" in the table, and said as "would" or "would likely", never as something that
 happened. Do not present an invented thing as real.
+
+The last line is a claim like the others (2026-12-11): when it states an amount, redo its sum from the video's own
+numbers in the table. A number on screen is the same number the voice says.
 
 ## 3. Script
 
@@ -171,6 +176,17 @@ Start from the worked example in `example-bees/` (the bee what-if: `timeline.py`
   slider position, the key depth), so any frame can be rendered alone. To see inside, fade a cover by material
   alpha. If a glow is driven by object colour, set colour alpha 0 on every object that must not glow, or it
   renders as a white blob.
+- **The picture tells the truth (2026-12-11).** What the voice says happens is on screen in that shot. Nobody
+  passes through furniture, a wall, a car or another person. Water may be entered on purpose: then the body visibly
+  breaks the surface (a ring, splash or foam where it meets the water), never sliced by a flat plane. A known real thing looks real (the Earth from
+  the map kit, never made-up continents).
+- **Steady light and clean effects (2026-12-11).** No large flat white area with no detail. Inside one shot nothing
+  jumps from one frame to the next by accident: a light or a material changes inside a shot only as a planned
+  function of the time (a fade, a reveal, a glow that grows), everything else changes at a cut. When you re-render
+  part of a shot, compare the finished frames on both sides of each join; re-render the whole shot only when the
+  change touches all of it or a join shows a seam. Breath, dust, smoke or sparks sit where they come from
+  (breath at the mouth, never on an eye) and read as what they are: dust as a fine haze or many small specks, not
+  a few flat grey discs.
 
 Known traps: `book_encyclopedia_set_01` hides a 2 m sphere; `tea_set_01` has printed lettering; `alarm_clock_01`
 has rig widgets that skew placement; `dandelion_01` is a 4 m patch, not one flower. The map kit's "relief" palette
@@ -182,7 +198,15 @@ Standard view transform (`codebuilt-maps`).
 Drawn afterwards with Pillow on the frames (as `overlay.py` does): captions of 1 to 3 words on the spoken word,
 Arial Black, white with a thick black outline, key words yellow, shrunk to fit one line; the counter in Bahnschrift
 from the first seconds; labels that stick to the saved 3D points. Keep text out of the top 8% and bottom 20%.
-Two texts never overlap. No fade in and no fade out, in the picture or in the overlay: the first and the last frame
+Two texts never overlap. Copy `tools/overlay_text.py` beside your `src/overlay.py` (the examples import it): it
+ends a caption at a cut when the caption would run on up to 0.4 s into the next shot, closes one- or two-frame
+gaps between captions (give it your hard cuts), and draws the small title (owner, 2026-12-11): the title from `publish.json` without its emoji, at the size of the counter's
+label, from frame 0 until just before 2.0 s, then gone (no fade), below the counter and clear of the captions;
+`tools/overlay_text.py` draws it. So `publish.json` and its title are final before the final overlay.
+The counter is drawn here in 2D on every frame, never in the 3D scene, and each value holds until the spoken word it
+belongs to. A big number is written so a viewer reads it at a glance: thousands separators up to 99,999,
+then words ("173 million", "2.4 billion"), never a bare "172984064" (fs-1123-years-per-second at 0:29). No fade in
+and no fade out, in the picture or in the overlay: the first and the last frame
 are at full brightness (a Short loops), and the last caption has left the screen before the last frame. Bahnschrift lacks some symbols (check marks, arrows): write words.
 The `overlay.py` of `example-shrink` and `example-bees` draw the frames in several processes (one benchmark, video
 fs-1209-auto-9 of 2026-12-09: 930 frames in 15 s with sixteen processes, 102 s with one, the same pictures byte for byte).
@@ -210,7 +234,9 @@ this folder through `tools/sfx.py` (host python; read its top comment), the way 
 
 1. At least two rounds of low-resolution frames with the text on, at least one per shot and story beat (10 to 20
    frames); make a sheet with `tools/sheet.py <folder of frames> <out.jpg> [columns] [thumb width]` and look at it. Fix what you see: flat or washed surfaces, a thing you cannot name in a
-   second, clipped or overlapping text, too dark, a set floating in nothing.
+   second, clipped or overlapping text, too dark, a set floating in nothing, a body through a thing, a spoken action not
+   shown, a blown-out white area, an effect in the wrong place. Look at two frames side by side where a shot moves
+   fastest: a jump in exposure or a material between them is a fault.
 2. Judge round: score your cut 1 to 10 on hook, look, sound plan, pace, ending next to
    `example-bees/final_sheet.jpg`. Name the second a viewer would swipe away and why. Fix that second. A 9 means you
    would watch it twice. Write both score rounds down.
