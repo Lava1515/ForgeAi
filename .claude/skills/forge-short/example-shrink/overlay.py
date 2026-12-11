@@ -6,6 +6,10 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import timeline as TL
 
+# A copied job keeps overlay_text.py beside this script.
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+from overlay_text import caption_spans, draw_title, load_title
+
 SRC, DST = sys.argv[1], sys.argv[2]
 W, H = 1080, 1920
 ANCH = {}
@@ -15,6 +19,7 @@ for n in os.listdir(SRC):
 BLK = "C:/Windows/Fonts/ariblk.ttf"
 BAHN = "C:/Windows/Fonts/bahnschrift.ttf"
 _fonts = {}
+TITLE = load_title(TL.HERE)
 
 
 def font(path, size):
@@ -28,6 +33,11 @@ KEY = set("half tower boulders ant bigger dust swallow hair trunk bacteria whale
 SIZE_OF = ["A SODA CAN", "YOUR THUMB", "A GRAIN OF RICE", "AN ANT", "A GRAIN OF SAND", "A DUST MITE", "ONE SKIN CELL", "A VIRUS",
            "SMALLER THAN LIGHT", "THE WIDTH OF DNA", "AN ATOM", ""]
 
+HEIGHT_CUES = [(0.0, 0)] + [
+    (TL.word(key, after=TL.S(i) - 0.10), i)
+    for i, key in enumerate(("mug", "crumbs", "ant", "fall", "drop", "hair", "bacteria", "light", "dna", "atom"), 1)
+]
+
 CHUNKS, cur = [], []
 for k, raw, a, b in TL.WORDS:
     cur.append((k, raw, a, b))
@@ -36,10 +46,7 @@ for k, raw, a, b in TL.WORDS:
         cur = []
 if cur:
     CHUNKS.append(cur)
-SPANS = []
-for i, ch in enumerate(CHUNKS):
-    end = CHUNKS[i + 1][0][2] if i + 1 < len(CHUNKS) else ch[-1][3] + 0.8
-    SPANS.append((ch[0][2] - 0.04, min(end - 0.045, ch[-1][3] + 0.35), ch))
+SPANS = caption_spans(CHUNKS, TL.SHOTS, TL.FPS)
 
 yy, xx = np.mgrid[0:H, 0:W]
 VIG = 1.0 - 0.30 * np.clip((((xx - W / 2) / (W * 0.78)) ** 2 + ((yy - H / 2) / (H * 0.74)) ** 2), 0, 1) ** 1.4
@@ -71,16 +78,17 @@ def draw(f):
     im = Image.fromarray(a.astype(np.uint8))
     d = ImageDraw.Draw(im, "RGBA")
 
-    # counter: your height, always running
-    h = TL.height_at(t)
+    # Hold the displayed height and comparison until their narration cue.
+    cue, index = next((cue, index) for cue, index in reversed(HEIGHT_CUES) if cue <= t)
+    h = TL.HKEY[index]
     txt = TL.height_text(h)
     x0, y0 = 54, 176
     fl, fc, fs = font(BAHN, 40), font(BAHN, 104), font(BAHN, 44)
-    sub = SIZE_OF[sh["i"]]
+    sub = SIZE_OF[index]
     bw = max(430, int(d.textlength(sub, font=fs)) + 60)
     d.rounded_rectangle((x0, y0, x0 + bw, y0 + (236 if sub else 176)), radius=28, fill=(10, 10, 14, 190))
     d.text((x0 + 30, y0 + 34), "YOUR HEIGHT", font=fl, fill=(200, 200, 205), anchor="lm")
-    kk = 1.0 + 0.10 * math.exp(-since * 12)
+    kk = 1.0 + 0.10 * math.exp(-(t - cue) * 12)
     d.text((x0 + 30, y0 + 112), txt, font=font(BAHN, int(104 * kk)), fill=(255, 221, 51), anchor="lm")
     if sub:
         d.text((x0 + 30, y0 + 198), sub, font=fs, fill=(120, 235, 255), anchor="lm")
@@ -96,7 +104,7 @@ def draw(f):
 
     # captions
     for a0, b0, ch in SPANS:
-        if a0 <= t < b0:
+        if a0 <= f < b0:
             size = 100
             words = [raw.upper() for _, raw, _, _ in ch]
             while True:
@@ -113,6 +121,7 @@ def draw(f):
                 colr = (255, 221, 51) if (key in KEY and spoken) else (255, 255, 255)
                 outlined(d, (x + ww / 2, y), wtxt, fcap, colr, 9)
                 x += ww + sp
+    draw_title(im, t, TITLE, lambda size: font(BAHN, size))
     im.save(os.path.join(DST, f"o_{f:04d}.jpg"), quality=93)
 
 

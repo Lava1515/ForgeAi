@@ -6,12 +6,17 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import timeline as TL
 
+# A copied job keeps overlay_text.py beside this script.
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+from overlay_text import caption_spans, draw_title, load_title
+
 SRC, DST = sys.argv[1], sys.argv[2]
 W, H = 1080, 1920
 ANCH = json.load(open(os.path.join(SRC, "anchors.json")))
 BLK = "C:/Windows/Fonts/ariblk.ttf"
 BAHN = "C:/Windows/Fonts/bahnschrift.ttf"
 _fonts = {}
+TITLE = load_title(TL.HERE)
 
 
 def font(path, size):
@@ -34,12 +39,16 @@ for k, raw, a, b in TL.WORDS:
         cur = []
 if cur:
     CHUNKS.append(cur)
-SPANS = []
-for i, ch in enumerate(CHUNKS):
-    end = CHUNKS[i + 1][0][2] if i + 1 < len(CHUNKS) else ch[-1][3] + 0.8
-    SPANS.append((ch[0][2] - 0.04, min(end, ch[-1][3] + 0.9), ch))
+SPANS = caption_spans(CHUNKS, TL.SHOTS, TL.FPS, hold=0.9)
 
 EV = TL.EV
+DAY_CUES = [(0.0, 0)] + [
+    (TL.word(key, after=TL.S(i) - 0.10), day)
+    for i, key, day in (
+        (1, "one", 1), (2, "pollen", 2), (3, "spring", 40), (4, "almonds", 75),
+        (5, "apples", 110), (6, "starve", 190), (8, "chocolate", 280), (9, "table", 350),
+    )
+] + [(EV["colour_gone"], 365)]
 # labels: (start, end, anchor, title, sub, colour)
 LABELS = [
     (EV["almonds_go"] - 0.2, TL.S(5) - 0.1, "almonds", "ALMONDS", "need honeybees", (255, 214, 64)),
@@ -91,7 +100,7 @@ def draw(f):
     d = ImageDraw.Draw(im, "RGBA")
 
     # counter
-    day = TL.day_at(t)
+    day = next(day for cue, day in reversed(DAY_CUES) if cue <= t)
     txt = f"DAY {day}"
     fc = font(BAHN, 78)
     wbox = d.textbbox((0, 0), "DAY 365", font=fc)
@@ -127,7 +136,7 @@ def draw(f):
 
     # captions
     for a0, b0, ch in SPANS:
-        if a0 <= t < b0:
+        if a0 <= f < b0:
             size = 96
             words = [raw.upper() for _, raw, _, _ in ch]
             while True:
@@ -146,6 +155,7 @@ def draw(f):
                 fnt = fcap
                 outlined(d, (x + ww / 2, y), wtxt, fnt, colr, 9)
                 x += ww + sp
+    draw_title(im, t, TITLE, lambda size: font(BAHN, size))
     im.save(os.path.join(DST, f"o_{f:04d}.jpg"), quality=93)
 
 
