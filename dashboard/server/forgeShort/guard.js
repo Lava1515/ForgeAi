@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { encodeCommand } from './card.js';
 
 const slash = (p) => String(p).replace(/\\/g, '/');
 const low = (p) => slash(p).toLowerCase();
@@ -312,14 +313,34 @@ function checkBash(command, policy, deps) {
   const segments = splitSegments(text);
   for (const seg of segments) { const why = checkSegment(seg, policy, deps); if (why) return why; }
   for (const body of bodies) { const why = scanScriptText(body, policy); if (why) return `a program written in the command: ${why}`; }
-  for (const f of scriptFilesOf(segments, policy, deps.readFile)) {
+  const scripts = scriptFilesOf(segments, policy, deps.readFile);
+  for (const f of scripts) {
     const why = scanScriptText(f.text, policy);
     if (why) return `${f.p.replace(policy.jobDir, '.')}: ${why}`;
   }
   if (/\b(?:python3?|py)\b\s+(?:-[A-Za-z]*c\b)/.test(text)) { const why = scanScriptText(text, policy); if (why) return `inline python: ${why}`; }
+  // Last, and only for a command that is allowed: it puts work on the graphics card, so it runs inside the card's line (card.js).
+  if (heavyCommand(segments, [...bodies, ...scripts.map((f) => f.text)])) {
+    // Its turn ends when the command returns: work sent to the background with & would keep the card after that.
+    if (/(?:^|[^&<>|])&(?![&>])/.test(text)) return 'a command for the graphics card may not send work to the background with &: its turn on the card would end while the work goes on. Run it without &, or use the background option of the Bash tool';
+    deps.onHeavy?.();
+  }
   return null;
 }
 
+// ---- the graphics card: two videos take turns ---------------------------------------------------------------------------------------
+// With two videos in the making at once (TWO_AT_ONCE in jobs.js) the queue no longer keeps them off the one graphics card. Every command that
+// puts work on it (Blender, a voice take, a job script or a heredoc that starts Blender) is given back to the CLI wrapped in card.js, which
+// holds the card for exactly as long as the command runs. One video alone simply always finds the card free. claude-max · 2026-12-10/11.
+export const CARD_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'card.js');
+/** The command as it really runs: inside the card's line. */
+export const wrapForCard = (command, policy, queueDir, node = 'node') => `${node} '${slash(CARD_FILE)}' '${slash(queueDir)}' ${policy.jobId} ${encodeCommand(command)}`;
+const startsBlender = (text) => /blender/i.test(text) && /\bsubprocess\b|\bPopen\b|os\.(?:system|spawn|exec|popen)/.test(text);
+/** Does this command put work on the card? Blender, a voice take, or a program (a job script, a heredoc) that starts Blender itself. */
+export function heavyCommand(segments, texts = []) {
+  return segments.some((seg) => { const { verb, args } = verbOf(seg); return verb === 'blender' || (verb === 'docker' && args.some((a) => /voice\.py$/i.test(a))); })
+    || texts.some(startsBlender);
+}
 // ---- the other tools -----------------------------------------------------------------------------------------------------------
 const PRIVATE_HOST = /^(?:localhost|.*\.local|.*\.internal|.*\.lan|host\.docker\.internal|0\.0\.0\.0|127\.[\d.]+|10\.[\d.]+|192\.168\.[\d.]+|172\.(?:1[6-9]|2\d|3[01])\.[\d.]+|169\.254\.[\d.]+|\[?::1?\]?|[^.]+)$/i;
 export function checkUrl(url) {
@@ -362,9 +383,9 @@ export function decide(input, policy, deps = defaultDeps()) {
 
 // ---- the real environment ---------------------------------------------------------------------------------------------------------
 function listProcesses() {
-  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId | ConvertTo-Json -Compress'], { encoding: 'utf8', windowsHide: true, timeout: 20000, maxBuffer: 16 * 1024 * 1024 });
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', windowsHide: true, timeout: 20000, maxBuffer: 16 * 1024 * 1024 });
   const rows = JSON.parse(out);
-  return (Array.isArray(rows) ? rows : [rows]).map((r) => [r.ProcessId, r.ParentProcessId]);
+  return (Array.isArray(rows) ? rows : [rows]).map((r) => [r.ProcessId, r.ParentProcessId, r.CommandLine ?? '']);
 }
 /** Process ids below the session's own root process (the CLI the server started), or an empty set when that cannot be told. */
 export function descendantsOf(rootPid, rows) {
@@ -393,8 +414,11 @@ async function main() {
     const policy = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
     let raw = ''; for await (const chunk of process.stdin) raw += chunk;
     const input = JSON.parse(raw);
-    const why = decide(input, policy);
+    let heavy = false;
+    const why = decide(input, policy, { ...defaultDeps(), onHeavy: () => { heavy = true; } });
     if (why) refuse(why);
+    // A command for the graphics card goes back to the CLI wrapped in the card's line (the queue folder is where the policy file is).
+    if (heavy) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', updatedInput: { ...input.tool_input, command: wrapForCard(input.tool_input.command, policy, path.dirname(path.resolve(process.argv[2]))) } } }));
     process.exit(0);
   } catch (error) { refuse(`The forge-short fence could not check this call (${error?.message ?? error}); refusing.`); }
 }

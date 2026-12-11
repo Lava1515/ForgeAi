@@ -243,3 +243,61 @@ test('the prompt names each craft skill file, says to read them, and asks for fu
   // Nothing found on this machine: the prompt does not promise files that are not there.
   assert.doesNotMatch(buildPrompt({ job, root: ROOT, craftSkills: [] }), /Craft skills\./);
 });
+
+// ---- the graphics card: two videos take turns (2026-12-10, real lock 2026-12-11) ------------------------------------------------------------
+import { line, join, leave, waitTurn } from '../forgeShort/card.js';
+const REAL_VOICE = 'MSYS_NO_PATHCONV=1 docker exec forgeai-narrative python3 /forgeai/.claude/skills/forge-short/tools/voice.py /forgeai/output/agent-jobs/fs-1121-bee/voice/request.json 2>&1 | tail -15';
+
+test('the card: which commands run inside its line', () => {
+  const runner = `${JOB}/src/render_all.py`;
+  const files = { [runner.toLowerCase()]: `import subprocess\nBLENDER = r"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"\nsubprocess.run([BLENDER, "-b", "-P", "src/build_and_render.py"])\n`,
+    [`${JOB}/src/timeline.py`.toLowerCase()]: 'import json\nprint(json.dumps({"a": 1}))\n' };
+  const heavy = (cmd) => { let h = false; const why = bash(cmd, { ...deps(files), onHeavy: () => { h = true; } }); return [why, h]; };
+  for (const cmd of [`${BLENDER} -b --factory-startup -P ${JOB}/src/build_and_render.py`, 'blender -b --factory-startup -P src/build_and_render.py', REAL_VOICE, `python ${runner}`]) assert.deepEqual(heavy(cmd), [null, true], cmd);
+  for (const cmd of [`python ${JOB}/src/timeline.py`, 'ffmpeg -y -i final_frames/o_%04d.jpg final.mp4', 'nvidia-smi --query-gpu=memory.used --format=csv,noheader', 'ls frames | wc -l']) assert.deepEqual(heavy(cmd), [null, false], cmd);
+  assert.match(heavy('blender -b -P src/a.py > log.txt 2>&1 &')[0], /background with &/);
+  assert.deepEqual(heavy('blender -b -P src/a.py > log.txt 2>&1 && ls'), [null, true], '&& and 2>&1 are not a background &');
+  const [why, h] = heavy('rm -rf C:/x && blender -b x.blend'); assert.ok(why && !h, 'a refused command is refused, not wrapped');
+});
+
+test('as a process: a card command comes back wrapped in the line, with the command intact; others come back unchanged', () => {
+  const cmd = `MSYS_NO_PATHCONV=1 docker exec forgeai-narrative python3 /forgeai/.claude/skills/forge-short/tools/voice.py /forgeai/output/agent-jobs/fs-1121-bee/voice/request.json 2>&1 | tail -15`;
+  const r = hook({ tool_name: 'Bash', tool_input: { command: cmd, description: 'voice' } });
+  assert.equal(r.status, 0);
+  const out = JSON.parse(r.stdout).hookSpecificOutput;
+  assert.equal(out.permissionDecision, 'allow'); assert.equal(out.updatedInput.description, 'voice');
+  const m = out.updatedInput.command.match(/^node '([^']+card\.js)' '([^']+)' (fs-1121-bee) ([A-Za-z0-9_-]+)$/);
+  assert.ok(m, out.updatedInput.command); assert.equal(m[2], scratch.replace(/\\/g, '/'));
+  assert.equal(Buffer.from(m[4], 'base64url').toString('utf8'), cmd);
+  assert.equal(hook({ tool_name: 'Bash', tool_input: { command: 'date' } }).stdout, '');
+});
+
+test('the card line: the oldest live entry holds it; dead and too old entries do not; the front place for the dashboard', async () => {
+  const q = fs.mkdtempSync(path.join(scratch, 'card-'));
+  const mine = join(q, 'fs-1-a', { pid: process.pid, at: 1000 });
+  join(q, 'fs-1-dead', { pid: 999999, at: 500 }); // its process is gone (a killed session)
+  join(q, 'fs-1-b', { pid: process.pid, at: 2000 });
+  assert.deepEqual(line(q).map((e) => e.owner), ['fs-1-a', 'fs-1-b']); assert.equal(fs.readdirSync(path.join(q, '_card')).length, 2, 'the dead entry is removed');
+  join(q, 'fs-1-dash', { pid: process.pid, at: 0 }); assert.equal(line(q)[0].owner, 'fs-1-dash');
+  assert.deepEqual(line(q, { now: () => Date.now() + 5 * 60 * 60 * 1000 }).length, 0, 'older than a whole session: dead whatever its process number');
+  // Waiting: refused with the holder's name after the wait; the waiter leaves no entry behind.
+  leave(q, mine); join(q, 'fs-1-a', { pid: process.pid, at: 1000 }); // the look above removed them all
+  let t = Date.now(); const r = await waitTurn(q, 'fs-1-c', { waitMs: 10_000, now: () => t, wait: async (ms) => { t += ms; } });
+  assert.deepEqual(r, { name: null, busy: 'fs-1-a' }); assert.ok(!line(q).some((e) => e.owner === 'fs-1-c'));
+  fs.rmSync(q, { recursive: true, force: true });
+});
+
+test('the card line for real: two wrapped commands that come at the same moment run one after the other, each with its exit code', async () => {
+  const { spawn } = await import('node:child_process');
+  const q = fs.mkdtempSync(path.join(scratch, 'card-run-'));
+  const log = path.join(q, 'log.txt').replace(/\\/g, '/');
+  const card = path.resolve(path.dirname(guardFile), 'card.js');
+  const run = (id, code) => new Promise((resolve) => {
+    const cmd = `echo start-${id} >> '${log}'; sleep 1; echo end-${id} >> '${log}'; exit ${code}`;
+    spawn(process.execPath, [card, q, id, Buffer.from(cmd).toString('base64url')], { stdio: 'ignore' }).on('close', resolve);
+  });
+  assert.deepEqual(await Promise.all([run('fs-1-a', 3), run('fs-1-b', 0)]), [3, 0]);
+  assert.match(fs.readFileSync(log, 'utf8').trim().split(/\s+/).join(' '), /^start-(\S+) end-\1 start-(\S+) end-\2$/, 'never both on the card at once');
+  assert.equal(line(q).length, 0, 'both left the line');
+  fs.rmSync(q, { recursive: true, force: true });
+});
