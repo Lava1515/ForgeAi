@@ -144,6 +144,13 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   7. When the idea has a mechanism or an inside, 2 to 4 cutaways to it (X-ray, cross-section, macro).
   8. At least one point-of-view shot of "your" own hands, arms or feet, with `pov_hands`, when the change shows there.
   9. The last 2 s before the loop return show the cost on the body, the person at 30% of the frame height or more.
+  10. **The body does what the words say (2026-12-11).** When the voice names an action (push, hug, bump a table,
+     eat, brake, lock the elbows, can't smile), that action is on screen in that shot, on that word: the hands on
+     the thing, the head turned to it, the face that fits. A reaction pose that only stands near it does not count.
+     When no named pose can show the action, change the words or the shot until they agree.
+  11. **No pose twice (2026-12-11).** Each named reaction is the main pose of at most one shot (`stand`, the
+     comparison picture and the loop return aside), and `clutch_head` (hands on the head) appears at most once in
+     the video. Seen in all three videos of 2026-12-10 and 11: the same shiver or clutch_head shot after shot.
   Helpers (all in `library.py`, pure functions of their arguments, call them every frame): `react_person(root, pose,
   amount, to, blend, face, face_amount, hands, head_yaw)` with `pose` and `to` from `REACTIONS` (stand, flinch,
   cover_face, grab, reach, crouch, brace, stagger, fall_back, look_at_hands, clutch_chest, clutch_head, shiver),
@@ -228,7 +235,9 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   MAKING-OF.md when there is no plan), with one line on how the second answers the first, and mark the shot before
   the loop return "payoff" in the shot list, with what it shows.
 - **Loop with the picture, not the words.** After the payoff line, the last shot returns to frame 0's camera, pose
-  and counter value (if there is one) in about one second, so the video restarts cleanly.
+  and counter value (if there is one) in about one second, so the video restarts cleanly. The last frame matches
+  frame 0: the same set, camera, pose, face, props and counter value. Put the two frames side by side before the
+  encode; anything that differs is a jump on the rewind.
 - **Voice (owner, 2026-12-09: "keep Leo for now"):** `man-young` (named Leo on the Voices page) on every video of
   this route, also on Auto; the 2026-11-26 rule "another voice for about one video in three" is gone. Why: all 8
   ForgeIf videos watched 76% or more used it, and none of the 12 videos with another voice passed 2,201 views. A
@@ -318,7 +327,11 @@ Rules for every shape:
   shown. Write them in plan/PLAN.md (in MAKING-OF.md when there is no plan, or when the builder changes a
   value). Example: an ordinary half-metre jump is jump one, so jump four is 4 m and jump six is 16 m; 37 °C plus
   10 a minute is 97 °C after six minutes. Say the counter's unit once in the voice ("degrees Celsius" when the
-  screen says °C).
+  screen says °C). A number on screen is the spoken number: the voice says "about seventy percent", so the label
+  says "70%", not "71%" (fs-1211-auto-2).
+  **The payoff's number is checked too (2026-12-11).** A last line that states an amount ("You're awake one hour a
+  year") gets its sum like any other, from the same rule the video set up. fs-1211-auto doubled each pause from
+  five seconds; that gives no "one hour a year", and nobody checked the last line.
 - 80 to 95 words when 30 s is asked; `man-young` speaks about 3 words a second with the default pause (2.8 to
   3.5 in sixteen takes measured on 2026-12-09), so time the take.
 - The last line is the payoff, as "The ending answers the question" says.
@@ -353,6 +366,13 @@ Rules for every shape:
   only swings limbs and is enough for them). Dress each once: `library.dress_person(p, top="red", bottom="black")`
   (names in `library.OUTFIT_COLOURS`, or an (r, g, b); 2026-12-01). The six are heavy (about 1 million polygons
   each): use one, at most two, of them in a scene.
+  **Bystanders move (2026-12-11).** Every bystander in view walks, turns the head or reacts to "you" in every shot;
+  none stands still as a statue. Plan each walk path on the set seen from above, so it passes no table, wall, car
+  or other person.
+- **Contact (2026-12-11).** A person never passes through furniture, a wall, a car, water or another person; a hand
+  that touches a thing stops on its surface; sitting means the hips on the seat, not hovering or sunk in it. In
+  fs-1211-auto at 0:02.8 and 0:23.8 to 0:26.5 bodies went through furniture and each other. In every shot where a
+  person touches or walks near something, look at a frame at its start, middle and end before the full render.
 - Keep the person 1 unit tall at the origin. Each set has a root that may scale or move around the person, and a rig
   (lights, a big emissive backdrop sphere) that does not. Park unused sets 30,000 units below. Then only transforms
   change per frame, and every frame renders alone in any process. Three things besides transforms may also be set
@@ -456,6 +476,8 @@ Rules for every shape:
 - Planet rings drawn with a fine stripe texture read as striped ground and shimmer. Use a few wide bands.
 - Windows on towers: Blender's Brick texture needs its vector mapped to (x + y, z), or it draws stripes; a checker
   gated by floored noise also works.
+- A known real thing is shown real (2026-12-11). The Earth is built with the map kit (its globe set,
+  `codebuilt-maps`), never with made-up continents: fs-1211-auto-2's globe had invented land.
 - Write JSON files with Python or the Write tool. PowerShell `Out-File` adds a BOM that breaks `to_draft.py`.
 - One voice take on the card at a time: two together both stall for half an hour.
 
@@ -495,7 +517,9 @@ Rules for every shape:
 - In the last 2 s, is the cost on the body with the person at 30% of the frame height or more?
 - The look (not on a dark set or a cutaway with its own light): in which shots do you see a warm lit side, cool
   shadows and haze that grows with distance? Is a face too dark or the picture too pale anywhere? The making-of
-  gives the longest camera hold and its seconds: look at frames around it. Is it over 0.5 s?
+  gives the longest camera hold and its seconds: look at frames around it. Is it over 0.5 s? Is any area flat
+  blown-out white, does the exposure or a material jump between two frames of one shot, and is every breath, dust
+  or smoke effect where it belongs and readable as what it is?
 - Against the day's other videos: is the script shape, person, set palette and ending kind different?
 - Does the title hold back the answer? Do two or more of the last four draft titles start with "What If", and if so,
   does this one not?
@@ -509,4 +533,10 @@ Rules for every shape:
 - After the hopeful start, is every beat worse, stranger or more dangerous than the one before (the comparison
   aside)?
 - Does the last spoken line say what finally happens? Would a viewer feel the question was answered?
-- Does the last frame match frame 0?
+- Does the last frame match frame 0 in set, camera, pose, face, props and counter (the two frames side by side)?
+- For each spoken action (push, hug, eat, brake ...): is it on screen in that shot? Which named pose is the main
+  pose of two shots, and is `clutch_head` used more than once?
+- At the start, middle and end of each shot where someone touches or walks near something: does a body pass
+  through a thing or a person, or hover over a seat? Does any bystander stand still?
+- Is the Earth (or any known real thing) the real one? Does every number on screen match the spoken one, and does
+  the payoff's amount follow from the rule the video set up?
