@@ -114,14 +114,17 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   table. In the making-of, list every real-world number the video shows or says and whether you checked it; do not
   state a real number you are unsure of.
 - **Frame 0 already shows the extreme thing.** Not the calm before it: not a person standing in a park, not a normal
-  room. No title card, no fade-in. The voice starts within 0.15 s. Keep a bigger beat for the end: frame 0 is strange,
+  room. No title card (only the small title line below), no fade-in. The voice starts within 0.15 s. Keep a bigger beat for the end: frame 0 is strange,
   the last beat is stranger.
-- **Text on screen (owner, 2026-12-09; replaces SKILL.md section 6's caption style for this route).** No title and
-  no hook text: the big "WHAT IF ..." text of 2026-11-24 is gone, so frame 0's picture and the first spoken words must
+- **Text on screen (owner, 2026-12-09; replaces SKILL.md section 6's caption style for this route).** No hook text
+  and no big title: the big "WHAT IF ..." text of 2026-11-24 is gone, so frame 0's picture and the first spoken words must
   say what is happening to "you". Captions: 1 to 3 words on the spoken word, sentence case (not all capitals), white
   with a thin dark outline, about 4% of the frame height tall, one line, centred, with its middle about 72% down the
   frame; no yellow key words; nothing in the bottom 20%. The counter, when there is one, stays as described below.
   `example-shrink/overlay.py` still writes its captions big, in capitals, with yellow key words: do not copy that.
+  The only other text is the small title (owner, 2026-12-11): the title from `publish.json` without its emoji, at the size of the counter's
+  label, from frame 0 until just before 2.0 s, then gone (no fade), below the counter and clear of the captions;
+  `tools/overlay_text.py` draws it. So `publish.json` and its title are final before the final overlay.
 - **Close on the body and the reaction (2026-11-24; rewritten 2026-11-26).** The person has elbows, knees and a face,
   so "you" acts in every shot. Each rule below can be checked by counting on the contact sheet:
   1. At least 60% of the shots are waist-up or tighter: the face, the hands, the changing body part, a point of view,
@@ -484,7 +487,7 @@ Rules for every shape:
 - One voice take on the card at a time: two together both stall for half an hour.
 
 ## Judge round, extra questions
-- Does frame 0 show the change on "your" body? Is there no title and no hook text on screen, and are the captions
+- Does frame 0 show the change on "your" body? Is there no hook text and no big title on screen (only the small title until 2 s), and are the captions
   small, sentence case and about 72% down the frame?
 - Is the voice `man-young` (or the voice the task named) with no `pause_s` in the request? For 30 s: how many
   sentences (8 to 12), and is any over 20 words?

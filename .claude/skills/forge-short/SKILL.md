@@ -198,7 +198,13 @@ Standard view transform (`codebuilt-maps`).
 Drawn afterwards with Pillow on the frames (as `overlay.py` does): captions of 1 to 3 words on the spoken word,
 Arial Black, white with a thick black outline, key words yellow, shrunk to fit one line; the counter in Bahnschrift
 from the first seconds; labels that stick to the saved 3D points. Keep text out of the top 8% and bottom 20%.
-Two texts never overlap. No fade in and no fade out, in the picture or in the overlay: the first and the last frame
+Two texts never overlap. Copy `tools/overlay_text.py` beside your `src/overlay.py` (the examples import it): it
+ends a caption at a cut when the caption would run on up to 0.4 s into the next shot, closes one- or two-frame
+gaps between captions (give it your hard cuts), and draws the small title (owner, 2026-12-11): the title from `publish.json` without its emoji, at the size of the counter's
+label, from frame 0 until just before 2.0 s, then gone (no fade), below the counter and clear of the captions;
+`tools/overlay_text.py` draws it. So `publish.json` and its title are final before the final overlay.
+The counter is drawn here in 2D on every frame, never in the 3D scene, and each value holds until the spoken word it
+belongs to. No fade in and no fade out, in the picture or in the overlay: the first and the last frame
 are at full brightness (a Short loops), and the last caption has left the screen before the last frame. Bahnschrift lacks some symbols (check marks, arrows): write words.
 The `overlay.py` of `example-shrink` and `example-bees` draw the frames in several processes (one benchmark, video
 fs-1209-auto-9 of 2026-12-09: 930 frames in 15 s with sixteen processes, 102 s with one, the same pictures byte for byte).
