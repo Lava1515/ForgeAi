@@ -284,6 +284,12 @@ test('the card line: the oldest live entry holds it; dead and too old entries do
   leave(q, mine); join(q, 'fs-1-a', { pid: process.pid, at: 1000 }); // the look above removed them all
   let t = Date.now(); const r = await waitTurn(q, 'fs-1-c', { waitMs: 10_000, now: () => t, wait: async (ms) => { t += ms; } });
   assert.deepEqual(r, { name: null, busy: 'fs-1-a' }); assert.ok(!line(q).some((e) => e.owner === 'fs-1-c'));
+  // One video's own commands share its turn (parallel render workers), but not past another video that waits in between.
+  for (const e of line(q)) leave(q, e.name);
+  join(q, 'fs-1-a', { pid: process.pid, at: Date.now() - 2000 });
+  t = Date.now(); assert.equal((await waitTurn(q, 'fs-1-a', { waitMs: 0, now: () => t, wait: async () => {} })).busy, null, 'its own second command goes at once');
+  join(q, 'fs-1-b', { pid: process.pid, at: Date.now() - 1000 });
+  t = Date.now(); assert.equal((await waitTurn(q, 'fs-1-a', { waitMs: 0, now: () => t, wait: async () => {} })).busy, 'fs-1-b', 'not past the other video waiting in between');
   fs.rmSync(q, { recursive: true, force: true });
 });
 

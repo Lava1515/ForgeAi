@@ -59,9 +59,13 @@ export async function waitTurn(queueDir, owner, { waitMs = CARD_WAIT_MS, pid = p
   const until = now() + waitMs;
   await wait(LOOK_MS);
   for (;;) {
-    const first = line(queueDir, { now })[0];
-    if (!first || first.name === name) return { name, busy: null };
-    if (now() >= until) { leave(queueDir, name); return { name: null, busy: first.owner }; }
+    // The card is a video's, not a command's: this video's own commands (parallel render workers) share its turn, as long as no other video
+    // waits in between, so a video that keeps sending commands never shuts the other one out.
+    const all = line(queueDir, { now }); const at = all.findIndex((e) => e.name === name);
+    const ahead = at < 0 ? all : all.slice(0, at);
+    const other = ahead.find((e) => e.owner !== owner);
+    if (!other) return { name, busy: null };
+    if (now() >= until) { leave(queueDir, name); return { name: null, busy: other.owner }; }
     await wait(POLL_MS);
   }
 }
