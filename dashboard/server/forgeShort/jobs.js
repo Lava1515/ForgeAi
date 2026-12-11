@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { killTree } from './lookCall.js';
 import { MODELS, ROUTES, TEST_ROUTES, NAMED_ROUTES, LENGTHS, THINKERS, PLAN_TOOLS, PLAN_FILE, TRENDING_FILE, REVIEW_TOOLS, REVIEWERS, REVIEW_FILE, MAX_FIXES, reviewerFor, buildPrompt, buildPlanPrompt, buildReviewPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
 import { buildPolicy } from './guard.js';
+import { join as joinCard, leaveAll as leaveCard } from './card.js';
 import { craftSkillFiles, skillZonesOf } from './craftSkills.js';
 import { deriveStage, readPublish, servedFile } from './stage.js';
 import { readForgeShort, channelBrief } from './channelDefaults.js';
@@ -41,12 +42,13 @@ const ACTIVE = new Set(['queued', 'running']);
 export const REVOICE_DRAFT_RE = /^cb-(hm-[a-z0-9-]{3,48})$/;
 export const REVOICE_NEEDS = ['final.mp4', 'voice/voiceover.wav', 'voice/timing.json', 'voice/request.json', 'audio/mix.wav', 'src/audio.py'];
 export const REVOICE_MAX_MS = 30 * 60 * 1000;
-// Stopping the tool on the host does not stop the voice take it started inside the container, which would keep the card while the next job starts.
-// This ends every voice take of that one job folder (matched by its path in the command line) and answers when it is gone or after 20 s.
+// Stopping the tool (or a video's session) on the host does not stop the voice take it started inside the container, which would keep the card
+// while the next job starts. This ends every voice take of that one job folder (matched by its path in the command line: the revoice folder of a
+// voice job, the whole job folder of a video job) and answers when it is gone or after 20 s.
 const STOP_TAKE = "import os,signal,sys\nm=sys.argv[1]\nfor p in os.listdir('/proc'):\n    if p.isdigit() and int(p)!=os.getpid():\n        try:\n            c=open('/proc/'+p+'/cmdline','rb').read().decode('utf-8','replace')\n            if 'voice.py' in c and m in c: os.kill(int(p),signal.SIGKILL)\n        except Exception: pass\n";
-export function defaultStopRevoiceTake(source, { container = 'forgeai-narrative' } = {}) {
+export function defaultStopRevoiceTake(source, { whole = false, container = 'forgeai-narrative' } = {}) {
   return new Promise((resolve) => {
-    execFile('docker', ['exec', container, 'python3', '-c', STOP_TAKE, `/agent-jobs/${path.basename(source)}/revoice/`], { windowsHide: true, timeout: 20000 }, () => resolve());
+    execFile('docker', ['exec', container, 'python3', '-c', STOP_TAKE, `/agent-jobs/${path.basename(source)}/${whole ? '' : 'revoice/'}`], { windowsHide: true, timeout: 20000 }, () => resolve());
   });
 }
 
@@ -91,10 +93,13 @@ export function createForgeShort({
   // A job that is already being made goes on; when it meets the limit too it goes back into the line (see finish), so there is one stopped card.
   const limitStop = () => [...jobs.values()].find((j) => j.state === 'stopped') ?? null;
   const waitingCount = () => [...jobs.values()].filter((j) => j.state === 'queued').length + (aheadSlot && !twoAtOnce ? 1 : 0); // a job only planned ahead keeps its place in the line
-  let settling = 0; // voice takes of stopped voice jobs still being ended inside the container: no job starts until this is 0
+  let settling = 0; // voice takes of stopped jobs still being ended inside the container: no job starts until this is 0
+  // Meanwhile the dashboard holds the card at the front of its line (card.js), so the other video's next Blender or voice command waits too.
   const settle = (job) => {
     settling += 1;
-    Promise.resolve().then(() => stopRevoiceTake(job.source)).catch(() => {}).then(() => { settling -= 1; pump(); });
+    try { joinCard(queueDir, job.id, { pid: process.pid, at: 0 }); } catch { /* the line folder cannot be written: the take is still stopped */ }
+    Promise.resolve().then(() => stopRevoiceTake(job.kind === 'revoice' ? job.source : dirOf(job), { whole: job.kind !== 'revoice' })).catch(() => {})
+      .then(() => { leaveCard(queueDir, job.id); settling -= 1; pump(); });
   };
 
   const file = (id, ext) => path.join(queueDir, `${id}${ext}`);
@@ -119,12 +124,15 @@ export function createForgeShort({
       jobs.set(job.id, job);
       if (job.state === 'running') {
         const stray = Number.isInteger(job.pid) && (job.runStartedAt ?? 0) > BOOTED_AT && pidAlive(job.pid);
-        if (stray) strays.push({ pid: job.pid, until: job.runStartedAt + (job.kind === 'revoice' ? revoiceMaxMs : maxRunMs) });
-        if (job.kind === 'revoice' && typeof job.source === 'string' && !job.applying) settle(job); // its voice take may still hold the card
+        // Written into the record, so a second restart while that session still lives holds the queue too.
+        if (stray) job.stray = { pid: job.pid, from: job.runStartedAt, until: job.runStartedAt + (job.kind === 'revoice' ? revoiceMaxMs : maxRunMs) };
+        if (job.kind === 'revoice' ? typeof job.source === 'string' && !job.applying : !stray) settle(job); // a voice take it started may still hold the card
         job.applying = undefined;
         Object.assign(job, { state: 'failed', endedAt: now(), runStartedAt: undefined, error: `Dashboard restarted while this job was running.${stray ? ` Its old session (process ${job.pid}) is still running: no job starts until it has ended.` : ''}`, elapsedMs: (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0) });
         save(job);
       }
+      const s = job.stray;
+      if (s && Number.isInteger(s.pid) && s.from > BOOTED_AT && now() < s.until && pidAlive(s.pid)) strays.push(s);
     }
   }
 
@@ -490,6 +498,8 @@ export function createForgeShort({
       aheadHold = true;
     }
     save(job);
+    if (job.cancelRequested || slot.timedOut) return settle(job); // stopped from outside: a voice take it started may go on in the container
+    leaveCard(queueDir, job.id);
     pump();
   }
 
@@ -536,8 +546,14 @@ export function createForgeShort({
     // waits (a job stopped on the limit that was resumed): then it stays the planner ahead, its job goes back into the line when it ends, and
     // the line goes on in its order. With two at once the older job takes the second slot instead (planNext), at once or after the plan.
     if (aheadSlot) {
-      const first = firstQueued();
-      if (!limitStop() && (twoAtOnce || !(first && first.createdAt < aheadSlot.job.createdAt))) { current = aheadSlot; current.ahead = false; aheadSlot = null; planNext(); }
+      if (limitStop()) return;
+      const first = firstQueued(); const older = Boolean(first && first.createdAt < aheadSlot.job.createdAt);
+      // Two at once: an older job waiting (one stopped on the limit and resumed) takes the free slot itself and is the first to try the account
+      // again; the job in the second slot goes on where it is. A voice job never runs beside a video, so it waits for both.
+      if (twoAtOnce && older && first.kind !== 'revoice') {
+        const again = first.resumeNext; first.resumeNext = undefined;
+        start(first, { resume: Boolean(again && first.sessionId && first.attempts > 0), continued: false });
+      } else if (twoAtOnce || !older) { current = aheadSlot; current.ahead = false; aheadSlot = null; planNext(); }
       return;
     }
     const next = firstQueued();

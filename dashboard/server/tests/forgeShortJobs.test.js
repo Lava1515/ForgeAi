@@ -33,6 +33,7 @@ const make = (extra = {}) => createForgeShort({
   commandFor: (argv) => ({ bin: process.execPath, args: [STUB, ...argv], shell: false }),
   envFor: (o) => ({ ...cliEnv(o), FAKE_STEP_MS: '30', FORGEAI_DRAFTS_DIR: draftsDir }),
   pollMs: 25,
+  stopRevoiceTake: async () => {}, // no container here; the tests that care pass their own
   twoAtOnce: false, // the tests below "two at once" turn it on; the older ones test one video at a time with plan-ahead
   ...extra,
 });
@@ -55,7 +56,7 @@ test('one job at a time, in order; cancelling a queued job leaves the others; ca
     assert.deepEqual([b.queuePosition, c.queuePosition], [1, 2]);
     assert.deepEqual(fsx.list().map((j) => j.state), ['running', 'queued', 'queued']);
     assert.equal(fsx.list().filter((j) => j.state === 'running').length, 1);
-    await until(() => fs.existsSync(path.join(jobsDir, a.id, 'child.pid')));
+    await until(() => fs.existsSync(path.join(jobsDir, a.id, 'child.pid')) && fs.existsSync(path.join(jobsDir, a.id, 'self.pid')));
     const kid = Number(fs.readFileSync(path.join(jobsDir, a.id, 'child.pid'), 'utf8')); const self = Number(fs.readFileSync(path.join(jobsDir, a.id, 'self.pid'), 'utf8'));
     assert.ok(alive(kid) && alive(self));
 
@@ -67,7 +68,7 @@ test('one job at a time, in order; cancelling a queued job leaves the others; ca
     assert.ok(alive(bystander.pid), 'a process of the same program that this job did not start must survive the cancel');
     await until(() => state(fsx, c.id) === 'done'); // the queue went on with the next job
     assert.equal(state(fsx, b.id), 'cancelled');
-  } finally { bystander.kill(); }
+  } finally { bystander.kill(); await stopped(fsx); }
 });
 
 test('a finished job: stage from the folder, the files, the draft, and what the session was given', async () => {
@@ -777,4 +778,53 @@ test('two at once: cancel of the second job and stopAll end the sessions in both
   fsx.stopAll('kill switch test');
   await wait(() => state(fsx, a.id) === 'cancelled' && state(fsx, c.id) === 'cancelled' && !alive(aPid) && !alive(cPid));
   assert.equal(fsx.isBusy(), false);
+});
+
+test('two at once: an older job resumed while the second job is still planning takes the free slot and tries the account first', async (t) => {
+  const { fsx, n, wait } = two(t);
+  hold('plan', 'te second');
+  const a = fsx.create({ sentence: 'limit te first' });
+  const b = fsx.create({ sentence: 'te second', thinker: 'opus' });
+  await wait(() => state(fsx, a.id) === 'stopped');
+  assert.equal(raw(fsx, b.id).phase, 'plan'); assert.equal(state(fsx, b.id), 'running');
+  fsx.resume(a.id);
+  await wait(() => n(a.id) === 2); // at once, not after the other's plan
+  assert.equal(raw(fsx, b.id).phase, 'plan', 'the other job is still planning, in its own slot'); assert.equal(n(b.id), 1);
+  release('plan', 'te second');
+  await wait(() => state(fsx, a.id) === 'done' && state(fsx, b.id) === 'done');
+});
+
+test('two dashboard restarts in a row: a session of the first one that is still alive still holds the queue', async (t) => {
+  const old = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });
+  t.after(() => old.kill());
+  const dir = path.join(jobsDir, '_forge-short-queue'); fs.mkdirSync(dir, { recursive: true });
+  const id = 'fs-0101-left-twice';
+  fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ version: 1, id, draftId: 'hm-0101-left-twice', sentence: 'left twice', options: { route: 'auto', length: 30, voice: 'auto', model: 'sonnet', channel: 'default' }, state: 'running', pid: old.pid, runStartedAt: Date.now(), createdAt: Date.now(), elapsedMs: 0, attempts: 0 }));
+  make().recover(); // the first restart: the record says failed now
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')).state, 'failed');
+  const { fsx, n, wait } = two(t); // the second restart
+  const next = fsx.create({ sentence: 'pf after two restarts' });
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(state(fsx, next.id), 'queued'); assert.equal(n(next.id), 0);
+  old.kill();
+  await wait(() => state(fsx, next.id) === 'done');
+});
+
+test('two at once: a cancelled video has its voice take ended in the container, and holds the card and the line until then', async (t) => {
+  const { line } = await import('../forgeShort/card.js');
+  const asked = []; let finishStop = null;
+  const { fsx, n, wait } = two(t, { stopRevoiceTake: (src, o) => { asked.push([path.basename(src), o]); return asked.length === 1 ? new Promise((r) => { finishStop = r; }) : Promise.resolve(); } });
+  hold('build', 'th first'); hold('build', 'th second');
+  const a = fsx.create({ sentence: 'th first' });
+  const b = fsx.create({ sentence: 'th second' });
+  fsx.cancel(a.id);
+  await wait(() => asked.length === 1 && finishStop);
+  assert.deepEqual(asked[0], [a.id, { whole: true }]);
+  assert.equal(line(fsx.queueDir)[0]?.owner, a.id, 'the dashboard holds the card while the take is stopped');
+  const c = fsx.create({ sentence: 'th third' });
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(n(c.id), 0, 'nothing starts meanwhile'); assert.equal(state(fsx, b.id), 'running');
+  finishStop();
+  await wait(() => n(c.id) === 1);
+  assert.equal(line(fsx.queueDir).length, 0);
 });

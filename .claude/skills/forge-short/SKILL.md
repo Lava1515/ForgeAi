@@ -222,8 +222,10 @@ this folder through `tools/sfx.py` (host python; read its top comment), the way 
   used, wait a minute and check again.
 - **Two videos take turns on the card (2026-12-10).** Another video may be in the making beside yours. A Blender
   command or a voice take then starts only while the other video has no Blender and no voice take running: your
-  command may sit for up to a few minutes before it starts, and it may be refused with "the graphics card is busy
-  with another video". Both are normal. After a refusal wait about a minute, or do work that needs no card (the
+  command waits in the card's line for up to about 100 s before it starts, and it may end with "the graphics card is
+  busy with another video". Both are normal. Never put `&` after a Blender command or a voice take: its turn ends
+  when the command returns, so the other video would use the card at the same time. For a long render use the Bash
+  tool's own background option instead. After a refusal wait about a minute, or do work that needs no card (the
   script, the overlay, the sound), then give exactly the same command again, as often as it takes. Do not change the
   command to get around it, do not render on the processor instead, and never stop a process that is not yours. Keep
   each Blender command to what you need now: the other video waits for as long as yours runs.

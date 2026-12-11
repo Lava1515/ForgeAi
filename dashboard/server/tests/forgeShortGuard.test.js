@@ -143,9 +143,7 @@ test('the argv the CLI is started with is accepted by the Windows shell rule, an
   assert.throws(() => forgeShortArgv({ model: 'gpt-4', sessionId: '0f6c1a52-3b7d-4b8e-9a31-5c2d7e9f1a44', settingsFile: 'x' }), /Invalid model/);
   assert.throws(() => cliCommand(['--settings', 'C:/a b; rm -rf x'], { platform: 'win32' }), /not safe/);
   const settings = buildSettings({ guardFile, policyFile });
-  assert.equal(settings.hooks.PreToolUse[0].matcher, '*');
-  assert.ok(settings.hooks.PreToolUse[0].hooks[0].timeout >= 250, 'a hook that runs out of time lets the call through: it must outlast the card wait (150 s)');
-  assert.ok(!settings.permissions.allow.some((r) => /^(?:Write|Edit)/.test(r)));
+  assert.equal(settings.hooks.PreToolUse[0].matcher, '*'); assert.ok(!settings.permissions.allow.some((r) => /^(?:Write|Edit)/.test(r)));
 });
 
 test('a program written in the command (heredoc, multi-line quotes) is judged as a program, not line by line', () => {
@@ -246,62 +244,60 @@ test('the prompt names each craft skill file, says to read them, and asks for fu
   assert.doesNotMatch(buildPrompt({ job, root: ROOT, craftSkills: [] }), /Craft skills\./);
 });
 
-// ---- the graphics card: two videos take turns (2026-12-10) ------------------------------------------------------------------------------
-// The command lines below are the real ones of a session (fs-1210-auto-3) and of the processes Windows lists for them.
-import { heavyProcess, cardGate } from '../forgeShort/guard.js';
-
-const REAL_BLENDER = `${BLENDER} -b --factory-startup -P ${JOB}/src/build_and_render.py -- --out ${JOB}/test1 --frames 5,160`;
+// ---- the graphics card: two videos take turns (2026-12-10, real lock 2026-12-11) ------------------------------------------------------------
+import { line, join, leave, waitTurn } from '../forgeShort/card.js';
 const REAL_VOICE = 'MSYS_NO_PATHCONV=1 docker exec forgeai-narrative python3 /forgeai/.claude/skills/forge-short/tools/voice.py /forgeai/output/agent-jobs/fs-1121-bee/voice/request.json 2>&1 | tail -15';
 
-test('the card: which commands take a turn on it', () => {
+test('the card: which commands run inside its line', () => {
   const runner = `${JOB}/src/render_all.py`;
   const files = { [runner.toLowerCase()]: `import subprocess\nBLENDER = r"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"\nsubprocess.run([BLENDER, "-b", "-P", "src/build_and_render.py"])\n`,
     [`${JOB}/src/timeline.py`.toLowerCase()]: 'import json\nprint(json.dumps({"a": 1}))\n' };
-  const asked = (cmd) => { let n = 0; const why = bash(cmd, { ...deps(files), card: () => { n += 1; return 'BUSY'; } }); return [why?.includes('BUSY') ? 'BUSY' : why, n]; };
-  for (const cmd of [REAL_BLENDER, 'blender -b --factory-startup -P src/build_and_render.py', REAL_VOICE, `python ${runner}`]) assert.deepEqual(asked(cmd), ['BUSY', 1], cmd);
-  for (const cmd of [`python ${JOB}/src/timeline.py`, 'ffmpeg -y -i final_frames/o_%04d.jpg final.mp4', 'nvidia-smi --query-gpu=memory.used --format=csv,noheader', 'ls frames | wc -l']) assert.deepEqual(asked(cmd), [null, 0], cmd);
-  assert.match(asked('rm -rf C:/x && blender -b x.blend')[0], /./); // a refused command is refused for itself, not sent to the card
-  // A running process on the card, from the command line Windows lists for it.
-  for (const cmd of ['"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup -P C:/code/ForgeAi/output/agent-jobs/fs-1210-auto-3/src/build_and_render.py -- --out C:/code/ForgeAi/output/agent-jobs/fs-1210-auto-3/test1',
-    '"C:\Program Files\Docker\Docker\resources\bin\docker.exe" exec forgeai-narrative python3 /forgeai/.claude/skills/forge-short/tools/voice.py /forgeai/output/agent-jobs/fs-1210-auto-3/voice/request.json',
-    'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe --background scene.blend --python x.py']) assert.equal(heavyProcess(cmd), true, cmd);
-  for (const cmd of ['"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"', '"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" C:\Users\Lava\Desktop\scene.blend',
-    '"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --factory-startup', 'ffmpeg -y -i a.mp4 -b:v 5M b.mp4', '"C:\Program Files\Docker\Docker\resources\bin\docker.exe" exec forgeai-narrative ffmpeg -y -i x.wav y.wav', '', null]) {
-    assert.equal(heavyProcess(cmd), false, String(cmd));
-  }
+  const heavy = (cmd) => { let h = false; const why = bash(cmd, { ...deps(files), onHeavy: () => { h = true; } }); return [why, h]; };
+  for (const cmd of [`${BLENDER} -b --factory-startup -P ${JOB}/src/build_and_render.py`, 'blender -b --factory-startup -P src/build_and_render.py', REAL_VOICE, `python ${runner}`]) assert.deepEqual(heavy(cmd), [null, true], cmd);
+  for (const cmd of [`python ${JOB}/src/timeline.py`, 'ffmpeg -y -i final_frames/o_%04d.jpg final.mp4', 'nvidia-smi --query-gpu=memory.used --format=csv,noheader', 'ls frames | wc -l']) assert.deepEqual(heavy(cmd), [null, false], cmd);
+  assert.match(heavy('blender -b -P src/a.py > log.txt 2>&1 &')[0], /background with &/);
+  assert.deepEqual(heavy('blender -b -P src/a.py > log.txt 2>&1 && ls'), [null, true], '&& and 2>&1 are not a background &');
+  const [why, h] = heavy('rm -rf C:/x && blender -b x.blend'); assert.ok(why && !h, 'a refused command is refused, not wrapped');
 });
 
-test('the card gate: free at once, waits for another video, then refuses; own processes, stale claims and voice jobs do not count', () => {
+test('as a process: a card command comes back wrapped in the line, with the command intact; others come back unchanged', () => {
+  const cmd = `MSYS_NO_PATHCONV=1 docker exec forgeai-narrative python3 /forgeai/.claude/skills/forge-short/tools/voice.py /forgeai/output/agent-jobs/fs-1121-bee/voice/request.json 2>&1 | tail -15`;
+  const r = hook({ tool_name: 'Bash', tool_input: { command: cmd, description: 'voice' } });
+  assert.equal(r.status, 0);
+  const out = JSON.parse(r.stdout).hookSpecificOutput;
+  assert.equal(out.permissionDecision, 'allow'); assert.equal(out.updatedInput.description, 'voice');
+  const m = out.updatedInput.command.match(/^node '([^']+card\.js)' '([^']+)' (fs-1121-bee) ([A-Za-z0-9_-]+)$/);
+  assert.ok(m, out.updatedInput.command); assert.equal(m[2], scratch.replace(/\\/g, '/'));
+  assert.equal(Buffer.from(m[4], 'base64url').toString('utf8'), cmd);
+  assert.equal(hook({ tool_name: 'Bash', tool_input: { command: 'date' } }).stdout, '');
+});
+
+test('the card line: the oldest live entry holds it; dead and too old entries do not; the front place for the dashboard', async () => {
   const q = fs.mkdtempSync(path.join(scratch, 'card-'));
-  const me = { ...policy, jobId: 'fs-1210-me', rootPid: 100 };
-  const record = (id, body) => fs.writeFileSync(path.join(q, `${id}.json`), typeof body === 'string' ? body : JSON.stringify({ id, ...body }));
-  const OTHER_BLENDER = '"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup -P C:/code/ForgeAi/output/agent-jobs/fs-1210-other/src/build_and_render.py';
-  const run = (rows, waitMs) => {
-    let t = Date.now(); let slept = 0; let looked = 0;
-    const why = cardGate(me, q, { list: () => { looked += 1; return rows; }, now: () => t, sleep: (ms) => { slept += ms; t += ms; }, ...(waitMs === undefined ? {} : { waitMs }) });
-    return { why, slept, looked, claim: fs.existsSync(path.join(q, 'fs-1210-me.card')) };
-  };
-  record('fs-1210-me', { state: 'running' }); record('fs-1210-done', { state: 'done' });
-  let r = run([[500, 1, OTHER_BLENDER]]);
-  assert.deepEqual([r.why, r.looked, r.slept], [null, 0, 0], 'no other video running: at once, without even listing processes');
-  record('fs-1210-other', { state: 'running' });
-  r = run([[500, 1, OTHER_BLENDER]]);
-  assert.match(r.why, /the graphics card is busy with another video \(fs-1210-other\).*give exactly this command again/);
-  assert.ok(r.slept >= 150_000, 'it waited first'); assert.equal(r.claim, false, 'a refused command leaves no claim');
-  // Its own processes (below its root, or of its own job folder) are not another video.
-  r = run([[100, 1, 'claude'], [101, 100, '"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b -P C:/x/y.py'], [600, 1, OTHER_BLENDER.replace(/fs-1210-other/g, 'fs-1210-me')]]);
-  assert.equal(r.why, null); assert.equal(r.claim, true, 'let through: the claim stays until its own process shows');
-  fs.rmSync(path.join(q, 'fs-1210-me.card'));
-  // A fresh claim of the other video holds the card; a stale one does not.
-  fs.writeFileSync(path.join(q, 'fs-1210-other.card'), '');
-  assert.match(run([], 5000).why, /busy with another video \(fs-1210-other\)/);
-  const old = (Date.now() - 60_000) / 1000; fs.utimesSync(path.join(q, 'fs-1210-other.card'), old, old);
-  assert.equal(run([]).why, null); fs.rmSync(path.join(q, 'fs-1210-me.card'));
-  // An unreadable record counts as a running video; a voice job's record does not (the queue never runs one beside a video).
-  record('fs-1210-other', { state: 'done' }); record('fs-1210-broken', '{ not json');
-  assert.match(run([[700, 1, REAL_VOICE]], 5000).why, /busy with another video \(fs-1121-bee\)/);
-  record('fs-1210-broken', { state: 'running', kind: 'revoice' });
-  r = run([[700, 1, REAL_VOICE]]);
-  assert.deepEqual([r.why, r.looked], [null, 0]);
+  const mine = join(q, 'fs-1-a', { pid: process.pid, at: 1000 });
+  join(q, 'fs-1-dead', { pid: 999999, at: 500 }); // its process is gone (a killed session)
+  join(q, 'fs-1-b', { pid: process.pid, at: 2000 });
+  assert.deepEqual(line(q).map((e) => e.owner), ['fs-1-a', 'fs-1-b']); assert.equal(fs.readdirSync(path.join(q, '_card')).length, 2, 'the dead entry is removed');
+  join(q, 'fs-1-dash', { pid: process.pid, at: 0 }); assert.equal(line(q)[0].owner, 'fs-1-dash');
+  assert.deepEqual(line(q, { now: () => Date.now() + 5 * 60 * 60 * 1000 }).length, 0, 'older than a whole session: dead whatever its process number');
+  // Waiting: refused with the holder's name after the wait; the waiter leaves no entry behind.
+  leave(q, mine); join(q, 'fs-1-a', { pid: process.pid, at: 1000 }); // the look above removed them all
+  let t = Date.now(); const r = await waitTurn(q, 'fs-1-c', { waitMs: 10_000, now: () => t, wait: async (ms) => { t += ms; } });
+  assert.deepEqual(r, { name: null, busy: 'fs-1-a' }); assert.ok(!line(q).some((e) => e.owner === 'fs-1-c'));
+  fs.rmSync(q, { recursive: true, force: true });
+});
+
+test('the card line for real: two wrapped commands that come at the same moment run one after the other, each with its exit code', async () => {
+  const { spawn } = await import('node:child_process');
+  const q = fs.mkdtempSync(path.join(scratch, 'card-run-'));
+  const log = path.join(q, 'log.txt').replace(/\\/g, '/');
+  const card = path.resolve(path.dirname(guardFile), 'card.js');
+  const run = (id, code) => new Promise((resolve) => {
+    const cmd = `echo start-${id} >> '${log}'; sleep 1; echo end-${id} >> '${log}'; exit ${code}`;
+    spawn(process.execPath, [card, q, id, Buffer.from(cmd).toString('base64url')], { stdio: 'ignore' }).on('close', resolve);
+  });
+  assert.deepEqual(await Promise.all([run('fs-1-a', 3), run('fs-1-b', 0)]), [3, 0]);
+  assert.match(fs.readFileSync(log, 'utf8').trim().split(/\s+/).join(' '), /^start-(\S+) end-\1 start-(\S+) end-\2$/, 'never both on the card at once');
+  assert.equal(line(q).length, 0, 'both left the line');
   fs.rmSync(q, { recursive: true, force: true });
 });

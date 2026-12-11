@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { encodeCommand } from './card.js';
 
 const slash = (p) => String(p).replace(/\\/g, '/');
 const low = (p) => slash(p).toLowerCase();
@@ -318,70 +319,28 @@ function checkBash(command, policy, deps) {
     if (why) return `${f.p.replace(policy.jobDir, '.')}: ${why}`;
   }
   if (/\b(?:python3?|py)\b\s+(?:-[A-Za-z]*c\b)/.test(text)) { const why = scanScriptText(text, policy); if (why) return `inline python: ${why}`; }
-  // Last, and only for a command that is allowed: its turn on the graphics card (see cardGate).
-  if (heavyCommand(segments, [...bodies, ...scripts.map((f) => f.text)])) return deps.card?.(policy) ?? null;
+  // Last, and only for a command that is allowed: it puts work on the graphics card, so it runs inside the card's line (card.js).
+  if (heavyCommand(segments, [...bodies, ...scripts.map((f) => f.text)])) {
+    // Its turn ends when the command returns: work sent to the background with & would keep the card after that.
+    if (/(?:^|[^&<>|])&(?![&>])/.test(text)) return 'a command for the graphics card may not send work to the background with &: its turn on the card would end while the work goes on. Run it without &, or use the background option of the Bash tool';
+    deps.onHeavy?.();
+  }
   return null;
 }
 
 // ---- the graphics card: two videos take turns ---------------------------------------------------------------------------------------
-// With two videos in the making at once (TWO_AT_ONCE in jobs.js) the queue no longer keeps them off the one graphics card, so the fence does:
-// a command that puts work on the card (Blender in the background, a voice take, a job script that starts Blender) is let through only while
-// no other video's work is on it. It waits a while for the card, then refuses with words that tell the author to give the same command again.
-// While only one video is in the making it looks at nothing and changes nothing. claude-max · claude-fable-5-2 · 2026-12-10.
-// ponytail: the turn is taken per command, by looking at the process list. Not seen: a job script that starts Blender minutes after it was let
-// through, and a voice take that goes on inside the container after its session ended. If that ever bites, give the card a real lock that the
-// commands themselves hold (a wrapper around Blender and voice.py).
-const CARD_WAIT_MS = 150_000; // well under the hook's own limit (cli.js buildSettings): a hook that runs out of time lets the call through
-const CARD_POLL_MS = 4000;
-const CLAIM_MS = 15_000; // from "let through" until the command's own process can be seen in the process list
-const HEAVY_PROCESS = /blender(?:\.exe)?[\\"']*\s(?:[^|;&\n]*\s)?(?:-b|--background)(?![\w-])|docker(?:\.exe)?[\\"']*\s+exec\s[^|;&\n]*voice\.py/;
-/** A running process that is on the card, told from its command line: Blender in the background (never the owner's open Blender window) or a voice take. */
-export const heavyProcess = (commandLine) => HEAVY_PROCESS.test(low(commandLine ?? ''));
+// With two videos in the making at once (TWO_AT_ONCE in jobs.js) the queue no longer keeps them off the one graphics card. Every command that
+// puts work on it (Blender, a voice take, a job script or a heredoc that starts Blender) is given back to the CLI wrapped in card.js, which
+// holds the card for exactly as long as the command runs. One video alone simply always finds the card free. claude-max · 2026-12-10/11.
+export const CARD_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'card.js');
+/** The command as it really runs: inside the card's line. */
+export const wrapForCard = (command, policy, queueDir, node = 'node') => `${node} '${slash(CARD_FILE)}' '${slash(queueDir)}' ${policy.jobId} ${encodeCommand(command)}`;
 const startsBlender = (text) => /blender/i.test(text) && /\bsubprocess\b|\bPopen\b|os\.(?:system|spawn|exec|popen)/.test(text);
 /** Does this command put work on the card? Blender, a voice take, or a program (a job script, a heredoc) that starts Blender itself. */
 export function heavyCommand(segments, texts = []) {
   return segments.some((seg) => { const { verb, args } = verbOf(seg); return verb === 'blender' || (verb === 'docker' && args.some((a) => /voice\.py$/i.test(a))); })
     || texts.some(startsBlender);
 }
-const sleepSync = (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
-
-/** The card's gate for one heavy command of this job. Returns null when the card is this job's now, or the reason it is not (after waiting). */
-export function cardGate(policy, queueDir, { list = listProcesses, now = Date.now, sleep = sleepSync, waitMs = CARD_WAIT_MS } = {}) {
-  const claim = (id) => path.join(queueDir, `${id}.card`);
-  const drop = () => { try { fs.unlinkSync(claim(policy.jobId)); } catch { /* none */ } };
-  const tag = `/agent-jobs/${policy.jobId.toLowerCase()}/`;
-  // Another video in the making: a job record beside the policy file that says "running" and is not a voice job (the queue runs those alone).
-  // A record that cannot be read counts: closed, not open.
-  const others = () => fs.readdirSync(queueDir).filter((f) => /^[^.]+\.json$/.test(f) && f !== `${policy.jobId}.json`)
-    .filter((f) => { try { const j = JSON.parse(fs.readFileSync(path.join(queueDir, f), 'utf8')); return j.state === 'running' && j.kind !== 'revoice'; } catch { return true; } })
-    .map((f) => f.slice(0, -5));
-  // Who has the card: a job that was let through a moment ago, or whoever owns a heavy process that is not this session's own.
-  const holder = (ids) => {
-    const claimed = ids.find((id) => { try { return now() - fs.statSync(claim(id)).mtimeMs < CLAIM_MS; } catch { return false; } });
-    if (claimed) return claimed;
-    const rows = list(); const own = descendantsOf(policy.rootPid, rows);
-    const busy = rows.find(([pid, , cmd]) => heavyProcess(cmd) && !own.has(pid) && !low(cmd).includes(tag));
-    return busy ? (low(busy[2]).match(/\/agent-jobs\/([^/\s"']+)\//)?.[1] ?? `process ${busy[0]}`) : null;
-  };
-  const until = now() + waitMs;
-  try {
-    for (;;) {
-      const ids = others();
-      if (!ids.length) return null;
-      fs.writeFileSync(claim(policy.jobId), ''); // said first, looked second: of two that ask in the same moment at least one sees the other
-      let who = holder(ids);
-      if (!who) { sleep(1500); who = holder(ids); } // free on two looks: the gap between two Blender runs of one command is not "free"
-      if (!who) return null; // the claim stays for the moment until this command's own process can be seen
-      drop();
-      if (now() >= until) return `the graphics card is busy with another video (${who}). Two videos are made at once and take turns on the card: this is normal and clears by itself, usually within a few minutes. Wait about a minute, or do work that needs no card, then give exactly this command again. Do not change the command to get around it, do not render on the processor instead, and do not stop any process`;
-      sleep(CARD_POLL_MS + Math.random() * 2000);
-    }
-  } catch (error) {
-    drop();
-    return `the graphics card could not be checked (${String(error?.message ?? error).slice(0, 160)}). Wait a minute and give exactly this command again`;
-  }
-}
-
 // ---- the other tools -----------------------------------------------------------------------------------------------------------
 const PRIVATE_HOST = /^(?:localhost|.*\.local|.*\.internal|.*\.lan|host\.docker\.internal|0\.0\.0\.0|127\.[\d.]+|10\.[\d.]+|192\.168\.[\d.]+|172\.(?:1[6-9]|2\d|3[01])\.[\d.]+|169\.254\.[\d.]+|\[?::1?\]?|[^.]+)$/i;
 export function checkUrl(url) {
@@ -437,11 +396,9 @@ export function descendantsOf(rootPid, rows) {
   while (todo.length) { for (const k of kids.get(todo.pop()) ?? []) if (!found.has(k) && k !== rootPid) { found.add(k); todo.push(k); } }
   return found;
 }
-/** `queueDir`: the folder of the job records and policy files (the hook is given a policy file in it); without it the card is not gated. */
-export function defaultDeps(queueDir = null) {
+export function defaultDeps() {
   let cache = null;
   return {
-    card: (policy) => (queueDir ? cardGate(policy, queueDir) : null),
     readFile: (p) => fs.readFileSync(p, 'utf8'),
     ownDescendants: (policy) => { if (!cache) { try { cache = descendantsOf(policy.rootPid, listProcesses()); } catch { cache = new Set(); } } return cache; },
     escapesByLink: (p, policy) => {
@@ -457,8 +414,11 @@ async function main() {
     const policy = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
     let raw = ''; for await (const chunk of process.stdin) raw += chunk;
     const input = JSON.parse(raw);
-    const why = decide(input, policy, defaultDeps(path.dirname(path.resolve(process.argv[2]))));
+    let heavy = false;
+    const why = decide(input, policy, { ...defaultDeps(), onHeavy: () => { heavy = true; } });
     if (why) refuse(why);
+    // A command for the graphics card goes back to the CLI wrapped in the card's line (the queue folder is where the policy file is).
+    if (heavy) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', updatedInput: { ...input.tool_input, command: wrapForCard(input.tool_input.command, policy, path.dirname(path.resolve(process.argv[2]))) } } }));
     process.exit(0);
   } catch (error) { refuse(`The forge-short fence could not check this call (${error?.message ?? error}); refusing.`); }
 }
