@@ -355,7 +355,9 @@ Rules for every shape:
   each): use one, at most two, of them in a scene.
 - Keep the person 1 unit tall at the origin. Each set has a root that may scale or move around the person, and a rig
   (lights, a big emissive backdrop sphere) that does not. Park unused sets 30,000 units below. Then only transforms
-  change per frame, and every frame renders alone in any process.
+  change per frame, and every frame renders alone in any process. Three things besides transforms may also be set
+  in `pose(t)`, always as a function of the time: the camera's lens, focus distance and aperture (as
+  `example-shrink` does), and, at a cut only, the sun's energy (see "The look").
 - **The look (owner, 2026-12-11: "Good, keep the look").** Every what-if video has three things: a warm low sun with
   a cool fill, haze that grows with distance, and a camera that keeps moving. Only these three; the sets, shots,
   people and story stay our own. The test that set the values: `output/agent-jobs/fs-1210-look-test-for-owner`
@@ -364,7 +366,9 @@ Rules for every shape:
   the haze density and the area and point light watts are given per unit.
   - **Sun.** One sun object for the whole video: 21° above the horizon, energy 3.0, colour (1.00, 0.58, 0.28),
     angle 2°. It reaches the face from the side or the side-front; a sun straight behind the person leaves the face
-    black. `pose(t)` may turn it at a cut to fit the next set, never during a shot. Indoors, walls, floor and roof
+    black. A sun lights everything wherever it stands, so parking a set does not switch it off: `pose(t)` sets the
+    sun's rotation AND its energy for every shot, at the cut and never during a shot. Energy 0 on a set whose own
+    key takes over (a night set, space, a cutaway with its own light), 3.0 everywhere else. Indoors, walls, floor and roof
     at least 0.25 units thick with overlapping corners, and a window or a door where the sun must come in, or the
     sun and the lit haze leak through.
   - **Cool fill.** Disk area lights in each set's rig, shadows off, colour (0.38, 0.48, 1.00), specular 0.35, so
@@ -382,7 +386,8 @@ Rules for every shape:
     things clearly paler than the middle, the person at full colour and contrast. The test stills at 0.020 to 0.027
     in metres were pale all over. EEVEE: `use_volumetric_shadows` on, `volumetric_start` 0.1, `volumetric_end` just
     past the farthest thing in view, `volumetric_samples` 48, `volumetric_tile_size` "8".
-  - **Sky and colour.** Outdoors a real evening sky, `library.hdri(scene, "qwantani_dusk_2_puresky", strength=0.25,
+  - **Sky and colour.** Outdoors a real evening sky (leave the rig's emissive backdrop sphere out of a set that
+    shows the sky: the sphere surrounds the camera and hides it), `library.hdri(scene, "qwantani_dusk_2_puresky", strength=0.25,
     visible=True)` (its default hides the sky behind one flat colour; 0.55 flattened the shadows, 0.12 made faces
     dark). AgX, look "AgX - Medium High Contrast", exposure +0.10 (+0.40 washed the walls white).
   - **Where it does not fit.** A dark or neon set (space, a night street) stays dark: its key is then a warm low light
@@ -399,12 +404,17 @@ Rules for every shape:
     may be a cut when a move would pass through a wall.
   - **Render cost.** The test (one whole home live, the haze, a person with three modifiers every frame) took 1.4 to
     2.6 s a frame, 2 s on average, at 16 samples with ray tracing off; one process used 16.8 GB of memory and 7.3 GB
-    of the card, so it ran alone (SKILL.md section 9). With parked sets it is lighter, but measure: in the ten-frame
-    test aim for 2.5 s a frame or less, 4 s at most. If slower or over section 9's memory limits, lower the volume
+    of the card, so it ran alone (SKILL.md section 9). Parked sets leave the view but stay loaded, so the whole video
+    is one scene: measure it assembled, at full size, on frames of the heaviest shots (the biggest set, the crowd,
+    the thickest haze), not the first set alone. Aim for 2.5 s a frame or less, 4 s at most, and judge memory by
+    the peak against section 9's limits before you start more than one Blender process; when one process is
+    already too heavy, simplify geometry and textures first. If slower or over section 9's memory limits, lower the volume
     samples to 24 to 32, raise the volume tile size to "16", make the far things simpler, in that order, and measure
     again. If the haze or the shadows flicker in two frames side by side from the fastest move, make the box smaller
     or raise the volume samples.
-  - In the making-of: the final sun, fill, bounce, haze and exposure values, and each one you changed, with why.
+  - In the making-of: the final sun, fill, bounce, haze and exposure values, and each one you changed, with why;
+    and the longest camera hold, measured on the path `pose(t)` gives (frames where the camera moves less than 0.2%
+    of its distance to the subject), with its start and end second.
 - In the making-of, list per shot the framing size (wide / full / waist-up / close / point of view / cutaway) and
   the `react_person` pose and face name.
 - Show the person's face or the action from the side. A shot with the person's back to the camera was the weakest
@@ -483,8 +493,9 @@ Rules for every shape:
 - If the idea has an inside or a mechanism, how many cutaways (2 to 4)?
 - Is there a point-of-view shot of "your" hands, arms or feet when the change shows there?
 - In the last 2 s, is the cost on the body with the person at 30% of the frame height or more?
-- The look: in which shots do you see a warm lit side, cool shadows and haze that grows with distance? Is a face
-  too dark or the picture too pale anywhere? Does the camera stand still for more than 0.5 s anywhere?
+- The look (not on a dark set or a cutaway with its own light): in which shots do you see a warm lit side, cool
+  shadows and haze that grows with distance? Is a face too dark or the picture too pale anywhere? The making-of
+  gives the longest camera hold and its seconds: look at frames around it. Is it over 0.5 s?
 - Against the day's other videos: is the script shape, person, set palette and ending kind different?
 - Does the title hold back the answer? Do two or more of the last four draft titles start with "What If", and if so,
   does this one not?
