@@ -60,7 +60,7 @@ if (/as the REVIEWER/.test(prompt)) {
     write(`review/review-r${round}.json`, JSON.stringify({ verdict: 'fix', strips, fixes: [{ second: '3', problem: 'old', change: 'A fix from before the limit.' }] }));
     write('rcap.flag'); stop("You've hit your session limit · resets 9pm (Asia/Tokyo)");
   }
-  if (!/noverdict/.test(asked) && !(/stale/.test(asked) && round > 1)) write(`review/review-r${round}.json`, JSON.stringify(/(fixme|stale)/.test(asked) && round === 1 ? { verdict: 'fix', first_second: 'a far figure', weakest_second: '9 s', strips, fixes: [{ second: '0 to 1', problem: 'The figure is small.', change: 'Move the camera closer in shot 1.' }, { second: '9', problem: 'x' }] } : { verdict: 'pass', first_second: 'an eye in a palm', weakest_second: '14 s', strips, fixes: [] }));
+  if (!/noverdict/.test(asked) && !(/stale/.test(asked) && round > 1)) write(`review/review-r${round}.json`, JSON.stringify(/(fixme|stale)/.test(asked) && round === 1 ? { verdict: 'fix', first_second: 'a far figure', weakest_second: '9 s', strips, fixes: [{ second: '0 to 1', problem: 'The figure is small.', change: 'Move the camera closer in shot 1.' }, { second: '9', problem: 'x' }] } : { verdict: 'pass', opening_strange: 'an eye in a palm', first_second: 'an eye in a palm', weakest_second: '14 s', strips, fixes: [] }));
   done('Verdict written.');
 }
 // The builder reopened after the review: it makes the draft (and nothing is built again).

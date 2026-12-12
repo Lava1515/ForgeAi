@@ -73,10 +73,9 @@ def action_kind(word):
 
 
 def sentence_of(timing, t):
-    for s in timing.get("sentences", []):
-        if s["start"] - 0.25 <= t <= s["end"] + 0.25:
-            return s
-    return None
+    """The sentence spoken at t; between sentences, the one within 0.25 s (the one that really holds t wins)."""
+    near = [s for s in timing.get("sentences", []) if s["start"] - 0.25 <= t <= s["end"] + 0.25]
+    return next((s for s in near if s["start"] <= t <= s["end"]), near[0] if near else None)
 
 
 def blackout_window(b, timing, end):
