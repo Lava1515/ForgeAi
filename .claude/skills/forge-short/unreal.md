@@ -132,10 +132,14 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   2. In a full-body shot the person is at least 30% of the frame height. A smaller figure is allowed once, as a
      scale reveal.
   3. Frame 0 shows the changed body part close up, or the face already mid-reaction. Never a person standing neutral.
+     While one of the six is recognisable in frame, the shot is chest-up or wider (their limits below): open on a
+     change that reads at that size or a face already reacting; get tighter detail from a separate point-of-view,
+     prop or mechanism insert that does not show their neck or face seams.
      The strange thing fills at least a third of the frame height in frame 0 and is still there at 0.5 s and 1 s; the
      head is not cut off by the frame edge; frame 0 is never black, a fade or an empty set. (Later in the video,
      when the voice says the screen or the world goes black, dark or out, the picture really goes black on that word:
-     at least 0.3 s at under 5% brightness, then back; a dim or a cut away does not count. Seen in fs-1212-auto,
+     at least 0.3 s at under 5% brightness in the FINAL composite, captions and counter included (they go dark with
+     the picture and come back with it); a dim or a cut away does not count. Seen in fs-1212-auto,
      "everything goes black" with a picture only dimmed.) Look at frames 0, 15 and
      30 on their own before the final encode and redo the opening shot if it fails. Why (Analytics, 2026-12-01): only
      28 to 54% of viewers stay past the first second, and no video under 45% got a second push. Palm eyes (an eye
@@ -170,8 +174,9 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
      sitting (use `sit_person`), lying (build the person lying on the surface) or running. Seen in 8 of 10 videos of
      2026-12-11 and 12: the same bent-knee squat with open hands for freezing, lifting, refusing a hug and floating.
   Helpers (all in `library.py`, pure functions of their arguments, call them every frame): `react_person(root, pose,
-  amount, to, blend, face, face_amount, hands, head_yaw)` with `pose` and `to` from `REACTIONS` (stand, flinch,
-  cover_face, grab, reach, crouch, brace, stagger, fall_back, look_at_hands, clutch_chest, clutch_head, shiver),
+  amount, to, blend, face, face_amount, hands, head_yaw)` with `pose` and `to` from `library.REACTIONS` (the full list;
+  today stand, flinch, cover_face, grab, reach, crouch, brace, stagger, fall_back, look_at_hands, clutch_chest,
+  clutch_head, shiver, facepalm, hand_to_mouth, think, shrug),
   `face` from `FACES` (neutral, gasp, wince, scream, eyes_shut, smile, worried; smile and worried show only on
   `person_max`, `person_maya`, `person_ruby`, `person_lena`, `person_dana`, `person_adam`, the background people stay
   neutral for them), `hands` from `HANDS` (relaxed, fist, spread, claw; those six have no finger bones, their hands
@@ -179,8 +184,8 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   looking down at the hands (pair it with "look_at_hands" or any pose that holds the hands in front); call
   `pov_hands_off(root)` in every frame of the other shots, or the six stay headless (an older person stays bald).
   On the six keep `look_down_deg` at 65 or less: steeper looks into the open collar. Example, a flinch that turns
-  into covering the face on the word "flash":
-  `library.react_person(you, "flinch", to="cover_face", blend=ease((t - t_flash) / 0.25), face="gasp")`
+  into clutching the chest on the word "flash":
+  `library.react_person(you, "flinch", to="clutch_chest", blend=ease((t - t_flash) / 0.25), face="gasp")`
   Faces of the six (test video, 2026-12-08):
   - One face at a time, never two mixed. A face's paint comes on as `face_amount` passes 0.25 to 0.45 (below that
     only the shape moves a little): hold a face at 0.5 or more (1 is the full expression) and animate into it from
@@ -188,13 +193,15 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   - Shut eyes on top of another face are fine. `react_person` resets every face key, so after that frame's call:
     `head = next(o for o in library.parts(you).values() if o.get("face_keys"))`, then
     `head.data.shape_keys.key_blocks["eyes_shut"].value = 1`.
-  - Faces read best in close, medium and full shots. In an extreme close-up from below an open mouth shows rough
-    teeth: film an open mouth from the front or slightly above.
+  - Faces read best in medium and full shots (on the six never closer than chest-up, see below). Film an open
+    mouth from the front or slightly above.
   - **Arms on the six stay below the shoulder (2026-12-12).** Their shirt, skin and jeans are one surface: a hand
     raised above the shoulder tears the sleeve and the armpit (Max, Maya, Dana, and Ruby even after the 2026-12-12
     rig fixes). No hands above the head, no arms up in a cheer, no crossed arms seen from the front (the hands sink
     into the chest), no hands at the neck. Nothing closer than chest-up on them: the neck join and the face paint
-    show seams. These six are to be replaced (owner, 2026-12-12); until then, write shots that fit these limits.
+    show seams. On the six this rules out `cover_face`, `clutch_head` and `facepalm` (their upper arms go up), and
+    the limits hold for both poses of a blend and every frame between them. These six are to be replaced (owner,
+    2026-12-12); until then, write shots that fit these limits.
   Recoil, tilt and tumble still come from rotating the pivot empty (the fall poses only shape the body); the camera
   pushes in at the worst moments.
 - **Not one small place.** 6 to 10 sets for 30 s (2026-11-26; was 8 to 12; for 60 s, 12 to 20 proportionally), a new
@@ -257,9 +264,11 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   any room, and the reviewer had to ask for it darker. Write the two lines next to each other in plan/PLAN.md (in
   MAKING-OF.md when there is no plan), with one line on how the second answers the first, and mark the shot before
   the loop return "payoff" in the shot list, with what it shows.
-- **Loop with the picture, not the words.** After the payoff line, the last shot returns to frame 0's camera, pose
-  and counter value (if there is one) in about one second, so the video restarts cleanly. The last frame matches
-  frame 0: the same set, camera, pose, face, props and counter value. Put the two frames side by side before the
+- **Loop with the picture, not the words.** After the payoff line, the last shot returns to frame 0's camera and
+  pose in about one second, so the video restarts cleanly. The counter (if there is one) does not travel with it:
+  mark the first frame of the loop shot; the payoff value stays through the frame before it, and frame 0's value is
+  shown from that first loop frame to the end. The last frame matches frame 0: the same set, camera, pose, face,
+  props and counter value. Put the two frames side by side before the
   encode; anything that differs is a jump on the rewind.
 - **Voice (owner, 2026-12-09: "keep Leo for now"):** `man-young` (named Leo on the Voices page) on every video of
   this route, also on Auto; the 2026-11-26 rule "another voice for about one video in three" is gone. Why: all 8
@@ -392,9 +401,10 @@ Rules for every shape:
   turned Lena to latex from head to toe, fs-1211-auto-2 turned Max grey clay).
 - Bystanders and crowds are the background people (the older library models: `person_adult_f_01..03`,
   `person_adult_m_01..03`; CC0; `pose_person` only swings limbs and is enough for them). **Casting (owner,
-  2026-12-12):** a mother, father, grandparent, teacher or boss is `person_old_f_01` (older woman) or
-  `person_old_m_01` (older man), never a `person_adult_*` (a young woman played Max's mom in fs-1211-auto-5). A
-  worker in work clothes is `person_worker_m_01`. Friends, strangers and crowds are `person_adult_*`. Dress each once: `library.dress_person(p, top="red", bottom="black")`
+  2026-12-12):** parents and elders (mother, father, grandparents, any old person) and a teacher or boss are
+  `person_old_f_01` (older woman) or `person_old_m_01` (older man), never a `person_adult_*` (a young woman played
+  Max's mom in fs-1211-auto-5); this rule wins over the ones after it. A worker in work clothes is
+  `person_worker_m_01`. Friends, strangers and crowds are `person_adult_*`. Dress each once: `library.dress_person(p, top="red", bottom="black")`
   (names in `library.OUTFIT_COLOURS`, or an (r, g, b); 2026-12-01). The six are heavy (about 1 million polygons
   each): use one, at most two, of them in a scene.
   **Bystanders move (2026-12-11).** Every bystander in view walks, turns the head or reacts to "you" in every shot;
@@ -403,11 +413,14 @@ Rules for every shape:
   or other person.
 - **Contact (2026-12-11).** A person never passes through furniture, a wall, a car or another person (water entered on purpose breaks its
   surface visibly: a ring, splash or foam, never a clean slice); a hand
-  that touches a thing stops on its surface; sitting means the hips on the seat, not hovering or sunk in it: seat
-anyone with `library.sit_person(p, seat_height, seat_front)` every frame instead of `react_person` (it puts the hips
-on the seat top and the palms on the thighs; never call `idle_person` after it), and build the seat first. Never fake
-sitting with `crouch`. A person lying down lies ON the bed, floor or rug: its lowest point at the surface, nothing
-under it (in fs-1212-auto Adam sank into the mattress, in fs-1211-auto-6 Lena's head went through the floor). In
+    that touches a thing stops on its surface; sitting means the hips on the seat, not hovering or sunk in it. Build
+  the seat first, then, while seated, call `library.sit_person(p, seat_height, seat_front, face=..., head_yaw=...)`
+  every frame as the ONLY body-pose helper (no `react_person`, no `pose_person`, never `idle_person` after it; a
+  seated bystander counts as moving through its `face` and `head_yaw`). `seat_height` is the seat top above the
+  root's floor and `seat_front` the signed forward distance from the root to the seat's front edge, both in scene
+  units; it puts the hips on the seat top and the palms on the thighs. Never fake sitting with `crouch`. A person
+  lying down lies ON the bed, floor or rug: its lowest point at the surface, nothing under it (in fs-1212-auto Adam
+  sank into the mattress, in fs-1211-auto-6 Lena's head went through the floor). In
   fs-1211-auto at 0:02.8 and 0:23.8 to 0:26.5 bodies went through furniture and each other. In every shot where a
   person touches or walks near something, look at a frame at its start, middle and end before the full render.
 - Keep the person 1 unit tall at the origin. Each set has a root that may scale or move around the person, and a rig
@@ -487,9 +500,9 @@ under it (in fs-1212-auto Adam sank into the mattress, in fs-1211-auto-6 Lena's 
 - **The comparison picture (owner, 2026-12-10).** It starts and ends with the comparison sentence of "The script"
   as timed in `voice/timing.json` (about 3 to 5 s) and shows "you" doing the ordinary thing. It is a short
   likeness, not a new event in the story:
-  - The same person, looking as she or he looks at that moment of the story. Where the change shows on the body,
-    it stays visible; where it does not (a sense that is gone, a change inside), the reaction and the pose of the
-    cost picture carry over. Either way it never looks as if the change went away or a second change began.
+  - The same person, looking as she or he looks at that moment of the story: the existing change, or its
+    consequence, stays readable (where it does not show on the body, the face carries it). It never looks as if the
+    change went away or a second change began.
   - The same side of the frame as the cost picture before it. Its pose is its own: the ordinary action the words
     name, done (running for the bus means running; owner, 2026-12-12, after fs-1211-auto-4 held the cost picture's
     squat by a parked bus). What carries over is the change on the body, not the pose. The framing size differs
@@ -535,8 +548,8 @@ under it (in fs-1212-auto Adam sank into the mattress, in fs-1211-auto-6 Lena's 
   it and the first concrete cost before it. Does it come right after that cost, and does it make that cost easier
   to feel? Is it 10 to 16 words, from daily life, with no new change, rule or number? Does the story get worse
   again with the next sentence? With the sound off, does its picture read as a likeness (the same person, the
-  reaction and pose of the cost picture, the change still on the body where it shows there) and not as a second
-  change, and is there a clear change inside it by its third second? (Do not ask it for a new consequence: it is
+  change or its consequence still readable, the ordinary action named in the comparison shown in its own pose) and
+  not as a second change, and is there a clear change inside it by its third second? (Do not ask it for a new consequence: it is
   not meant to bring one.)
 - The numbers: list the spoken numbers and the counter's values. Redo each sum from its starting value. Does any
   disagree with the voice or the counter, or have no source? Does the voice say the counter's unit?
@@ -576,8 +589,11 @@ under it (in fs-1212-auto Adam sank into the mattress, in fs-1211-auto-6 Lena's 
   the frame of each spoken action, the start, middle and end frame of each contact, each effect, and both sides of
   each re-rendered join. Look at those finished frames (ask for any that are missing):
 - Does the last frame match frame 0 in set, camera, pose, face, props and counter (the two frames side by side)?
-- For each spoken action (push, hug, eat, brake ...): is it on screen in that shot? From the shot list: which named
-  pose is the main pose of two shots, and is `clutch_head` used more than once?
+- For each spoken action (push, hug, eat, brake ...): is it on screen in that shot? For each spoken impact (push,
+  slam, knock, fall, bump, hit): look at the start of the build-up, the contact and the end of the hold; is the
+  contact mid-frame, with at least 0.2 s before it and 0.35 s after it in the same shot? From the shot list
+  (comparison included): which named pose is the main pose of two shots, are `crouch`, `brace` and `stagger`
+  together the main pose of more than one shot, and is `clutch_head` used more than once?
 - At the listed contact frames: does a body pass through a thing or a person, or hover over a seat? Compare two
   frames of each bystander shot: does any bystander stand still? At each join: does the light or a material jump?
 - Is the Earth (or any known real thing) the real one? Does every number on screen match the spoken one, and does
