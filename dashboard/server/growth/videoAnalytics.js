@@ -10,6 +10,7 @@ const FIELDS = ['analytics_views', 'engaged_views', 'stayed_percent', 'retention
 // 3.5 s and 12.5 s, so each video also gets the share of its 3.5 s viewers who are still there at 9.5 s.
 const CURVE_FIELDS = ['watch_curve', 'kept_mid_percent'];
 const CURVE_REFRESH_DAYS = 7;    // an older video keeps the curve it has (the verdict is at 72 hours)
+const CURVE_TIMEOUT_MS = 8000;   // a slow curve request must not hold up the scan's plain numbers
 export const WATCH_LINES = { stayed: 50, watched: 76, kept: 75 };   // the three numbers a video is judged on at 72 hours
 
 export const hasAnalyticsScope = (channel) => String(channel?.token?.scope || '').split(' ').includes(ANALYTICS_SCOPE);
@@ -55,7 +56,7 @@ export async function fetchVideoAnalytics(bearer, { fetchFn = fetch, now = Date.
  * push the start above 1). watch_curve is every tenth point; kept_mid_percent compares 9.5 s with 3.5 s.
  */
 export function curveNumbers(points, durationS) {
-  if (!Array.isArray(points) || points.length !== 100) return {};
+  if (!Array.isArray(points) || points.length !== 100 || !points.every(Number.isFinite)) return {};   // a partial or broken curve gives no numbers
   const at = (sec) => points[Math.min(99, Math.max(0, Math.round((sec / durationS) * 100) - 1))];
   const from = durationS >= 12 ? at(3.5) : 0;
   return {
@@ -68,7 +69,7 @@ export function curveNumbers(points, durationS) {
 export function watchCheck(video, now = Date.now()) {
   const age = now - Date.parse(video?.published_at);
   const n = [video?.stayed_percent, video?.retention_percent, video?.kept_mid_percent];
-  if (!(age >= 72 * 3600 * 1000) || n.some((x) => typeof x !== 'number')) return null;
+  if (!(age >= 72 * 3600 * 1000) || !n.every(Number.isFinite)) return null;
   const check = { stayed: n[0] >= WATCH_LINES.stayed, watched: n[1] >= WATCH_LINES.watched, kept: n[2] >= WATCH_LINES.kept };
   return { ...check, clears: check.stayed && check.watched && check.kept };
 }
@@ -88,7 +89,7 @@ export async function addWatchCurves(bearer, byId, videos, previousVideos = [], 
         ids: 'channel==MINE', startDate: '2020-01-01', endDate: new Date(now).toISOString().slice(0, 10),
         metrics: 'audienceWatchRatio', dimensions: 'elapsedVideoTimeRatio', filters: `video==${v.video_id}`, sort: 'elapsedVideoTimeRatio',
       });
-      const res = await fetchFn(`${REPORTS}?${params}`, { headers: { Authorization: `Bearer ${bearer}` } });
+      const res = await fetchFn(`${REPORTS}?${params}`, { headers: { Authorization: `Bearer ${bearer}` }, signal: AbortSignal.timeout(CURVE_TIMEOUT_MS) });
       const data = await res.json().catch(() => ({}));
       if (res.ok && !data.error) Object.assign(byId[v.video_id], curveNumbers((data.rows || []).map((r) => Number(r[1])), Number(v.duration_s)));
     } catch { /* keep the previous scan's curve */ }
@@ -107,7 +108,8 @@ export function attachAnalytics(videos, byId, previousVideos = [], now = Date.no
     if (!src) return v;
     const add = {};
     for (const f of FIELDS) if (src[f] !== undefined) add[f] = src[f];
-    for (const f of CURVE_FIELDS) { const val = src[f] ?? old?.[f]; if (val !== undefined) add[f] = val; }
+    const curveSrc = src.watch_curve !== undefined ? src : old;   // the curve and its midpoint come from one scan, never mixed
+    for (const f of CURVE_FIELDS) if (curveSrc?.[f] !== undefined) add[f] = curveSrc[f];
     const out = { ...v, ...add };
     const check = watchCheck(out, now);
     return check ? { ...out, watch_check: check } : out;
