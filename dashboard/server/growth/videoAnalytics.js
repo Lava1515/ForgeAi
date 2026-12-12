@@ -8,9 +8,9 @@ const MIN_VIEWS = 50;   // under this the percentages are noise and are left nul
 const FIELDS = ['analytics_views', 'engaged_views', 'stayed_percent', 'retention_percent', 'avg_view_duration_s', 'subscribers_gained', 'shares'];
 // The drop-off curve (owner, 2026-12-12). On ForgeIf the videos watched under 76% lose their extra viewers between
 // 3.5 s and 12.5 s, so each video also gets the share of its 3.5 s viewers who are still there at 9.5 s.
-const CURVE_FIELDS = ['watch_curve', 'kept_mid_percent'];
-const CURVE_REFRESH_DAYS = 7;    // an older video keeps the curve it has (the verdict is at 72 hours)
-const CURVE_TIMEOUT_MS = 8000;   // a slow curve request must not hold up the scan's plain numbers
+const CURVE_FIELDS = ['watch_curve', 'kept_mid_percent', 'watch_curve_day'];   // read together, kept together
+const CURVE_REFRESH_DAYS = 7;    // a curve read when the video was this old is final and is not asked for again
+const CURVE_TIMEOUT_MS = 5000;   // a slow curve request must not hold up the scan's plain numbers (median 0.7 s, a few take over 6 s)
 export const WATCH_LINES = { stayed: 50, watched: 76, kept: 75 };   // the three numbers a video is judged on at 72 hours
 
 export const hasAnalyticsScope = (channel) => String(channel?.token?.scope || '').split(' ').includes(ANALYTICS_SCOPE);
@@ -65,24 +65,24 @@ export function curveNumbers(points, durationS) {
   };
 }
 
-/** Pure: the 72-hour verdict, or null while the video is younger or a number is missing. */
+/** Pure: the 72-hour verdict (with the date it was given), or null while the video is younger or a number is missing. */
 export function watchCheck(video, now = Date.now()) {
   const age = now - Date.parse(video?.published_at);
   const n = [video?.stayed_percent, video?.retention_percent, video?.kept_mid_percent];
   if (!(age >= 72 * 3600 * 1000) || !n.every(Number.isFinite)) return null;
   const check = { stayed: n[0] >= WATCH_LINES.stayed, watched: n[1] >= WATCH_LINES.watched, kept: n[2] >= WATCH_LINES.kept };
-  return { ...check, clears: check.stayed && check.watched && check.kept };
+  return { ...check, clears: check.stayed && check.watched && check.kept, at: new Date(now).toISOString().slice(0, 10) };
 }
 
 /**
  * Adds the curve numbers to byId (the result of fetchVideoAnalytics), one request per video: only for videos with
- * enough views that have no saved curve yet or are younger than 7 days. Never throws; a video whose request fails
- * keeps the curve of the previous scan.
+ * enough views whose saved curve was read before the video was 7 days old (or that have none). Never throws; a video
+ * whose request fails keeps the curve of the previous scan and is asked again on the next one.
  */
 export async function addWatchCurves(bearer, byId, videos, previousVideos = [], { fetchFn = fetch, now = Date.now() } = {}) {
   const before = new Map((Array.isArray(previousVideos) ? previousVideos : []).map((v) => [v?.video_id, v]));
   const need = (Array.isArray(videos) ? videos : []).filter((v) => byId?.[v.video_id]?.retention_percent != null
-    && (!before.get(v.video_id)?.watch_curve || now - Date.parse(v.published_at) < CURVE_REFRESH_DAYS * 24 * 3600 * 1000));
+    && !(before.get(v.video_id)?.watch_curve_day >= CURVE_REFRESH_DAYS));
   const one = async (v) => {
     try {
       const params = new URLSearchParams({
@@ -91,7 +91,9 @@ export async function addWatchCurves(bearer, byId, videos, previousVideos = [], 
       });
       const res = await fetchFn(`${REPORTS}?${params}`, { headers: { Authorization: `Bearer ${bearer}` }, signal: AbortSignal.timeout(CURVE_TIMEOUT_MS) });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && !data.error) Object.assign(byId[v.video_id], curveNumbers((data.rows || []).map((r) => Number(r[1])), Number(v.duration_s)));
+      if (!res.ok || data.error) return;
+      const nums = curveNumbers((data.rows || []).map((r) => r?.[1]), Number(v.duration_s));   // no Number(): a null sample must not become 0
+      if (nums.watch_curve) Object.assign(byId[v.video_id], nums, { watch_curve_day: Math.floor((now - Date.parse(v.published_at)) / (24 * 3600 * 1000)) || 0 });
     } catch { /* keep the previous scan's curve */ }
   };
   for (let i = 0; i < need.length; i += 10) await Promise.all(need.slice(i, i + 10).map(one));
@@ -109,9 +111,11 @@ export function attachAnalytics(videos, byId, previousVideos = [], now = Date.no
     const add = {};
     for (const f of FIELDS) if (src[f] !== undefined) add[f] = src[f];
     const curveSrc = src.watch_curve !== undefined ? src : old;   // the curve and its midpoint come from one scan, never mixed
-    for (const f of CURVE_FIELDS) if (curveSrc?.[f] !== undefined) add[f] = curveSrc[f];
+    if (curveSrc?.watch_curve !== undefined) for (const f of CURVE_FIELDS) add[f] = curveSrc[f] ?? null;
     const out = { ...v, ...add };
-    const check = watchCheck(out, now);
+    // The verdict is given once, on the first scan at 72 hours or later that has all three numbers, and then kept:
+    // the numbers keep moving, and a video must not become or stop being a hit in the middle of its follow-ups.
+    const check = old?.watch_check ?? watchCheck(out, now);
     return check ? { ...out, watch_check: check } : out;
   });
 }

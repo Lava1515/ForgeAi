@@ -88,9 +88,10 @@ before. The rules marked (2026-11-26) come from that study.
    prefer an idea without one; rule 3 still decides the counter for the idea you choose. Write the names for the
    last four and for yours in plan/PLAN.md (in MAKING-OF.md when there is no plan).
    **After a hit, five more of its family (owner, 2026-12-12).** In `data/trends/channel_<channel>.json` a video
-   that is 72 hours old and has Analytics carries `watch_check`; its `clears` is true when `stayed_percent` is 50
+   that is 72 hours old and has Analytics carries `watch_check`; its `clears` is true when `stayed_percent` was 50
    or more, `retention_percent` 76 or more and `kept_mid_percent` 75 or more (the share of the viewers at 3.5 s who
-   are still watching at 9.5 s). A hit is a video with `clears` true that was published on or after 2026-12-12
+   are still watching at 9.5 s) on the day the verdict was given (`at`); the verdict is given once and does not
+   change when the numbers move later. A hit is a video with `clears` true that was published on or after 2026-12-12
    (the owner's start: older hits do not count). Each hit gets five follow-ups, and one hit is finished before the
    next begins: take the oldest hit that has fewer than five. A follow-up comes from the hit's family: the same
    direct effect (the second name above), with another trigger, another body part, another place and another kind
@@ -100,9 +101,10 @@ before. The rules marked (2026-11-26) come from that study.
    against a rising amount when three of the last four have one. "No template" still does: the same family is
    not the same script. Write `Streak: <the hit's title>, video <n> of 5` as its own line in plan/PLAN.md (in
    MAKING-OF.md when there is no plan). To count the earlier ones, look for that line with the same title in
-   `output/agent-jobs/fs-*/plan/PLAN.md` and `output/agent-jobs/fs-*/MAKING-OF.md`, and count a job only when it
-   ended as a draft (`output/drafts/cb-hm-<the job's name without "fs-">` exists): a job that was dropped is not
-   a follow-up. A topic the request or a plan gives still wins, and without a hit this paragraph changes nothing.
+   `output/agent-jobs/fs-*/plan/PLAN.md` and `output/agent-jobs/fs-*/MAKING-OF.md`, and count a job when it ended
+   as a draft (`output/drafts/cb-hm-<the job's name without "fs-">` exists) or when that file is less than six
+   hours old (the job is still being made; two jobs can run at once). An older job without a draft was dropped
+   and is not a follow-up. A topic the request or a plan gives still wins, and without a hit this paragraph changes nothing.
    Why (a small sample): three of the six ForgeIf videos that followed the bones video of 2026-12-01 passed 5,000
    views (every touch, every breath, the hair).
 3. A counter only where one fits (2026-11-25): when the idea has a quantity that climbs (your weight, the metal on you,
