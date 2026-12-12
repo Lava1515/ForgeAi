@@ -591,8 +591,14 @@ export function createForgeShort({
       const described = (x) => x && typeof x === 'object' && ['hands', 'body', 'face'].some((k) => typeof x[k] === 'string' && x[k].trim().split(/\s+/).length >= 3);
       const seen = new Set((Array.isArray(raw?.strips) ? raw.strips : []).filter(described).map((x) => String(x.strip ?? '').trim()));
       const undescribed = given.filter((n) => !seen.has(n));
+      // The opening check (owner, 2026-12-12): a pass must name what is strange in S00; naming nothing makes the opening itself a fix.
+      const opening = text(raw?.opening_strange, 300);
+      if (raw?.verdict === 'pass' && /^(nothing|none|no)/i.test(opening)) {
+        raw.verdict = 'fix';
+        fixes.push({ second: '0 to 1', problem: 'The reviewer could name nothing strange in the opening frames.', change: 'Make the strange thing big, clear and in view from the first frame.' });
+      }
       const readable = raw && (raw.verdict === 'pass' || (raw.verdict === 'fix' && fixes.length > 0)); // a "fix" with no usable fix is not a verdict
-      const missing = !readable ? 'without a readable verdict' : !fixes.length && undescribed.length ? `without describing strip${undescribed.length === 1 ? '' : 's'} ${undescribed.slice(0, 12).join(', ')}` : null;
+      const missing = !readable ? 'without a readable verdict' : !fixes.length && !opening ? 'without naming what is strange in the opening' : !fixes.length && undescribed.length ? `without describing strip${undescribed.length === 1 ? '' : 's'} ${undescribed.slice(0, 12).join(', ')}` : null;
       if (missing && !job.reviewAsked?.[round]) {
         job.reviewAsked = { ...job.reviewAsked, [round]: true };
         job.warnings = [...(job.warnings ?? []), `Review round ${round} ended ${missing}; the reviewer was asked again.`];

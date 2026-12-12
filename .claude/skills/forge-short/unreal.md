@@ -163,7 +163,9 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
      a glance: the skeleton fading on an X-ray, nerves lighting up along an arm, stone filling a cross-section.
      Out: a flat abstract graphic, a cloudy or see-through overlay standing in for a mechanism, a number over an
      empty table ("40 KG"), and lines about the counting itself ("Let's run the numbers.").
-  Before the final encode put the frames at 3, 4.5, 6, 7.5 and 9 s side by side and check them against these three.
+  Before the final encode put the frames at 3, 4.5, 6, 7.5 and 9 s side by side and check them against these three. The
+  reviewer gets the same seconds (strips W01 to W05) and sends back a named thing that is missing, two in a row with
+  nothing new, an abstract shape, a person standing still or an empty room.
 - **Text on screen (owner, 2026-12-09; replaces SKILL.md section 6's caption style for this route).** No hook text
   and no big title: the big "WHAT IF ..." text of 2026-11-24 is gone, so frame 0's picture and the first spoken words must
   say what is happening to "you". Captions: 1 to 3 words on the spoken word, sentence case (not all capitals), white
@@ -591,6 +593,10 @@ Rules for every shape:
   `codebuilt-maps`), never with made-up continents: fs-1211-auto-2's globe had invented land.
 - Write JSON files with Python or the Write tool. PowerShell `Out-File` adds a BOM that breaks `to_draft.py`.
 - One voice take on the card at a time: two together both stall for half an hour.
+- Gate A measures the scene (SKILL.md, the `beats.json` part): every spoken touch word ("you grab", "you sit", "hits")
+  gets a beat with `actor` (the root name `library.model` returned), `bone` and the exact `target`; a word that touches
+  nothing gets `"kind": "other"`. A duvet or blanket you lie under gets `forge_gate = "ignore"`; a garment or prop
+  not parented under the person gets `forge_owner`. `pov_hands` are the person's own rig and need nothing.
 
 ## Judge round, extra questions
 - Does frame 0 show the change on "your" body? Is there no hook text and no big title on screen (only the small title until 2 s), and are the captions
