@@ -938,7 +938,7 @@ def _seat_press(root, seat):
             continue
         md = o.modifiers.get("seat_press")
         if seat is None:
-            if md and md.show_viewport:
+            if md and (md.show_viewport or md.show_render):   # both, always (render-only on still deformed)
                 md.show_viewport = md.show_render = False
             continue
         if md is None:
@@ -970,10 +970,12 @@ def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amo
     pressed flat on it (a "seat_press" modifier on the person's meshes, switched off again by react_person and
     pose_person), and the feet move forward until no shin is inside it. On a seat higher than the knee (a stool, a
     wall) the thighs stay level and the feet hang; on a low one the hips stay on it and the knees come up. A held shot
-    gives the same picture on every frame. The person's "sit_check" property tells what was measured. Checked on
+    gives the same picture on every frame, checked on every call; a seated person holds still (idle_person's motion is
+    set to rest; do not call idle_person after sit_person). The person's "sit_check" property tells what was measured. Checked on
     0.25 and 0.45 m for the ForgeIf six and 0.7 m for Max. face, face_amount, head_yaw as in `react_person`. lean:
     forward lean of the back in radians. (2026-12-11: legs went through benches and seats made up by a builder; 2026-12-12: people
-    floated over low seats, hands cupped over the lap.)
+    floated over low seats, hands cupped over the lap; the palm frame comes from the palm alone and the stance is
+    narrower, which keeps the skin between the thighs from stretching.)
     """
     import bpy
     from mathutils import Vector
@@ -1021,14 +1023,14 @@ def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amo
         return True, hy, ky, kz, ky - (l2 * l2 - drop * drop) ** 0.5, floor.z + ank   # foot planted a shin ahead
 
     spec = dict(_STAND)
-    spec.update(knee=(0.1, 1.0, 0.5), lean=(lean, 0.0, 0.0), roll_L=-1.3, roll_R=-1.3, hands="relaxed")   # palms down
+    spec.update(knee=(0.0, 1.0, 0.5), lean=(lean, 0.0, 0.0), roll_L=-1.3, roll_R=-1.3, hands="relaxed")   # palms down
 
     def solve(hz, ahead, hands=None):
         high, hy, ky, kz, ay, az = plan(hz)
         ay -= ahead
         spec.update(root=(0.0, -(hy - H0.y) / k, (hz - H0.z) / k),
-                    foot_L=(0.03, -(ay - rest["foot.L"].translation.y) / k, (az - rest["foot.L"].translation.z) / k),
-                    foot_R=(0.03, -(ay - rest["foot.R"].translation.y) / k, (az - rest["foot.R"].translation.z) / k))
+                    foot_L=(-0.03, -(ay - rest["foot.L"].translation.y) / k, (az - rest["foot.L"].translation.z) / k),
+                    foot_R=(-0.03, -(ay - rest["foot.R"].translation.y) / k, (az - rest["foot.R"].translation.z) / k))
         return _rig_pose(rig, spec, "relaxed", "relaxed", 0.0, _FACE.get(face, {}), face_amount, head_yaw, abs_hands=hands)
 
     import numpy as np
@@ -1062,14 +1064,22 @@ def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amo
                 continue
             Wr = np.array(rest["wrist." + sd].inverted())
             Q = Q @ Wr[:3, :3].T + Wr[:3, 3]                  # the hand in its wrist bone's rest frame
-            ctr = Q.mean(0)
-            V = np.linalg.eigh(np.cov((Q - ctr).T))[1]       # axes: thinnest (the palm's normal) .. longest
-            y = V[:, 2] * (1.0 if V[:, 2] @ ctr > 0 else -1.0)
-            nrm = V[:, 0] - y * (V[:, 0] @ y); nrm /= np.linalg.norm(nrm)
-            na = np.array(rest["wrist." + sd].to_3x3()) @ nrm
-            if -(1.0 if sd == "L" else -1.0) * na[0] - na[2] < 0:   # the palm faces in or down at rest, not out or up
+            # 2026-12-12 (third Codex review: hands cupped, only the heel touched): the six have no finger bones and
+            # their fingers are sculpted curled, so the frame comes from the palm alone (wrist to knuckles): its
+            # thinnest axis across the hand's length (wrist to the hand's middle) is the palm's normal, turned to the
+            # side the fingertips and thumb curl to (a back of the hand on the thigh is a cupped hand); "skin" is how
+            # far the palm's skin lies from the palm's middle.
+            L = Q.mean(0) / np.linalg.norm(Q.mean(0))
+            pm = (Q @ L > 0.02 * k) & (Q @ L < 0.085 * k)
+            Qp = Q[pm] if pm.sum() > 30 else Q
+            ctr = Qp.mean(0)
+            A = np.linalg.svd(np.eye(3) - np.outer(L, L))[0][:, :2]     # the plane across the hand's length
+            e = np.linalg.eigh(np.cov(((Qp - ctr) @ A).T))[1][:, 0]
+            nrm = A @ e
+            if (Q[Q @ L > (Q @ L).max() - 0.03 * k].mean(0) - ctr) @ nrm < 0:
                 nrm = -nrm
-            c["hand"][sd] = (Vector(ctr), Vector(y), Vector(nrm), float(np.percentile(np.abs((Q - ctr) @ nrm), 90)))
+            y = L - nrm * (L @ nrm); y /= np.linalg.norm(y)
+            c["hand"][sd] = (Vector(ctr), Vector(y), Vector(nrm), float(np.percentile((Qp - ctr) @ nrm, 95)))
     to_arm_m = np.array(to_arm)
 
     def body_points():
@@ -1107,6 +1117,10 @@ def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amo
     def sig(pose):
         return np.array([list(map(list, m)) for m in pose.values()])
 
+    for pb in rig.pose.bones:                               # seated, the person holds still: idle_person's helpers
+        con = pb.constraints.get("idle")                    # go to rest (they would move the checked mesh)
+        if con and con.target:
+            con.target.rotation_euler = (0.0, 0.0, 0.0)
     _seat_press(root, None)                                 # the solve measures the raw mesh
     key = ("seat", round((edge.z - floor.z) / k, 3), round(lean, 4))
     hit = c.get(key)
@@ -1163,7 +1177,9 @@ def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amo
         yt = (K - H).normalized()
         nt = (down - yt * down.dot(yt)).normalized()
         frames["frame" + sd] = (yl, nl, yt, nt)
-        tops[sd] = H.lerp(K, PALM) - nt * (hit["rise"][sd] + 0.8 * half)   # the palm's skin on the thigh's
+        # the palm's skin 7 mm into the thigh's top: a resting hand presses into the soft thigh, and a flat palm on a
+        # round thigh touches only along a line otherwise (the hand hides the overlap)
+        tops[sd] = H.lerp(K, PALM) - nt * (hit["rise"][sd] + half - 0.007 * k)
 
     def palm(pz, sd):
         return pz["wrist." + sd] @ c["hand"].get(sd, (Vector((0.0, 0.09 * k, 0.0)),))[0]
@@ -1183,24 +1199,35 @@ def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amo
     miss = {sd: (tops[sd] - palm(pz, sd)).length for sd in "LR"}
     s_w = (rig.matrix_world.to_3x3() @ Vector((0.0, 0.0, 1.0))).length
     _seat_press(root, (rw.translation + fwd * seat_front + up * seat_height, up, -fwd, PRESS * s_w))
-    if "inside" not in hit:                                 # checked once, on the pressed mesh: nothing in the seat
-        bpy.context.view_layer.update()
-        dg, n_in = bpy.context.evaluated_depsgraph_get(), 0
-        for o in rig.children:
-            if o.type == 'MESH':
-                me = o.evaluated_get(dg).data
-                q = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", q)
-                M = to_arm_m @ np.array(o.matrix_world)
-                q = q.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
-                n_in += int(((q[:, 1] > edge.y + 0.001 * k) & (q[:, 2] < edge.z - 0.001 * k)).sum())
-        hit["inside"] = n_in
+    _face_keys(root, face, face_amount)
+    # Checked on every call, on the final pressed mesh: nothing in the seat. A kept solve is used only if its body
+    # (legs, body, buttocks) evaluates to the very same points as when it was checked; else all is solved anew.
+    bpy.context.view_layer.update()
+    dg, n_in, ev = bpy.context.evaluated_depsgraph_get(), 0, []
+    for o in rig.children:
+        if o.type == 'MESH':
+            me = o.evaluated_get(dg).data
+            q = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", q)
+            M = to_arm_m @ np.array(o.matrix_world)
+            q = q.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
+            n_in += int(((q[:, 1] > edge.y + 0.001 * k) & (q[:, 2] < edge.z - 0.001 * k)).sum())
+            if o in meshes:
+                ev.append(q.astype(np.float32))
+    ev = np.concatenate(ev) if ev else np.zeros((0, 3), np.float32)
+    if "ev" in hit:
+        if ev.shape != hit["ev"].shape or np.abs(ev - hit["ev"]).max() > 1e-5 or n_in:
+            c.pop(key, None)
+            return sit_person(root, seat_height, seat_front, lean, face, face_amount, head_yaw)
+        held = "the same mesh as the checked frame"
+    else:
+        hit["ev"] = ev
         if hit["ok"] and n_in == 0:
             c[key] = hit
+        held = "checked now"
     root["sit_check"] = (f"raw lowest point {hit['gap'] / k:+.3f} under the seat top (pressed flat), deep reach "
-                         f"{hit['front'] / k:.3f}, points inside the seat {hit['inside']}, verified "
-                         f"{bool(hit['ok'] and hit['inside'] == 0)}; palms off their thighs by L {miss['L'] / k:.3f} "
-                         f"R {miss['R'] / k:.3f} (metres on a 1.7 m person)")
-    _face_keys(root, face, face_amount)
+                         f"{hit['front'] / k:.3f}, points inside the seat {n_in} ({held}), verified "
+                         f"{bool(hit['ok'] and n_in == 0)}; wrist target error L {miss['L'] / k:.3f} "
+                         f"R {miss['R'] / k:.3f} (metres on a 1.7 m person; palm contact is measured by sit_check.py)")
     return root
 
 
@@ -1216,7 +1243,8 @@ def idle_person(root, t, amount=1.0):
 
     A pure function of t: it turns a hidden helper per bone that a bone constraint adds on top of the pose, so any
     still renders alone and the same t gives the same picture (no frame number, no drivers). amount scales it (1 is
-    calm; 2 nervous); amount=0 is still. For bystanders and crowds, and for "you" in a held shot.
+    calm; 2 nervous); amount=0 is still. For bystanders and crowds, and for "you" in a held shot; not for a seated
+    person (sit_person sets it to rest).
     (2026-12-11: bystanders stood like statues.)
     """
     import bpy
