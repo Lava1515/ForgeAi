@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getActiveChannel, getAllChannels, isSafeId } from './channelsManager.js';
 import { recordAndAttach, snapshotFile } from '../growth/snapshots.js';
-import { attachAnalytics, fetchVideoAnalytics, hasAnalyticsScope } from '../growth/videoAnalytics.js';
+import { addWatchCurves, attachAnalytics, fetchVideoAnalytics, hasAnalyticsScope } from '../growth/videoAnalytics.js';
 import { parseIsoDuration } from './trends.js';
 import { firstCommentsRun } from './firstComment.js';
 
@@ -315,7 +315,11 @@ export async function scanChannel(channelOrReq = null) {
   // A failure is logged and the previous scan's numbers are kept; the scan itself never fails because of it.
   let watchNumbers = null;
   if (apiKey.bearer && hasAnalyticsScope(targetChannel)) {
-    try { watchNumbers = await fetchVideoAnalytics(apiKey.bearer); report.analytics_scanned_at = report.scanned_at; }
+    try {
+      watchNumbers = await fetchVideoAnalytics(apiKey.bearer);
+      report.analytics_scanned_at = report.scanned_at;
+      await addWatchCurves(apiKey.bearer, watchNumbers, report.videos, cached?.videos);   // the drop-off curves (owner, 2026-12-12)
+    }
     catch (err) { console.warn(`Channel scan: watch numbers for ${targetChannel.name || channelId} not read: ${err.message}`); }
   }
   if (!report.analytics_scanned_at && cached?.analytics_scanned_at) report.analytics_scanned_at = cached.analytics_scanned_at;

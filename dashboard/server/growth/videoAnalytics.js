@@ -6,6 +6,11 @@ export const ANALYTICS_SCOPE = 'https://www.googleapis.com/auth/yt-analytics.rea
 const REPORTS = 'https://youtubeanalytics.googleapis.com/v2/reports';
 const MIN_VIEWS = 50;   // under this the percentages are noise and are left null
 const FIELDS = ['analytics_views', 'engaged_views', 'stayed_percent', 'retention_percent', 'avg_view_duration_s', 'subscribers_gained', 'shares'];
+// The drop-off curve (owner, 2026-12-12). On ForgeIf the videos watched under 76% lose their extra viewers between
+// 3.5 s and 12.5 s, so each video also gets the share of its 3.5 s viewers who are still there at 9.5 s.
+const CURVE_FIELDS = ['watch_curve', 'kept_mid_percent'];
+const CURVE_REFRESH_DAYS = 7;    // an older video keeps the curve it has (the verdict is at 72 hours)
+export const WATCH_LINES = { stayed: 50, watched: 76, kept: 75 };   // the three numbers a video is judged on at 72 hours
 
 export const hasAnalyticsScope = (channel) => String(channel?.token?.scope || '').split(' ').includes(ANALYTICS_SCOPE);
 
@@ -45,8 +50,55 @@ export async function fetchVideoAnalytics(bearer, { fetchFn = fetch, now = Date.
   return out;
 }
 
+/**
+ * Pure: the two curve numbers from YouTube's 100 points (share still watching at 1%, 2%, ... 100% of the video; replays
+ * push the start above 1). watch_curve is every tenth point; kept_mid_percent compares 9.5 s with 3.5 s.
+ */
+export function curveNumbers(points, durationS) {
+  if (!Array.isArray(points) || points.length !== 100) return {};
+  const at = (sec) => points[Math.min(99, Math.max(0, Math.round((sec / durationS) * 100) - 1))];
+  const from = durationS >= 12 ? at(3.5) : 0;
+  return {
+    watch_curve: points.filter((_, i) => i % 10 === 0).map((p) => Math.round(p * 100) / 100),
+    kept_mid_percent: from > 0 ? round1((100 * at(9.5)) / from) : null,
+  };
+}
+
+/** Pure: the 72-hour verdict, or null while the video is younger or a number is missing. */
+export function watchCheck(video, now = Date.now()) {
+  const age = now - Date.parse(video?.published_at);
+  const n = [video?.stayed_percent, video?.retention_percent, video?.kept_mid_percent];
+  if (!(age >= 72 * 3600 * 1000) || n.some((x) => typeof x !== 'number')) return null;
+  const check = { stayed: n[0] >= WATCH_LINES.stayed, watched: n[1] >= WATCH_LINES.watched, kept: n[2] >= WATCH_LINES.kept };
+  return { ...check, clears: check.stayed && check.watched && check.kept };
+}
+
+/**
+ * Adds the curve numbers to byId (the result of fetchVideoAnalytics), one request per video: only for videos with
+ * enough views that have no saved curve yet or are younger than 7 days. Never throws; a video whose request fails
+ * keeps the curve of the previous scan.
+ */
+export async function addWatchCurves(bearer, byId, videos, previousVideos = [], { fetchFn = fetch, now = Date.now() } = {}) {
+  const before = new Map((Array.isArray(previousVideos) ? previousVideos : []).map((v) => [v?.video_id, v]));
+  const need = (Array.isArray(videos) ? videos : []).filter((v) => byId?.[v.video_id]?.retention_percent != null
+    && (!before.get(v.video_id)?.watch_curve || now - Date.parse(v.published_at) < CURVE_REFRESH_DAYS * 24 * 3600 * 1000));
+  const one = async (v) => {
+    try {
+      const params = new URLSearchParams({
+        ids: 'channel==MINE', startDate: '2020-01-01', endDate: new Date(now).toISOString().slice(0, 10),
+        metrics: 'audienceWatchRatio', dimensions: 'elapsedVideoTimeRatio', filters: `video==${v.video_id}`, sort: 'elapsedVideoTimeRatio',
+      });
+      const res = await fetchFn(`${REPORTS}?${params}`, { headers: { Authorization: `Bearer ${bearer}` } });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && !data.error) Object.assign(byId[v.video_id], curveNumbers((data.rows || []).map((r) => Number(r[1])), Number(v.duration_s)));
+    } catch { /* keep the previous scan's curve */ }
+  };
+  for (let i = 0; i < need.length; i += 10) await Promise.all(need.slice(i, i + 10).map(one));
+  return byId;
+}
+
 /** Pure: attach the numbers to the scanned videos. A video with no fresh row keeps what the previous scan saved for it. */
-export function attachAnalytics(videos, byId, previousVideos = []) {
+export function attachAnalytics(videos, byId, previousVideos = [], now = Date.now()) {
   const before = new Map((Array.isArray(previousVideos) ? previousVideos : []).map((v) => [v?.video_id, v]));
   return (Array.isArray(videos) ? videos : []).map((v) => {
     const fresh = byId?.[v.video_id];
@@ -55,6 +107,9 @@ export function attachAnalytics(videos, byId, previousVideos = []) {
     if (!src) return v;
     const add = {};
     for (const f of FIELDS) if (src[f] !== undefined) add[f] = src[f];
-    return { ...v, ...add };
+    for (const f of CURVE_FIELDS) { const val = src[f] ?? old?.[f]; if (val !== undefined) add[f] = val; }
+    const out = { ...v, ...add };
+    const check = watchCheck(out, now);
+    return check ? { ...out, watch_check: check } : out;
   });
 }

@@ -87,6 +87,20 @@ before. The rules marked (2026-11-26) come from that study.
    two videos of a rising amount) is the same video again. When three of the last four have a rising amount,
    prefer an idea without one; rule 3 still decides the counter for the idea you choose. Write the names for the
    last four and for yours in plan/PLAN.md (in MAKING-OF.md when there is no plan).
+   **After a hit, five more of its family (owner, 2026-12-12).** In `data/trends/channel_<channel>.json` a video
+   that is 72 hours old and has Analytics carries `watch_check`; its `clears` is true when `stayed_percent` is 50
+   or more, `retention_percent` 76 or more and `kept_mid_percent` 75 or more (the share of the viewers at 3.5 s who
+   are still watching at 9.5 s). When the newest video with `clears` true was published on or after 2026-12-12
+   (the owner's start: older hits do not count) and within the last 14 days, the next five what-ifs about "you"
+   come from its family: the same direct effect (the second name above), with another trigger, another body part,
+   another place and another kind of ending each time, and no transition line ("At first, it's kind of amazing.",
+   "And there's a worse problem.") that one of the last four drafts already used. For these five the preference
+   above for an idea that differs from each of the last two in both names does not apply. "No template" still
+   does: the same family is not the same script. Write `Streak: <the hit's title>, video <n> of 5` as its own
+   line in plan/PLAN.md and count the earlier ones by that line in `output/agent-jobs/*/plan/PLAN.md`. A topic the
+   request or a plan gives still wins, and without such a hit this paragraph changes nothing. Why (a small
+   sample): three of the six ForgeIf videos that followed the bones video of 2026-12-01 passed 5,000 views (every
+   touch, every breath, the hair).
 3. A counter only where one fits (2026-11-25): when the idea has a quantity that climbs (your weight, the metal on you,
    your height), show it; otherwise leave it out. Never pick or bend an idea just to have a counter.
 4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start. It never
@@ -100,7 +114,12 @@ before. The rules marked (2026-11-26) come from that study.
    or change the beat. A 2026-12-09 test opened with "Every time you jump, you fly twice as high as the jump
    before" and at 10 s switched to "But every landing throws you up again": jumps "you" choose became rebounds
    the opening never set up, and the owner called the script weird.
-5. It works on mute.
+5. It works on mute. **Prefer a change that shows on the body's outline or surface in a still frame (2026-12-12):**
+   a size, a shape, a material, a thing growing on or out of the body. A change nobody can see (a sound, a hunger,
+   a weight) needs props to show it; three of those were watched 50 to 55% ("Your Voice Won't Stop Getting
+   Louder", "You Never Have To Eat Again", "What If You Weighed Nothing At All?"; none was spoken by `man-young`,
+   so the voice is part of that). A preference, not a ban: a sense lost every five seconds (78% watched) and time
+   racing past you (76%) are among the best.
 6. Not a title already in `output/drafts/*/metadata.json`, and not another channel's title wording or script
    (2026-11-26: the question itself may be one that already worked elsewhere, see "Rules for every shape").
 
@@ -116,6 +135,24 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - **Frame 0 already shows the extreme thing.** Not the calm before it: not a person standing in a park, not a normal
   room. No title card (only the small title line below), no fade-in. The voice starts within 0.15 s. Keep a bigger beat for the end: frame 0 is strange,
   the last beat is stranger.
+- **Seconds 3 to 12 keep the promise (owner, 2026-12-12).** Why (ForgeIf Analytics, 29 videos of about 30 s): the
+  ten watched 76% or more and the nineteen others are 0.06 apart at 3.5 s and 0.24 apart at 12.5 s (share of
+  viewers still watching), and the gap never closes; among the `man-young` videos alone it opens the same way. In
+  the six steepest drops the picture at that moment did not show what the voice was saying ("keys fly out of
+  pockets" over a woman walking alone past a couch; "your hair floats up" over hair that does not move), was a
+  flat graphic (yellow bars and green blobs for "runs on sunlight like a plant"), or stood still (four seconds of
+  one pose in a purple room). So, between 3 s and 12 s:
+  1. Every shot shows something new on the body or in the world against the shot before, and everything the voice
+     names in it (item 10 of "Close on the body and the reaction" below). No shot of the person only standing, no
+     empty room, no abstract graphic.
+  2. Between 6 s and 8 s one big, plain proof of the change is on screen: the gift at full size (the boneless
+     body sliding under a door, the palm's own view around a corner) or the first trouble (scissors losing to the
+     hair). A gift nobody can see ("your stomach never growls", "nobody talks over you") is not a proof.
+  3. A cutaway (item 7 below) is welcome here when it moves and reads at a glance: the skeleton fading on an
+     X-ray, nerves lighting up along an arm, stone filling a cross-section. Out: a flat abstract graphic, a cloudy
+     or see-through overlay standing in for a mechanism, a number over an empty table ("40 KG"), and lines about
+     the counting itself ("Let's run the numbers.").
+  Before the final encode put the frames at 3, 4.5, 6, 7.5 and 9 s side by side and check them against these three.
 - **Text on screen (owner, 2026-12-09; replaces SKILL.md section 6's caption style for this route).** No hook text
   and no big title: the big "WHAT IF ..." text of 2026-11-24 is gone, so frame 0's picture and the first spoken words must
   say what is happening to "you". Captions: 1 to 3 words on the spoken word, sentence case (not all capitals), white
@@ -249,6 +286,11 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   as fact, a line a viewer would repeat ("Your bones would survive anything. You wouldn't.", "And every high five
   would feel like a punch in the eye."). Never end on a line that trails off unfinished ("And...", "All
   because..."); a full sentence that starts with "And" is fine. Never end on a question or on "nothing happens".
+  **Prefer the physical end over a light joke (owner, 2026-12-12).** The last line says what physically happened
+  to "you" ("It's wearing you.", "The air that keeps you alive is crushing you."). A joke is fine when it is also
+  that physical result ("Now you're a puddle with perfect teeth."), not when it is a quip about daily life ("The
+  tea is still warm.", "It asks you to turn the TV down."). Six of the eight most-viewed ForgeIf videos end the
+  first way; five of eight low ones end on the quip.
   **The payoff can be seen (2026-12-09).** The final spoken beat says what the change finally does to "you", and
   the shot before the loop return shows it on the body or in the world. A concrete change, cost, action or
   comparison works when the viewer can see what it means ("Now you're a puddle with perfect teeth.", "One hug

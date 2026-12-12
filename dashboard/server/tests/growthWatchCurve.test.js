@@ -1,0 +1,43 @@
+// The 12-video test of 2026-12-12 is judged on these numbers: a wrong "kept" or a verdict given too early would
+// send the channel to a new idea family for nothing.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { addWatchCurves, attachAnalytics, curveNumbers, watchCheck } from '../growth/videoAnalytics.js';
+
+const H = 3600 * 1000;
+const now = Date.parse('2026-12-20T00:00:00Z');
+// 100 points: 1.5 at the start, falling by 0.01 a point.
+const points = Array.from({ length: 100 }, (_, i) => 1.5 - i * 0.01);
+
+test('kept_mid_percent compares 9.5 s with 3.5 s by the video length', () => {
+  const n = curveNumbers(points, 30);   // 3.5 s is point 12 (1.39), 9.5 s is point 32 (1.19)
+  assert.equal(n.kept_mid_percent, 85.6);
+  assert.deepEqual(n.watch_curve.slice(0, 3), [1.5, 1.4, 1.3]);
+  assert.equal(n.watch_curve.length, 10);
+  assert.equal(curveNumbers(points, 10).kept_mid_percent, null);   // too short to have a 9.5 s point that means anything
+  assert.deepEqual(curveNumbers(points.slice(0, 50), 30), {});     // YouTube gave a partial curve: no numbers
+});
+
+test('the verdict waits for 72 hours and for all three numbers', () => {
+  const v = { published_at: new Date(now - 80 * H).toISOString(), stayed_percent: 52, retention_percent: 80, kept_mid_percent: 78 };
+  assert.deepEqual(watchCheck(v, now), { stayed: true, watched: true, kept: true, clears: true });
+  assert.equal(watchCheck({ ...v, kept_mid_percent: 60 }, now).clears, false);
+  assert.equal(watchCheck({ ...v, published_at: new Date(now - 70 * H).toISOString() }, now), null);
+  assert.equal(watchCheck({ ...v, kept_mid_percent: null }, now), null);
+});
+
+test('an old video keeps its saved curve and is not asked for again; a failed request loses nothing', async () => {
+  const old = { video_id: 'old', published_at: new Date(now - 30 * 24 * H).toISOString(), duration_s: 30 };
+  const young = { video_id: 'young', published_at: new Date(now - 4 * 24 * H).toISOString(), duration_s: 30 };
+  const row = { analytics_views: 900, stayed_percent: 52, retention_percent: 80 };
+  const byId = { old: { ...row }, young: { ...row } };
+  const previous = [{ ...old, watch_curve: [1.2], kept_mid_percent: 70 }, { ...young, watch_curve: [1.1], kept_mid_percent: 66 }];
+  const asked = [];
+  const fetchFn = async (url) => { asked.push(new URL(url).searchParams.get('filters')); throw new Error('network'); };
+  await addWatchCurves('token', byId, [old, young], previous, { fetchFn, now });
+  assert.deepEqual(asked, ['video==young']);
+  const out = attachAnalytics([old, young], byId, previous, now);
+  assert.equal(out[0].kept_mid_percent, 70);
+  assert.equal(out[1].kept_mid_percent, 66);
+  assert.deepEqual(out[1].watch_check, { stayed: true, watched: true, kept: false, clears: false });
+});
