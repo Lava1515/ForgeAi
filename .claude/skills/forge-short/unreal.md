@@ -46,7 +46,7 @@ before. The rules marked (2026-11-26) come from that study.
    stay clean: no blood, open wounds or organs spilling out (gore is still forbidden), and nothing a viewer could copy
    to hurt themselves.
    The library people are surface meshes with no inside; `library.react_person` drives their faces. The six ForgeIf
-   characters ("you", see "How to build it") have no finger bones: their hands stay open. The older people have
+   characters ("you", see "How to build it") have no finger bones: their hands stay open. The background people (the older library models) have
    rigged faces and fingers (2026-11-26). Anything inside the body (a glowing heart,
    bones, veins) you build yourself from simple stylized shapes placed inside a semi-transparent or X-ray copy of
    the person; it reads as a cartoon diagram, not anatomy. If you cannot build the inside convincingly, pick a topic
@@ -133,7 +133,10 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
      scale reveal.
   3. Frame 0 shows the changed body part close up, or the face already mid-reaction. Never a person standing neutral.
      The strange thing fills at least a third of the frame height in frame 0 and is still there at 0.5 s and 1 s; the
-     head is not cut off by the frame edge; frame 0 is never black, a fade or an empty set. Look at frames 0, 15 and
+     head is not cut off by the frame edge; frame 0 is never black, a fade or an empty set. (Later in the video,
+     when the voice says the screen or the world goes black, dark or out, the picture really goes black on that word:
+     at least 0.3 s at under 5% brightness, then back; a dim or a cut away does not count. Seen in fs-1212-auto,
+     "everything goes black" with a picture only dimmed.) Look at frames 0, 15 and
      30 on their own before the final encode and redo the opening shot if it fails. Why (Analytics, 2026-12-01): only
      28 to 54% of viewers stay past the first second, and no video under 45% got a second push. Palm eyes (an eye
      filling a palm, 48% stayed, 7,681 views) against weightless (a far figure behind a lamp post, 36%, 1,681), sank
@@ -142,7 +145,11 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
      the event word. At least one reaction every 5 s. The arms-out rest pose never appears; use "stand" between
      reactions, and never for more than about 1.5 s without a move.
   5. The face: at least 4 shots show the face at 20% of the frame height or more, with a `face` set, and it changes
-     with the events (gasp, wince, scream, eyes shut).
+     with the events (gasp, wince, scream, eyes shut). **The face follows what the body is going through, not the
+     mood of the sentence (owner, 2026-12-12):** a person crushed, falling, shocked or in pain never smiles, even
+     when the words are hopeful ("You can finally breathe the air" over a body flattened by gravity got a grin in
+     fs-1212-auto). Eyes shut "in your sleep" stay shut through the word they show. On `person_ruby` "wince" reads
+     as a grin: use "scream" or "worried" for pain on her.
   6. Each cut changes the framing size. Never three shots in a row at the same size.
   7. When the idea has a mechanism or an inside, 2 to 4 cutaways to it (X-ray, cross-section, macro).
   8. At least one point-of-view shot of "your" own hands, arms or feet, with `pov_hands`, when the change shows there.
@@ -151,14 +158,22 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
      eat, brake, lock the elbows, can't smile), that action is on screen in that shot, on that word: the hands on
      the thing, the head turned to it, the face that fits. A reaction pose that only stands near it does not count.
      When no named pose can show the action, change the words or the shot until they agree.
-  11. **No pose twice (2026-12-11).** Each named reaction is the main pose of at most one shot (`stand`, the
-     comparison picture and the loop return aside), and `clutch_head` (hands on the head) appears at most once in
-     the video. Seen in all three videos of 2026-12-10 and 11: the same shiver or clutch_head shot after shot.
+     **Impacts get time (owner, 2026-12-12).** A spoken physical hit (push, slam, knock, fall, bump, hit) is seen in
+     the middle of the frame, with at least 0.2 s of build-up before it (the arm draws back, the body leans, the thing
+     comes in) and at least 0.35 s of hold or reaction after it, before any cut. The contact itself is in frame. A
+     hit that lands between two cuts, off frame or in fewer frames was not seen.
+  11. **No pose twice (2026-12-11).** Each named reaction is the main pose of at most one shot (`stand` and the
+     loop return aside), and `clutch_head` (hands on the head) appears at most once in the video. Seen in all three
+     videos of 2026-12-10 and 11: the same shiver or clutch_head shot after shot. **`crouch`, `brace` and `stagger`
+     are one family (owner, 2026-12-12):** all three bend the knees into the same squat, so together they are the
+     main pose of at most one shot. `crouch` is a slump of the cost (worn out, heavy, cold), never a stand-in for
+     sitting (use `sit_person`), lying (build the person lying on the surface) or running. Seen in 8 of 10 videos of
+     2026-12-11 and 12: the same bent-knee squat with open hands for freezing, lifting, refusing a hug and floating.
   Helpers (all in `library.py`, pure functions of their arguments, call them every frame): `react_person(root, pose,
   amount, to, blend, face, face_amount, hands, head_yaw)` with `pose` and `to` from `REACTIONS` (stand, flinch,
   cover_face, grab, reach, crouch, brace, stagger, fall_back, look_at_hands, clutch_chest, clutch_head, shiver),
   `face` from `FACES` (neutral, gasp, wince, scream, eyes_shut, smile, worried; smile and worried show only on
-  `person_max`, `person_maya`, `person_ruby`, `person_lena`, `person_dana`, `person_adam`, the older people stay
+  `person_max`, `person_maya`, `person_ruby`, `person_lena`, `person_dana`, `person_adam`, the background people stay
   neutral for them), `hands` from `HANDS` (relaxed, fist, spread, claw; those six have no finger bones, their hands
   stay open). `blend` 0 to 1 moves from `pose` to `to`. `pov_hands(root, cam)` puts the camera at the person's eyes,
   looking down at the hands (pair it with "look_at_hands" or any pose that holds the hands in front); call
@@ -175,8 +190,11 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
     `head.data.shape_keys.key_blocks["eyes_shut"].value = 1`.
   - Faces read best in close, medium and full shots. In an extreme close-up from below an open mouth shows rough
     teeth: film an open mouth from the front or slightly above.
-  - Raised arms are fine: long hair stays in place (fixed 2026-12-08). A sleeve edge can still flap or crease at the
-    armpit, Ruby's right sleeve most: do not make a raised armpit the centre of a close shot.
+  - **Arms on the six stay below the shoulder (2026-12-12).** Their shirt, skin and jeans are one surface: a hand
+    raised above the shoulder tears the sleeve and the armpit (Max, Maya, Dana, and Ruby even after the 2026-12-12
+    rig fixes). No hands above the head, no arms up in a cheer, no crossed arms seen from the front (the hands sink
+    into the chest), no hands at the neck. Nothing closer than chest-up on them: the neck join and the face paint
+    show seams. These six are to be replaced (owner, 2026-12-12); until then, write shots that fit these limits.
   Recoil, tilt and tumble still come from rotating the pivot empty (the fall poses only shape the body); the camera
   pushes in at the worst moments.
 - **Not one small place.** 6 to 10 sets for 30 s (2026-11-26; was 8 to 12; for 60 s, 12 to 20 proportionally), a new
@@ -189,8 +207,10 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   earlier draft.
 - **Dark and neon is allowed** for the unreal parts. Keep the person readable with a rim light.
 - **The counter, when there is one,** is big, top left, always on. If it cannot honestly run in real time, make it a
-  story clock that spins up at the cuts, and say so in the making-of. In the loop shot it counts back to frame 0's
-  value. Without a counter, leave the top-left box out.
+  story clock that spins up at the cuts, and say so in the making-of. **In the loop shot it never counts back
+  (owner, 2026-12-12):** it keeps the payoff's value to the cut into the loop shot and snaps to frame 0's value on
+  that cut, in one frame. No in-between value is ever on screen in the loop shot (a rewind showed "1:31", "603" and
+  "30%" over the opening picture in three videos of 2026-12-11). Without a counter, leave the top-left box out.
 - **Length.** When 30 s is asked, this route makes 30 to 37 s (80 to 95 words); the finished video is checked
   against that range (on this route it stands in for SKILL.md's "within 5 s of the target"). The 30 s unreal
   shorts did best on
@@ -365,17 +385,29 @@ Rules for every shape:
   same person as the last few drafts. Parent it to a pivot empty at z = 0.5 so it can tumble around its middle.
 - What does not apply to the six: `dress_person` (their clothes are part of the model, so choose set colours they
   stand out from; tops: Max dark green, Adam dark blue, Maya teal, Ruby white, Lena light blue, Dana orange) and
-  `hands=` (their hands stay open, so write no shot that depends on a fist or a pointing finger).
-- Bystanders and crowds are the older people (`person_adult_f_01..03`, `person_adult_m_01..03`; CC0; `pose_person`
-  only swings limbs and is enough for them). Dress each once: `library.dress_person(p, top="red", bottom="black")`
+  `hands=` (their hands stay open, so write no shot that depends on a fist or a pointing finger). **Each of the six
+  has ONE material for skin, clothes and hair (2026-12-12):** a change made to it (a clear coat, frost, a tint, wet,
+  stone, gold) covers the shirt, the jeans and the hair too. Keep a whole-material coat at 0.3 or less and a colour
+  mix at 0.25 or less, or show the change with an added object (drops, a shell, a glow) instead (fs-1211-auto-6
+  turned Lena to latex from head to toe, fs-1211-auto-2 turned Max grey clay).
+- Bystanders and crowds are the background people (the older library models: `person_adult_f_01..03`,
+  `person_adult_m_01..03`; CC0; `pose_person` only swings limbs and is enough for them). **Casting (owner,
+  2026-12-12):** a mother, father, grandparent, teacher or boss is `person_old_f_01` (older woman) or
+  `person_old_m_01` (older man), never a `person_adult_*` (a young woman played Max's mom in fs-1211-auto-5). A
+  worker in work clothes is `person_worker_m_01`. Friends, strangers and crowds are `person_adult_*`. Dress each once: `library.dress_person(p, top="red", bottom="black")`
   (names in `library.OUTFIT_COLOURS`, or an (r, g, b); 2026-12-01). The six are heavy (about 1 million polygons
   each): use one, at most two, of them in a scene.
   **Bystanders move (2026-12-11).** Every bystander in view walks, turns the head or reacts to "you" in every shot;
-  none stands still as a statue. Plan each walk path on the set seen from above, so it passes no table, wall, car
+  none stands still as a statue. One who only stands gets `library.idle_person(p, t)` every frame (breathing, sway,
+  a look around; after its `pose_person` or `react_person` call, or alone); a frozen arms-down stand is a statue. Plan each walk path on the set seen from above, so it passes no table, wall, car
   or other person.
 - **Contact (2026-12-11).** A person never passes through furniture, a wall, a car or another person (water entered on purpose breaks its
   surface visibly: a ring, splash or foam, never a clean slice); a hand
-  that touches a thing stops on its surface; sitting means the hips on the seat, not hovering or sunk in it. In
+  that touches a thing stops on its surface; sitting means the hips on the seat, not hovering or sunk in it: seat
+anyone with `library.sit_person(p, seat_height, seat_front)` every frame instead of `react_person` (it puts the hips
+on the seat top and the palms on the thighs; never call `idle_person` after it), and build the seat first. Never fake
+sitting with `crouch`. A person lying down lies ON the bed, floor or rug: its lowest point at the surface, nothing
+under it (in fs-1212-auto Adam sank into the mattress, in fs-1211-auto-6 Lena's head went through the floor). In
   fs-1211-auto at 0:02.8 and 0:23.8 to 0:26.5 bodies went through furniture and each other. In every shot where a
   person touches or walks near something, look at a frame at its start, middle and end before the full render.
 - Keep the person 1 unit tall at the origin. Each set has a root that may scale or move around the person, and a rig
@@ -445,7 +477,8 @@ Rules for every shape:
 - Show the person's face or the action from the side. A shot with the person's back to the camera was the weakest
   shot of the example.
 - Something passes close to the lens in the unreal shots, for depth: move it straight toward the camera, within
-  about 0.4 units of the camera line, or it is outside the frame.
+  about 0.4 units of the camera line, or it is outside the frame. It covers at most half the frame, for at most 4
+  frames, and the camera never goes inside a body or a thing (fs-1211-auto-3: a blurred arm filled the frame).
 - An object you rotate has its origin where it stands. A long thing rotated about its middle swings across the set.
 - Tie picture events to the word time, not the sentence time: the aligner may put a pause before a one-word
   sentence, and may give the last words of a sentence zero length (spread them inside the sentence).
@@ -457,9 +490,10 @@ Rules for every shape:
   - The same person, looking as she or he looks at that moment of the story. Where the change shows on the body,
     it stays visible; where it does not (a sense that is gone, a change inside), the reaction and the pose of the
     cost picture carry over. Either way it never looks as if the change went away or a second change began.
-  - The same side of the frame and the same pose as in the cost picture before it, and the ordinary thing is what
-    explains that pose (bent under a load, squinting at a light). That is the link the eye needs with the sound
-    off. The framing size differs from the picture before, as at every cut.
+  - The same side of the frame as the cost picture before it. Its pose is its own: the ordinary action the words
+    name, done (running for the bus means running; owner, 2026-12-12, after fs-1211-auto-4 held the cost picture's
+    squat by a parked bus). What carries over is the change on the body, not the pose. The framing size differs
+    from the picture before, as at every cut. The no-pose-twice rule counts this picture too.
   - A clear change inside it by its third second: the action reaches a new state (the load comes down on the back,
     the door opens onto the sun) or the framing size changes. A slow camera drift alone is not enough. That change
     is this picture's "new picture every 2 to 3 seconds"; it needs no cut.
