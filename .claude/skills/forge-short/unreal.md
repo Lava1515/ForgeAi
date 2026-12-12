@@ -458,7 +458,7 @@ Rules for every shape:
     past the farthest thing in view, `volumetric_samples` 48, `volumetric_tile_size` "8", and **`taa_render_samples`
     64 (2026-12-12; the `--samples` default):** at 16 the haze lays a grid of pale dots about 10 px apart over
     everything inside the box, faces worst (Adam in fs-1212-auto; A/B in
-    `output/agent-jobs/gemini-review-1212/adam09-test/`). 64 costs at most about 0.5 s a frame. If a very close face
+    `output/agent-jobs/gemini-review-1212/adam09-test/`). 64 cost about 0.5 s more per frame in the Adam test. If a very close face
     still shows faint dots, `volumetric_tile_size` "2" with `volumetric_samples` 96 (the haze reads a little darker).
   - **Sky and colour.** Outdoors a real evening sky (leave the rig's emissive backdrop sphere out of a set that
     shows the sky: the sphere surrounds the camera and hides it), `library.hdri(scene, "qwantani_dusk_2_puresky", strength=0.25,
