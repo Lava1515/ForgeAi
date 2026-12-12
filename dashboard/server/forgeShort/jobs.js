@@ -785,6 +785,11 @@ export function createForgeShort({
 /** The real gateFn: blender_worker/codebuilt/gates.py on the job folder, inside the graphics card's line (card.js), because it loads the whole
  *  scene in Blender and, on the preview round, renders frames. A busy card (exit 75) is asked again every minute until the job's gate clock ends. */
 // The process and everything below it, each with its start time (so a number Windows gives again later is not taken for it).
+// ponytail: two known gaps, both needing Blender to survive taskkill /T /F first (not seen so far): (1) a card.js waiter in another process
+// that lists _card in the split second between the gate-hold write and the wrapper's death; (2) a dashboard restart inside the 30 s stop
+// wait, before the survivor's PID is saved in job.stray. Either lets one other video's GPU work overlap a stray Blender (slow or out of
+// memory, no data loss). Upgrade path if it is ever seen: write the gate-hold entry from card.js itself before it runs the command, and
+// save the whole process tree in job.stray as soon as the stop begins (Codex review 5, 2026-12-12).
 const processTree = (pid) => {
   try { const rows = listProcesses(); const kids = descendantsOf(pid, rows); return rows.filter((r) => r[0] === pid || kids.has(r[0])).map((r) => ({ pid: r[0], started: r[3] ?? null })); } catch { return [{ pid, started: null }]; }
 };
@@ -822,7 +827,13 @@ export function runGates({ root, queueDir, python = 'python', node = process.exe
         signal?.removeEventListener('abort', stop);
         if (signal?.aborted) return undefined; // stop() answers
         if (code === 0) return resolve(out);
-        if (code === 75) { wait = setTimeout(once, retryMs); signal?.addEventListener('abort', () => { clearTimeout(wait); reject(new Error('stopped')); }, { once: true }); return undefined; } // the other video has the card
+        if (code === 75) { // the other video has the card: try again later. The waiting listener goes away when the retry starts, so a stop
+          // during the retry is answered only by that attempt's own stop() (which reports survivors), never by this stale one (Codex review 5).
+          const giveUp = () => { clearTimeout(wait); reject(new Error('stopped')); };
+          wait = setTimeout(() => { signal?.removeEventListener('abort', giveUp); once(); }, retryMs);
+          signal?.addEventListener('abort', giveUp, { once: true });
+          return undefined;
+        }
         return reject(new Error(`gates.py exited ${code}: ${out.trim().split(/\r?\n/).slice(-2).join(' | ').slice(0, 300)}`));
       });
     };
