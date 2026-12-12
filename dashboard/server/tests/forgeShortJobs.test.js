@@ -379,7 +379,8 @@ test('with a reviewer: the pipeline gates run before each round, the reviewer is
   assert.match(calls(ok.id)[2].prompt, /Verdict: pass/); assert.equal(fsx.get(ok.id).review.verdict, 'pass');
   // no verdict, a pass that describes no strip, a pass that only names the strips: asked once more, then the round is NOT reviewed (never a
   // pass), and the draft says so where the owner publishes it
-  for (const [sentence, why] of [['noverdict magnet', /without a readable verdict/], ['blindpass sun', /without describing strips S00, S01, L99/], ['namesonly dust', /without describing strips S00, S01, L99/]]) {
+  for (const [sentence, why] of [['noverdict magnet', /without a readable verdict/], ['blindpass sun', /without describing strips S00, S01, L99/], ['namesonly dust', /without describing strips S00, S01, L99/],
+    ['judgeonly mist', /without describing strips S00, S01, L99/], ['fixnone sleet', /without a readable verdict/]]) {
     const j = fsx.create({ sentence, reviewer: 'auto' });
     await until(() => state(fsx, j.id) === 'done');
     assert.equal(calls(j.id).filter((c) => /as the REVIEWER/.test(c.prompt)).length, 2, sentence);
@@ -471,6 +472,41 @@ test('a gate whose process cannot be stopped fails its job with a clear error, a
   } finally { for (const k of kids) k.kill(); }
   await until(() => state(fsx, next.id) === 'done', 30000);              // the last one ended (the reused number never counted): the line goes on
   assert.equal(holding(), false); assert.equal(fsx._jobs.get(stuck.id).stray, undefined);
+});
+
+test('a stopped gate whose child survives: no other video card.js waiter gets the card at any moment, until that child has ended', async () => {
+  const { listProcesses } = await import('../forgeShort/guard.js');
+  const { join: joinLine, line, waitTurn, leave } = await import('../forgeShort/card.js');
+  const live = () => spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });
+  const wrapper = live(); const blender = live(); // the gate's card.js wrapper (its place in the line) and a Blender that outlives the stop
+  const started = new Map(listProcesses().map((r) => [r[0], r[3]]));
+  let fsx = null;
+  const gateFn = (job, { signal }) => new Promise((resolve, reject) => {
+    joinLine(fsx.queueDir, job.id, { pid: wrapper.pid });               // the wrapper's turn on the card
+    signal.addEventListener('abort', () => {
+      wrapper.kill();                                                    // the stop kills the wrapper at once: its place in the line goes
+      setTimeout(() => reject(Object.assign(new Error(`process ${blender.pid} of the review gate was still running after it was stopped`), { stuckPids: [{ pid: blender.pid, started: started.get(blender.pid) }] })), 400);
+    });
+  });
+  fsx = make({ gateFn, gateMs: 150 });
+  fs.mkdirSync(path.join(fsx.queueDir, '_card'), { recursive: true });
+  assert.deepEqual(line(fsx.queueDir).filter((e) => /^gate-hold-/.test(e.owner)), []); // every gate that ended (passed, failed, timed out) left the card free
+  let granted = null; let other = null; let stuck = null;
+  try {
+    stuck = fsx.create({ sentence: 'gate with a survivor', reviewer: 'auto' });
+    await until(() => line(fsx.queueDir).some((e) => e.owner === stuck.id));
+    // another video asks for the card the whole time (as card.js does), polling every 10 ms
+    other = waitTurn(fsx.queueDir, 'fs-other-video', { waitMs: 60000, wait: () => new Promise((r) => { setTimeout(r, 10); }) }).then((t) => { granted = Date.now(); return t; });
+    await until(() => state(fsx, stuck.id) === 'failed');
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(granted, null);                                         // not in the gap between the wrapper's end and the hold
+    assert.ok(line(fsx.queueDir).some((e) => e.owner === `gate-hold-${stuck.id}`));
+  } finally { blender.kill(); wrapper.kill(); }
+  const died = Date.now();
+  const turn = await other;
+  assert.ok(turn.name && granted >= died);                               // the card is given only once the survivor has ended
+  leave(fsx.queueDir, turn.name);
+  await stopped(fsx);
 });
 
 test('card.js runs its command with Git Bash, never whatever "bash" PATH finds first', async () => {

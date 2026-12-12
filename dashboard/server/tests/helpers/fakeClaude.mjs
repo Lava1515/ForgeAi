@@ -48,7 +48,12 @@ if (/as the REVIEWER/.test(prompt)) {
   // gates listed, except "blindpass" (passes without looking) and "stale" (round 2 writes nothing: round 1's pass must not be read again).
   const round = Number(/review round (\d+)/.exec(prompt)?.[1] ?? 1);
   let gates = null; try { gates = JSON.parse(fs.readFileSync(path.join(cwd, `gates/r${round}/gates.json`), 'utf8')); } catch { /* no gates */ }
-  const strips = /blindpass/.test(asked) ? [] : (gates?.strips ?? []).map((x) => (/namesonly/.test(asked) ? { strip: x.name } : { strip: x.name, see: 'a figure on a street' }));
+  // "namesonly" names the strips, "judgeonly" only judges them (matches_words): neither is a description of the picture
+  const strips = /blindpass/.test(asked) ? [] : (gates?.strips ?? []).map((x) => (/namesonly/.test(asked) ? { strip: x.name }
+    : /judgeonly/.test(asked) ? { strip: x.name, matches_words: 'yes it matches' }
+      : { strip: x.name, hands: 'both hands on the door', body: 'leans in to push', face: 'teeth set, eyes narrow', matches_words: 'yes' }));
+  // "fixnone": a fix verdict whose fixes name no change, so there is nothing to do: not a verdict
+  if (/fixnone/.test(asked)) { write(`review/review-r${round}.json`, JSON.stringify({ verdict: 'fix', strips, fixes: [{ second: '3', problem: 'something' }] })); done('Verdict written.'); }
   // "rcap": the first attempt writes a fix, then meets the account limit; resumed, it ends without writing again (its old file must not count)
   if (/rcap/.test(asked)) {
     if (fs.existsSync(path.join(cwd, 'rcap.flag'))) done('Nothing more to say.');

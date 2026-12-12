@@ -419,6 +419,8 @@ export function createForgeShort({
   function gateFirst(job, next, ahead) {
     const round = nextRound(job);
     let stuck = null;
+    const hold = `gate-hold-${job.id}`;
+    const onStop = () => { try { joinCard(queueDir, hold, { pid: process.pid, front: true }); } catch { /* the queue still holds */ } };
     holdFirst(job, next, ahead, {
       ms: gateMs, waitWork: true, timeout: `took longer than ${Math.round(gateMs / 60000)} minutes`, extra: { gating: true },
       // Setting up the round's folder is part of the attempt: an error there is counted like any other, never retried at once.
@@ -427,12 +429,19 @@ export function createForgeShort({
           const dir = path.join(dirOf(job), gatesDirFor(round));
           fs.mkdirSync(dir, { recursive: true });
           fs.writeFileSync(path.join(dir, 'recheck.json'), JSON.stringify(round > 1 ? (job.review?.fixes ?? []) : []));
+          // Stopped (a timeout or Cancel): the dashboard takes the front of the card line for this gate at once, synchronously, before the
+          // gate's own stop handler (registered later, inside gateFn) kills anything. Killing the wrapper drops the wrapper's place in the line;
+          // this one stays until every process of the gate is gone (below), or becomes the stuck gate's hold (held()). Codex review 4.
+          // holdFirst also aborts the signal when the work has ENDED: the listener is removed before that (below), so only a real stop holds.
+          signal.addEventListener('abort', onStop, { once: true });
           return gateFn(job, { jobDir: dirOf(job), round, signal, onPid: (pid) => { job.pid = pid; save(job); } });
         })
         .then(() => (gatesReady(job, round) ? null : 'it left no complete review input for this round'),
           (e) => { stuck = Array.isArray(e?.stuckPids) && e.stuckPids.length ? e.stuckPids : null; return String(stuck || !signal.aborted ? e?.message ?? e : signal.reason?.message ?? 'stopped').slice(0, 300); })
         .then((why) => {
           job.pid = undefined;
+          signal.removeEventListener('abort', onStop);
+          if (!stuck) leaveCard(queueDir, hold); // nothing of the gate survived: the card is free again
           if (stuck) { // stopped, but a process of it lives on: the card stays held by it (as for a stray session), and the owner is told
             job.stray = { pids: stuck, from: now(), job: job.id, hold: `gate-hold-${job.id}` }; strays.push(job.stray); held();
             return { fail: `The review gate could not be stopped: ${why}. No video starts until that process has ended (end it in Task Manager, or wait); then press Retry.` };
@@ -577,10 +586,12 @@ export function createForgeShort({
       // strip's name). Otherwise the reviewer is asked once more in a new session; a second miss leaves the round NOT reviewed, never passed.
       // A fix is taken as it is: its fixes are real work for the builder, even when some strips went undescribed.
       const given = (readJson(path.join(dirOf(job), gatesDirFor(round), 'gates.json'))?.strips ?? []).map((x) => x.name);
-      const described = (x) => x && typeof x === 'object' && Object.entries(x).some(([k, v]) => k !== 'strip' && typeof v === 'string' && v.trim().split(/\s+/).length >= 3);
+      // A description is what the picture shows: the hands, body or face field with 3 words or more (matches_words is a judgement, not a
+      // description; Codex review 4).
+      const described = (x) => x && typeof x === 'object' && ['hands', 'body', 'face'].some((k) => typeof x[k] === 'string' && x[k].trim().split(/\s+/).length >= 3);
       const seen = new Set((Array.isArray(raw?.strips) ? raw.strips : []).filter(described).map((x) => String(x.strip ?? '').trim()));
       const undescribed = given.filter((n) => !seen.has(n));
-      const readable = raw && ['pass', 'fix'].includes(raw.verdict);
+      const readable = raw && (raw.verdict === 'pass' || (raw.verdict === 'fix' && fixes.length > 0)); // a "fix" with no usable fix is not a verdict
       const missing = !readable ? 'without a readable verdict' : !fixes.length && undescribed.length ? `without describing strip${undescribed.length === 1 ? '' : 's'} ${undescribed.slice(0, 12).join(', ')}` : null;
       if (missing && !job.reviewAsked?.[round]) {
         job.reviewAsked = { ...job.reviewAsked, [round]: true };
@@ -791,6 +802,8 @@ export function runGates({ root, queueDir, python = 'python', node = process.exe
       child.stdout.on('data', keep); child.stderr.on('data', keep);
       // Stopped: every process of the gate (card.js, python, Blender) is listed first, then killed, then waited for, at most stopWaitMs. The
       // answer comes only when all are gone; those still alive after that are named (stuckPids) and the card stays held while any of them lives.
+      // The card itself is held by gateFirst from the moment of the stop (its abort listener runs before this one), so killing the wrapper and
+      // with it its place in the card line leaves no gap for another video's GPU work.
       const stop = () => {
         const tree = treeOf(child.pid);
         kill(child);
