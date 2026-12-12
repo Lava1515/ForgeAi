@@ -266,16 +266,20 @@ and every fall.
 - `bone`: `hand_l hand_r foot_l foot_r pelvis head`, or a bone of the rig. Name the one that acts (a kick is a foot).
 - `target`: the exact object name. An empty counts as all the meshes under it. When only part of the object is the
   place (the door handle, the seat of a bench), add `"point": "<an empty you put there>"` or
-  `"vertex_group": "<a group on the target>"`. At `time` the skin around that bone must be within 12 cm of it.
+  `"vertex_group": "<a group on the target>"`. At `time` the skin around that bone must be within 12 cm of it. A beat
+  whose actor, bone or target the scene does not have is not measured and is reported as a beats.json fault.
+- "goes black" is checked from the narration itself, whatever kind you give its beat; your beat only moves its strip.
 
 What counts as what: every visible mesh is solid, except one named with floor, ground, terrain, street, road,
-pavement or sidewalk (a floor: nothing may go under the top of the one a person stands over), haze, fog, mist, volume,
+pavement or sidewalk (a floor: nothing may go under the first floor surface below the person's hips; one above the hips, an upper storey or
+a shelf, never counts as the floor), haze, fog, mist, volume,
 backdrop, sky, smoke, dust, spark, glow, beam, rain, snow, particle or water (ignored), and volume-only materials
 (ignored). Set the custom property `forge_gate` to `"floor"`, `"solid"` or `"ignore"` when the name does not say it,
-and change it in `pose(t)` when it changes with the shot (a floor the person falls through on purpose). A blanket or a
+and change it in `pose(t)` when it changes with the shot (a floor the person falls through on purpose). A mesh hidden
+from the render never counts, whatever its tag. A blanket or a
 duvet the body really lies under gets `"ignore"` (fs-1212-auto's duvet was flagged in every bed shot without it); a
 mattress, seat or floor never does. A garment or prop that belongs to a person but is not parented under its root gets
-`forge_owner = "<the person's root name>"`. Parked sets need nothing: only what the camera sees is checked. The
+`forge_owner = "<the person's root name>"`; so do POV hands, under a POV person whose head bone sits at the camera. Parked sets need nothing: only what the camera sees is checked. The
 reviewer still decides whether a measured fault is visible or intended (a planned dive into water).
 
 ## 9. Render and encode

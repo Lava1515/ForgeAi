@@ -40,7 +40,11 @@ export const REVIEW_ROUNDS = 3;
 // What a review session may read in the job folder (the fence refuses everything else there): the pipeline's evidence for its round, the
 // narration, the plan, the title, its own verdicts. Never the builder's notes, scripts, sheets or frame lists. With the gates failed it also
 // gets the raw rendered frames.
-export const reviewReadable = (round, gatesFailed = false) => [gatesDirFor(round), 'voice/timing.json', 'plan', 'publish.json', 'review', ...(gatesFailed ? ['final_frames', 'frames'] : [])];
+// What a reviewer may read in the job folder (codex review 2026-12-12): the round's sanitized folder that gates.py writes (REVIEW-INPUT.md and the
+// images it lists; never the gate's request, logs, temp files or raw frames), the narration, the plan and the title. A round whose gates did not run
+// is not reviewed at all (jobs.js), so there is no raw-frame fallback to fence.
+export const reviewInputDir = (round) => `${gatesDirFor(round)}/review`;
+export const reviewReadable = (round) => [reviewInputDir(round), 'voice/timing.json', 'plan', 'publish.json'];
 /** Who reviews a builder's work: never the same model. Fable may review anything; Opus reviews Sonnet's work (owner, 2026-11-17). */
 export const reviewerFor = (builder) => (builder === 'sonnet' ? 'opus' : builder === 'opus' ? 'fable' : 'opus');
 
@@ -161,7 +165,11 @@ Rules
       ? `${onPreview ? 'Then go on with the skill from section 9: the final render, the encode, the final sheet, publish.json and MAKING-OF.md' : 'Then'} STOP before to_draft.py: do NOT run it yet. The finished video is reviewed once more${fixes.length ? ', and every second named above is checked again' : ''}; you are reopened in this session with the answer. Your last message for now: the video path, its length, the title and the three weakest things.`
       : `This is the last review round: there is no further review. Then finish the skill: add a section "Review" to MAKING-OF.md (who reviewed, each round, each fix and what you did about it), and make the draft: ${draftCmd}
 Your last message is the skill's last message: draft id, video path, length, title, scores, the three weakest things, and anything you did against the rules.`;
-    const finish = `The reviewer (${MODELS[review.by] ?? review.by ?? 'another model'}) has looked at ${onPreview ? 'a fast preview of your scene' : 'your finished video'} (review round ${round}). Its full answer is in ${dir}/${reviewFileFor(round)}.
+    const finish = review.verdict === 'unreviewed'
+      ? `Review round ${round} could not run: the pipeline could not make its review input (the job says why). Nobody has looked at ${onPreview ? 'your scene' : 'your video'} this round.
+Change nothing for the review.
+${after}`
+      : `The reviewer (${MODELS[review.by] ?? review.by ?? 'another model'}) has looked at ${onPreview ? 'a fast preview of your scene' : 'your finished video'} (review round ${round}). Its full answer is in ${dir}/${reviewFileFor(round)}.
 ${fixes.length ? `Verdict: fix. Make ${fixes.length === 1 ? 'this one change' : `these ${fixes.length} changes`}, and nothing else:
 ${list}
 ${how} If a fix cannot be done, say why in the making-of and leave that part as it was.` : `Verdict: pass. Change nothing${onPreview ? ' in the scene' : ' in the video'}.`}
@@ -219,19 +227,18 @@ Rules
 }
 
 /** The reviewer's prompt: it looks at the pipeline's strips and measured checks (never the builder's own notes) and writes review/review.json. */
-export function buildReviewPrompt({ job, root, round = 1, preview = false, gatesFailed = false }) {
+export function buildReviewPrompt({ job, root, round = 1, preview = false }) {
   const o = job.options;
   const R = root.replace(/\\/g, '/');
   const dir = `${R}/output/agent-jobs/${job.id}`;
   const prev = round > 1 ? (job.review?.fixes ?? []) : [];
-  const input = `${gatesDirFor(round)}/REVIEW-INPUT.md`;
+  const input = `${reviewInputDir(round)}/REVIEW-INPUT.md`;
   const file = reviewFileFor(round);
   return `You are running unattended inside the ForgeAi dashboard's "Make a short" box, as the REVIEWER, review round ${round} of at most ${REVIEW_ROUNDS}. Nobody can answer questions: decide for yourself. Another model (${MODELS[o.model]}) has built a ${o.length} second vertical short. ${preview ? 'This round looks at a fast PREVIEW of its scene, before the final render: quick renders with no captions, no counter and no sound, so judge bodies, contact, action, casting and framing, not the look or the text.' : 'This round looks at the finished video.'} You either pass it or send it back with up to ${MAX_FIXES} fixes. You build and change nothing.
 
 What to read (read-only; R = ${R})
 - The rules the video was built by: ${R}/.claude/skills/forge-short/SKILL.md${o.route === 'unreal' ? ` and ${R}/.claude/skills/forge-short/unreal.md (its section "Judge round, extra questions" is part of your checklist)` : o.route === 'chain' ? ` and ${R}/.claude/skills/forge-short/chain.md (its section 8 is part of your checklist; unreal.md does not apply)` : o.route === 'math' ? ` and ${R}/.claude/skills/forge-short/math.md (its section 8 is part of your checklist and its section 4 is how the jokes must work; unreal.md and chain.md do not apply)` : ROUTE_FILES[o.route] ? ` and ${R}/.claude/skills/forge-short/${ROUTE_FILES[o.route]} (its section ${o.route === 'kids' ? '9 is part of your checklist: check hardest for a wrong answer or count, anything a small child could copy and get hurt, flashing, and text that must be read' : '5 is part of your checklist'}; unreal.md does not apply)` : o.route === 'auto' ? ` and, when ${dir}/publish.json or ${dir}/plan/plan.json names the route unreal, chain, teardown, history or maps, that route's file in ${R}/.claude/skills/forge-short/` : ''}.
-${gatesFailed ? `- GATES DID NOT RUN for this round: the pipeline could not measure the scene or could not make every strip. Read ${dir}/${input} if it exists, and also look at the raw rendered frames (Glob ${dir}/final_frames/*.jpg and ${dir}/frames/*.jpg; open about one frame in every 15, and every frame around each action word of timing.json). Start "first_second" with "GATES DID NOT RUN".
-` : ''}- FIRST ${dir}/${input}: made by the pipeline, not by the builder. It holds the measured checks of the scene (Gate A) and the list of strips. Then open EVERY image it lists, in its order, with the Read tool. A strip is three frames 0.25 s apart around one spoken action (or around one measured fault), labelled with its name (S01, G01, R01 ...), the second and the narration line; a face tile is a 512 px crop of a person's face at that second.
+- FIRST ${dir}/${input}: made by the pipeline, not by the builder. It holds the measured checks of the scene (Gate A) and the list of strips. Then open EVERY image it lists, in its order, with the Read tool. A strip is three frames 0.25 s apart around one spoken action (or around one measured fault), labelled with its name (S01, G01, R01 ...), the second and the narration line; a face tile is a 512 px crop of a person's face at that second.
 - What it says: ${dir}/voice/timing.json (the narration with its times)${preview ? '' : `, ${dir}/publish.json (${o.route === 'kids' ? 'title, tags' : 'title, tags, first comment'})`}${job.planDone ? `, ${dir}/plan/PLAN.md (the plan it was given)` : ''}.
 - Nothing else in the job folder: the builder's notes, scripts, sheets and frame lists are its own claims about its work, and this review stands on the pipeline's evidence alone (the fence refuses them).
 ${o.route === 'kids' ? `- This is a video for children of 2 to 5: judge it by kids.md, not by how other kinds of video hold viewers.` : `- How this channel's earlier videos did: ${R}/data/trends/channel_${o.channel}.json when it exists (stayed_percent is the share of viewers who did not swipe away at the start).`}

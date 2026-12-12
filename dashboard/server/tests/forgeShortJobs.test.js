@@ -43,6 +43,13 @@ const state = (fs_, id) => fs_.get(id).state;
 // These tests share one jobs folder, and a queue made while an older one's session is still alive waits for it (as after a restart): a test that
 // stops its queue waits until its sessions are gone.
 const stopped = async (q) => { q.stopAll('test cleanup'); await until(() => !q.isBusy()); for (const j of q.list()) if (j.state === 'stopped') q.cancel(j.id); }; // a stopped job left on disk would hold every later queue
+// A complete gates round as gates.py leaves it: gates.json one level up, the reviewer's folder with REVIEW-INPUT.md and the strip images.
+const writeGates = (jobDir, round, names = ['S00', 'L99']) => {
+  const rv = path.join(jobDir, `gates/r${round}/review`); fs.mkdirSync(rv, { recursive: true });
+  for (const n of names) fs.writeFileSync(path.join(rv, `${n}.jpg`), 'x');
+  fs.writeFileSync(path.join(rv, 'REVIEW-INPUT.md'), '# Review input');
+  fs.writeFileSync(path.join(jobDir, `gates/r${round}/gates.json`), JSON.stringify({ round, mode: 'final', complete: true, expected: names, strips: names.map((n) => ({ name: n, file: path.join(rv, `${n}.jpg`), faces: [] })) }));
+};
 const calls = (id) => fs.readFileSync(path.join(jobsDir, id, 'stub-calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 
 test('one job at a time, in order; cancelling a queued job leaves the others; cancelling the running job stops only its own process tree', async () => {
@@ -305,13 +312,18 @@ test('with a thinker the planner runs first in its own session without Bash, its
 
 test('with a reviewer: the pipeline gates run before each round, the reviewer is blind to the builder\'s notes, a fix is re-checked, then the SAME builder session drafts', async () => {
   const gated = [];
-  // the stub gate writes the round's real artifacts (as gates.py does); "gatefail" in a sentence makes every attempt fail, "gateonce" the first
+  // the stub gate writes the round's real artifacts as gates.py does (gates.json one level up, the reviewer's folder with the input and images);
+  // in the job's name: "gatefail" fails every attempt, "gateonce" the first, "gatepartial" leaves a strip it planned without its image
   const gateFn = async (job, { jobDir, round }) => {
-    const dir = path.join(jobDir, `gates/r${round}`);
+    const dir = path.join(jobDir, `gates/r${round}`); const rv = path.join(dir, 'review');
     gated.push({ id: job.id, round, recheck: JSON.parse(fs.readFileSync(path.join(dir, 'recheck.json'), 'utf8')) });
     if (/gatefail/.test(job.id) || (/gateonce/.test(job.id) && gated.filter((g) => g.id === job.id).length === 1)) throw new Error('blender crashed');
-    fs.writeFileSync(path.join(dir, 'gates.json'), JSON.stringify({ round, mode: 'final', strips: [{ name: 'S00' }, { name: 'L99' }] }));
-    fs.writeFileSync(path.join(dir, 'REVIEW-INPUT.md'), '# Review input');
+    fs.mkdirSync(rv, { recursive: true });
+    const names = /gatepartial/.test(job.id) ? ['S00', 'L99'] : ['S00', 'S01', 'L99'];
+    for (const n of names) fs.writeFileSync(path.join(rv, `${n}.jpg`), 'x');
+    fs.writeFileSync(path.join(dir, 'gates.json'), JSON.stringify({ round, mode: 'final', complete: !/gatepartial/.test(job.id), expected: ['S00', 'S01', 'L99'], strips: names.map((n) => ({ name: n, file: path.join(rv, `${n}.jpg`), faces: [] })) }));
+    fs.writeFileSync(path.join(dir, 'request.json'), '{"beats": "the builder\'s claims"}');
+    fs.writeFileSync(path.join(rv, 'REVIEW-INPUT.md'), '# Review input');
   };
   const fsx = make({ gateFn });
   assert.throws(() => fsx.create({ sentence: 'x', reviewer: 'gpt' }), /Unknown reviewer/);
@@ -325,7 +337,7 @@ test('with a reviewer: the pipeline gates run before each round, the reviewer is
   assert.equal(review.argv[review.argv.indexOf('--model') + 1], 'opus');
   assert.equal(review.argv[review.argv.indexOf('--tools') + 1], 'Read,Write,Glob,Grep');
   assert.notEqual(review.argv[review.argv.indexOf('--session-id') + 1], build.argv[build.argv.indexOf('--session-id') + 1]);
-  assert.match(review.prompt, /gates\/r1\/REVIEW-INPUT\.md/); assert.match(review.prompt, /Nothing else in the job folder/); assert.doesNotMatch(review.prompt, /MAKING-OF|beats\.json|build_and_render/); assert.doesNotMatch(review.prompt, /open_0\.jpg/);
+  assert.match(review.prompt, /gates\/r1\/review\/REVIEW-INPUT\.md/); assert.match(review.prompt, /Nothing else in the job folder/); assert.doesNotMatch(review.prompt, /MAKING-OF|beats\.json|build_and_render/); assert.doesNotMatch(review.prompt, /open_0\.jpg/);
   // the fence refuses the builder's own account to a reviewer, and the builder's own fence is not blind
   const { decide, buildPolicy } = await import('../forgeShort/guard.js');
   const builderFence = JSON.parse(fs.readFileSync(path.join(fsx.queueDir, `${job.id}.policy.json`), 'utf8'));
@@ -333,13 +345,21 @@ test('with a reviewer: the pipeline gates run before each round, the reviewer is
   assert.equal(decide({ tool_name: 'Read', tool_input: { file_path: path.join(jobsDir, job.id, 'MAKING-OF.md') } }, builderFence), null);
   // the real review allowlist: this round's evidence and the narration only; another round's folder, the frames and the scripts are refused
   const { reviewReadable } = await import('../forgeShort/cli.js');
-  const fenceOf = (failed) => buildPolicy({ jobId: job.id, draftId: job.draftId, jobDir: path.join(jobsDir, job.id), repoRoot: base, sessionId: 's', reviewRead: reviewReadable(2, failed).map((f) => path.join(jobsDir, job.id, f)) });
-  const asR2 = fenceOf(false);
-  const read = (...f) => decide({ tool_name: 'Read', tool_input: { file_path: path.join(jobsDir, job.id, ...f) } }, asR2);
-  assert.equal(read('gates', 'r2', 'strips', 'S01.jpg'), null); assert.equal(read('voice', 'timing.json'), null);
-  for (const f of [['MAKING-OF.md'], ['gates', 'r1', 'gates.json'], ['frames', 'f_0001.jpg'], ['src', 'build_and_render.py'], ['beats.json'], ['test1', 'sheet_a.jpg']]) assert.match(read(...f), /not part of the review's evidence/);
-  assert.match(decide({ tool_name: 'Grep', tool_input: { pattern: 'x', path: path.join(jobsDir, job.id) } }, asR2), /not part of the review's evidence/);
-  assert.equal(decide({ tool_name: 'Read', tool_input: { file_path: path.join(jobsDir, job.id, 'frames', 'f_0001.jpg') } }, fenceOf(true)), null); // gates failed: raw frames allowed
+  const jd = path.join(jobsDir, job.id);
+  const asR2 = buildPolicy({ jobId: job.id, draftId: job.draftId, jobDir: jd, repoRoot: base, sessionId: 's', reviewRead: reviewReadable(2).map((f) => path.join(jd, f)), reviewWrite: path.join(jd, 'review', 'review-r2.json') });
+  const read = (...f) => decide({ tool_name: 'Read', tool_input: { file_path: path.join(jd, ...f) } }, asR2);
+  assert.equal(read('gates', 'r2', 'review', 'S01.jpg'), null); assert.equal(read('voice', 'timing.json'), null);
+  for (const f of [['MAKING-OF.md'], ['gates', 'r2', 'request.json'], ['gates', 'r2', 'gate_a.log'], ['gates', 'r2', 'tmp', 'x.py'], ['gates', 'r2', 'gates.json'], ['gates', 'r1', 'review', 'S00.jpg'],
+    ['review', 'review-r1.json'], ['frames', 'f_0001.jpg'], ['src', 'build_and_render.py'], ['beats.json'], ['test1', 'sheet_a.jpg']]) assert.match(read(...f), /not part of the review's evidence/);
+  assert.match(decide({ tool_name: 'Grep', tool_input: { pattern: 'x', path: jd } }, asR2), /not part of the review's evidence/);
+  // a link inside the reviewer's folder does not lead out of it: the fence decides on the real path
+  fs.mkdirSync(path.join(jd, 'src'), { recursive: true }); fs.writeFileSync(path.join(jd, 'src', 'build_and_render.py'), '# the builder');
+  fs.mkdirSync(path.join(jd, 'gates', 'r2', 'review'), { recursive: true }); fs.symlinkSync(path.join(jd, 'src'), path.join(jd, 'gates', 'r2', 'review', 'peek'), 'junction');
+  assert.match(read('gates', 'r2', 'review', 'peek', 'build_and_render.py'), /not part of the review's evidence/);
+  fs.rmdirSync(path.join(jd, 'gates', 'r2', 'review', 'peek')); // unlink the junction itself, never what it points to
+  // a reviewer writes only its own round's verdict
+  const write = (...f) => decide({ tool_name: 'Write', tool_input: { file_path: path.join(jd, ...f), content: '{}' } }, asR2);
+  assert.equal(write('review', 'review-r2.json'), null); assert.match(write('review', 'review-r1.json'), /writes only its verdict file/); assert.match(write('beats.json'), /writes only its verdict file/);
   // round 1 asked for a fix: the builder fixes in its own session and stops; round 2 re-checks that second; the last finish drafts
   assert.equal(finish.argv[finish.argv.indexOf('--resume') + 1], build.argv[build.argv.indexOf('--session-id') + 1]);
   assert.equal(finish.argv[finish.argv.indexOf('--model') + 1], 'sonnet');
@@ -369,17 +389,30 @@ test('with a reviewer: the pipeline gates run before each round, the reviewer is
   const blind = fsx.create({ sentence: 'blindpass sun', reviewer: 'auto' });
   await until(() => state(fsx, blind.id) === 'done');
   assert.equal(calls(blind.id).filter((c) => /as the REVIEWER/.test(c.prompt)).length, 2);
-  assert.match(fsx.get(blind.id).warnings.join(' '), /PASSED WITHOUT DESCRIBING strips S00, L99/);
+  assert.match(fsx.get(blind.id).warnings.join(' '), /PASSED WITHOUT DESCRIBING strips S00, S01, L99/);
   // a gate that fails once is tried again and the round counts as gated only then; one that always fails: the reviewer is told, the job warns
   const once = fsx.create({ sentence: 'gateonce rain', reviewer: 'auto' });
   await until(() => state(fsx, once.id) === 'done');
-  assert.deepEqual(gated.filter((g) => g.id === once.id).map((g) => g.round), [1, 1]); assert.equal(fsx.get(once.id).review.gatesFailed, false);
-  assert.doesNotMatch(calls(once.id)[1].prompt, /GATES DID NOT RUN/);
-  const failing = fsx.create({ sentence: 'gatefail snow', reviewer: 'auto' });
-  await until(() => state(fsx, failing.id) === 'done');
-  assert.deepEqual(gated.filter((g) => g.id === failing.id).map((g) => g.round), [1, 1]);
-  assert.match(calls(failing.id)[1].prompt, /GATES DID NOT RUN/); assert.match(fsx.get(failing.id).warnings.join(' '), /GATES DID NOT RUN for review round 1 \(blender crashed\)/);
-  assert.equal(fsx.get(failing.id).review.gatesFailed, true);
+  assert.deepEqual(gated.filter((g) => g.id === once.id).map((g) => g.round), [1, 1]); assert.equal(fsx.get(once.id).review.verdict, 'pass');
+  assert.match(calls(once.id)[1].prompt, /as the REVIEWER/);
+  // a gate that always fails, one that leaves a planned strip without its image, and one whose own setup fails (a file where its folder
+  // goes): each is tried twice, never more, and the round is then NOT reviewed, loudly; no reviewer is shown a half-made input
+  for (const [sentence, why] of [['gatefail snow', /blender crashed/], ['gatepartial hail', /no complete review input/], ['gatesfile fog', /EEXIST|ENOTDIR|exists|not a directory/i]]) {
+    const j = fsx.create({ sentence, reviewer: 'auto' });
+    await until(() => state(fsx, j.id) === 'done');
+    const w = fsx.get(j.id).warnings.join(' ');
+    assert.match(w, /attempt 1 failed/); assert.match(w, why); assert.match(w, /REVIEW ROUND 1 WAS NOT REVIEWED/);
+    assert.equal(fsx.get(j.id).review.verdict, 'unreviewed'); assert.equal(fsx._jobs.get(j.id).gateTries[1], 2);
+    assert.equal(calls(j.id).filter((c) => /as the REVIEWER/.test(c.prompt)).length, 0); assert.match(calls(j.id)[1].prompt, /Review round 1 could not run/);
+    assert.equal(gated.filter((g) => g.id === j.id).length, /gatesfile/.test(sentence) ? 0 : 2);
+  }
+  // a verdict written before the usage limit is not read after the resume: the resumed attempt wrote none, so there is no fix
+  const capped = fsx.create({ sentence: 'rcap wind', reviewer: 'auto' });
+  await until(() => state(fsx, capped.id) === 'stopped');
+  assert.ok(fs.existsSync(path.join(jobsDir, capped.id, 'review', 'review-r1.json')));
+  fsx.resume(capped.id);
+  await until(() => state(fsx, capped.id) === 'done');
+  assert.equal(fsx._jobs.get(capped.id).reviews[0].fixes.length, 0); assert.match(fsx.get(capped.id).warnings.join(' '), /Review round 1 ended without a readable verdict/);
   // a builder that drafts anyway is not reviewed, and the job says so; without a reviewer nothing changes
   const eager = fsx.create({ sentence: 'eager one', reviewer: 'auto' });
   await until(() => state(fsx, eager.id) === 'done');
@@ -394,11 +427,7 @@ test('a gate that runs too long is stopped and waited for before anything else u
   const gateFn = (job, { jobDir, round, signal, onPid }) => new Promise((resolve, reject) => {
     const n = log.filter((l) => l[0] === 'start').length + 1;
     log.push(['start', n, Date.now()]); onPid(process.pid);
-    if (n > 1) {
-      fs.writeFileSync(path.join(jobDir, `gates/r${round}/gates.json`), JSON.stringify({ round, mode: 'final', strips: [{ name: 'S00' }] }));
-      fs.writeFileSync(path.join(jobDir, `gates/r${round}/REVIEW-INPUT.md`), '# Review input');
-      return resolve();
-    }
+    if (n > 1) { writeGates(jobDir, round); return resolve(); }
     // the first attempt hangs; on the abort its process takes a moment to die (as a killed Blender does)
     signal.addEventListener('abort', () => setTimeout(() => { log.push(['settled', n, Date.now()]); reject(signal.reason); }, 120));
   });
@@ -409,7 +438,61 @@ test('a gate that runs too long is stopped and waited for before anything else u
   assert.deepEqual([first[0], settled[0], second[0]], ['start', 'settled', 'start']);
   assert.ok(second[2] >= settled[2]);                                  // never two gate processes for one job, never a freed slot under a live one
   assert.match(fsx.get(job.id).warnings.join(' '), /attempt 1 failed \(took longer than/);
-  assert.equal(fsx.get(job.id).review.gatesFailed, false); assert.equal(fsx._jobs.get(job.id).pid, undefined);
+  assert.equal(fsx.get(job.id).review.verdict, 'pass'); assert.equal(fsx._jobs.get(job.id).pid, undefined);
+});
+
+test('a gate whose process cannot be stopped fails its job with a clear error, and no other job starts until that process has ended', async () => {
+  const kid = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' }); // stands in for a Blender taskkill could not end
+  const gateFn = (job, { signal }) => new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => reject(Object.assign(new Error(`process ${kid.pid} of the review gate was still running 30 s after it was stopped`), { stuckPid: kid.pid })));
+  });
+  const fsx = make({ gateFn, gateMs: 60 });
+  const stuck = fsx.create({ sentence: 'stuck gate', reviewer: 'auto' });
+  const next = fsx.create({ sentence: 'after the stuck one' });
+  try {
+    await until(() => state(fsx, stuck.id) === 'failed');
+    assert.match(fsx.get(stuck.id).error, /could not be stopped: process \d+ of the review gate was still running/); assert.match(fsx.get(stuck.id).error, /No video starts until/);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(state(fsx, next.id), 'queued');                          // the card stays held while that process lives
+  } finally { kid.kill(); }
+  await until(() => state(fsx, next.id) === 'done');                    // and the line goes on once it has ended
+});
+
+test('two real gate wrappers take turns on the card, and a stopped one is waited for until its whole process tree has ended', async () => {
+  const { runGates } = await import('../forgeShort/jobs.js');
+  const q = fs.mkdtempSync(path.join(base, 'cardq-')); fs.mkdirSync(path.join(q, '_card'));
+  const log = path.join(q, 'log.txt');
+  // stands in for python + gates.py: notes when it runs (the gate's real command line, through card.js and bash, with the script's path first)
+  const fake = path.join(q, 'fakegate.mjs').split(path.sep).join('/');
+  fs.writeFileSync(fake, `import fs from 'node:fs'; const id = process.argv[3]; fs.appendFileSync(${JSON.stringify(log)}, 'start ' + id + ' ' + Date.now() + '\\n');
+setTimeout(() => { fs.appendFileSync(${JSON.stringify(log)}, 'end ' + id + ' ' + Date.now() + '\\n'); process.exit(0); }, Number(process.env.FAKE_GATE_MS || 800));`);
+  const run = runGates({ root: base, queueDir: q, python: `node ${fake}`, retryMs: 200 });
+  const jobs = ['fs-a', 'fs-b'];
+  for (const id of [...jobs, 'fs-c', 'fs-d']) fs.mkdirSync(path.join(q, id));
+  await Promise.all(jobs.map((id) => run({ id }, { jobDir: path.join(q, id), round: 1 })));
+  const rows = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => l.split(' ')).map(([what, dir, t]) => [what, path.basename(dir), t]);
+  assert.equal(rows.length, 4);
+  assert.equal(rows[0][1], rows[1][1]); assert.equal(rows[0][0], 'start'); assert.equal(rows[1][0], 'end'); // one at a time: start, end, start, end
+  assert.ok(Number(rows[2][2]) >= Number(rows[1][2]));
+  // stopped while it runs: the answer comes only when every process of its tree is gone
+  process.env.FAKE_GATE_MS = '60000';
+  const ac = new AbortController(); let pid = null;
+  const p = run({ id: 'fs-c' }, { jobDir: path.join(q, 'fs-c'), round: 1, signal: ac.signal, onPid: (x) => { pid = x; } });
+  await until(() => fs.existsSync(log) && /start \S*fs-c /.test(fs.readFileSync(log, 'utf8')));
+  ac.abort(new Error('took longer than 1 minutes'));
+  await assert.rejects(p, /stopped/);
+  delete process.env.FAKE_GATE_MS;
+  assert.equal(alive(pid), false); assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /end \S*fs-c /);
+  // a tree that will not die within the wait is named, so the dashboard can hold the card for it
+  const ac2 = new AbortController();
+  const p2 = runGates({ root: base, queueDir: q, python: `node ${fake}`, stopWaitMs: 300, kill: () => {}, treeOf: (x) => [x] })({ id: 'fs-d' }, { jobDir: path.join(q, 'fs-d'), round: 1, signal: ac2.signal, onPid: (x) => { pid = x; } });
+  process.env.FAKE_GATE_MS = '60000';
+  await until(() => Number.isInteger(pid) && /start \S*fs-d /.test(fs.readFileSync(log, 'utf8')));
+  ac2.abort(new Error('stopped'));
+  const e = await p2.then(() => null, (x) => x);
+  delete process.env.FAKE_GATE_MS;
+  assert.equal(e.stuckPid, pid); assert.match(e.message, /still running 0 s after it was stopped/);
+  process.kill(pid); await until(() => !alive(pid));
 });
 
 test('the trending scan runs once before the planner, holds the one running slot, and a failure only leaves a warning', async () => {

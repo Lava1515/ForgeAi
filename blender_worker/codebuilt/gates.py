@@ -166,23 +166,21 @@ def spoken_beats(timing):
 
 
 def plan_beats(timing, builder):
-    """The beats to show and check: each spoken occurrence once (the builder's beat for that word replaces it), plus
-    builder beats on other words. -> (beats, problems for spoken contact words with no builder beat)."""
+    """-> (strip beats, blackouts, problems).
+    Strips: one per spoken word occurrence, at the builder's time for that word when it gave one (several builder beats on one
+    word are still one strip; each is measured on its own in Gate A), plus one per other word a builder beat names.
+    Blackouts: from the narration alone; no builder beat can switch the brightness check off.
+    Problems: spoken contact words with no builder beat at all."""
     spoken = spoken_beats(timing)
     words = timing.get("words") or []
-    by_word = {}
-    for b in builder:
-        by_word.setdefault(b["wi"], []).append(b)
-    beats, missing = [], []
-    for wi, s in spoken.items():
-        if wi in by_word:
-            continue
-        beats.append(s)
-        if s["kind"] in CONTACT:
-            missing.append(f"'{words[wi]['text']}' at {words[wi]['start']:.2f} s has no beat in beats.json: its contact was NOT measured")
-    for bs in by_word.values():
-        beats += bs
-    return sorted(beats, key=lambda b: b["t"]), missing
+    first = {}
+    for b in sorted(builder, key=lambda b: b["t"]):
+        first.setdefault(b["wi"], b)
+    beats = [{**s, "t": first[wi]["t"]} if wi in first else s for wi, s in spoken.items()] + [b for wi, b in first.items() if wi not in spoken]
+    missing = [f"'{words[wi]['text']}' at {words[wi]['start']:.2f} s has no beat in beats.json: its contact was NOT measured"
+               for wi, s in spoken.items() if s["kind"] in CONTACT and wi not in first]
+    blackouts = [s for s in spoken.values() if s["kind"] == "blackout"]
+    return sorted(beats, key=lambda b: b["t"]), blackouts, missing
 
 
 def parse_seconds(text):
@@ -375,8 +373,7 @@ def describe(gate_a, blackouts, beat_problems):
             c = gate_a["checks"][key]
             line = f"- {CHECK_WORDS[key]}: {word(c['status'])}" + (f" ({c['why_not']})" if c["status"] == "not_run" else "")
             if key == "contact":
-                line += "".join(f"\n  - {x['t']:.2f} s: " + ("could not be measured (the beat names a person, bone or object the scene does not have)" if "why" in x
-                                 else f"the skin is {x['distance_m']} m from what it should touch (limit {c['limit_m']} m)") for x in c["fails"])
+                line += "".join(f"\n  - {x['t']:.2f} s: the skin is {x['distance_m']} m from what it should touch (limit {c['limit_m']} m)" for x in c["fails"])
             elif key == "camera_obstruction":
                 line += "".join(f"\n  - {r[0]['t']:.2f} to {r[-1]['t']:.2f} s: {max(x['rays_blocked'] for x in r)} of 9 lens rays blocked closer than {c['limit_m']} m" for r in runs(c["fails"]))
             else:
@@ -406,7 +403,9 @@ def main(argv=None):
         p = os.path.join(out, f)
         if f != "recheck.json":
             shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
-    strips_dir = os.path.join(out, "strips")
+    # The reviewer reads only this folder (and the narration, plan and title): the input file and the images it lists. The request,
+    # the logs, the temp files and the raw frames stay one level up, where the reviewer's fence does not reach.
+    strips_dir = os.path.join(out, "review")
     os.makedirs(strips_dir)
     video = os.path.join(job, "final.mp4")
     mode = a.mode or ("final" if os.path.isfile(video) and os.path.getsize(video) > 0 else "preview")
@@ -420,13 +419,13 @@ def main(argv=None):
         beat_problems.append("timing.json has no word times: no beat could be placed or checked")
     builder, bad = check_beats(timing, items)
     beat_problems += bad
-    beats, missing = plan_beats(timing, builder)
+    beats, blackout_beats, missing = plan_beats(timing, builder)
     beat_problems += missing
     recheck = []
     if os.path.isfile(os.path.join(out, "recheck.json")):
         recheck = json.load(open(os.path.join(out, "recheck.json"), encoding="utf-8"))
     plan, recheck_problems = strip_plan(duration, beats, recheck, end)
-    dark = [i / rate for b in beats if b["kind"] == "blackout" for i in window_frames(b, timing, end, rate)]
+    dark = [i / rate for b in blackout_beats for i in window_frames(b, timing, end, rate)]
 
     gate_a = None
     script = build_script(job)
@@ -456,7 +455,7 @@ def main(argv=None):
             frame_path = {f: os.path.join(pv, f"f_{f:04d}.jpg") for f in gate_a["rendered"] if os.path.isfile(os.path.join(pv, f"f_{f:04d}.jpg"))}
     except Exception as e:  # noqa: BLE001
         errors.append(f"frames: {e}")
-    blackouts = blackout_check(beats, frame_path, timing, end, rate)
+    blackouts = blackout_check(blackout_beats, frame_path, timing, end, rate)
     heads = gate_a["heads"] if gate_a else []
 
     listed, lost = [], 0
@@ -469,6 +468,9 @@ def main(argv=None):
         listed.append({**{k: s[k] for k in ("name", "label", "times", "peak")}, "file": path, "faces": tiles, "line": sen["text"] if sen else ""})
     if lost:
         errors.append(f"{lost} strips have no frames")
+    if gate_a:
+        beat_problems += [f"the {x['kind']} beat at {x['t']:.2f} s could not be measured: {x['why']}" for x in gate_a["checks"]["contact"].get("unmeasured", [])]
+    complete = bool(listed) and not lost and all(os.path.isfile(f) for s in listed for f in [s["file"], *s["faces"]])
 
     rel = lambda p: os.path.relpath(p, job).replace("\\", "/")
     lines = [f"# Review input, round {a.round} ({mode})", "",
@@ -486,15 +488,15 @@ def main(argv=None):
     if lost or not gate_a:
         lines += ["", "## The pipeline could not make everything", *([f"- {lost} strips have no frames"] if lost else []),
                   *(["- the scene checks did not run"] if not gate_a else [])]
-    with open(os.path.join(out, "REVIEW-INPUT.md"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(strips_dir, "REVIEW-INPUT.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
-    summary = {"round": a.round, "mode": mode, "errors": errors, "beats": beats, "beat_problems": beat_problems, "recheck_problems": recheck_problems,
+    summary = {"round": a.round, "mode": mode, "complete": complete, "expected": [s["name"] for s in plan], "errors": errors, "beats": beats, "beat_problems": beat_problems, "recheck_problems": recheck_problems,
                "blackout": blackouts, "gate_a": {k: v["status"] for k, v in gate_a["checks"].items()} if gate_a else None,
                "strips": [{k: s[k] for k in ("name", "times", "file", "faces")} for s in listed]}
     with open(os.path.join(out, "gates.json"), "w", encoding="utf-8") as fh:
         json.dump(summary, fh, indent=1)
     print(json.dumps({"round": a.round, "mode": mode, "strips": len(listed), "gate_a": summary["gate_a"], "blackout": [b["status"] for b in blackouts], "errors": errors}))
-    return 0 if listed and gate_a else 2
+    return 0 if complete else 2  # an incomplete round is a failed gate: the dashboard tries once more, then marks the round unreviewed
 
 
 if __name__ == "__main__":

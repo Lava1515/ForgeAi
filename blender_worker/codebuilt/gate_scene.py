@@ -54,11 +54,11 @@ MAX_DEPTH_SAMPLES = 4000
 
 
 def role(o):
+    if o.type != "MESH" or o.hide_render:  # hidden from the render: never counts, whatever its tag says
+        return "ignore"
     tag = str(o.get("forge_gate", "")).lower()
     if tag in ("ignore", "floor", "solid"):
         return tag
-    if o.type != "MESH" or o.hide_render:
-        return "ignore"
     n = o.name.lower()
     if any(w in n for w in IGNORE_WORDS) or volume_only(o):
         return "ignore"
@@ -204,9 +204,13 @@ def target_points(scene, b, dg):
         pts = []
         for m in meshes:
             g = m.vertex_groups.get(b["vertex_group"])
-            if g:
-                mw = m.evaluated_get(dg).matrix_world
-                pts += [tuple(mw @ v.co) for v in m.data.vertices if any(x.group == g.index and x.weight > 0 for x in v.groups)]
+            if g:  # the evaluated mesh: where the vertices are in this frame (armature and modifiers applied), not at rest
+                me_ = m.evaluated_get(dg)
+                me = me_.to_mesh()
+                try:
+                    pts += [tuple(me_.matrix_world @ v.co) for v in me.vertices if any(x.group == g.index and x.weight > 0 for x in v.groups)]
+                finally:
+                    me_.to_mesh_clear()
         return ("points", np.array(pts), None) if pts else (None, None, "the target has no vertices in that vertex group")
     v, t = meshes_world(meshes, dg)
     if v is None:
@@ -342,7 +346,9 @@ def main():
                     res["overlap"].append({"frame": f, "t": t, "actor": p["name"], "with": name, "depth": round(deep, 4),
                                            "depth_m": round(deep / k, 3)})
 
-            # Floor: the support is the highest floor in the shot under the pelvis that is not above it.
+            # Floor: the support is the first floor surface straight down from the pelvis, the highest one below it (a ceiling,
+            # an upper storey or a shelf above the pelvis never is). ponytail: a body sunk past its pelvis is measured against the
+            # next surface down (the slab's underside), so it reads shallower than it is; still a fail.
             pel = bone_points(p, "pelvis")[0]
             c = pel[0] if pel else Vector(((pbox[0].x + pbox[1].x) / 2, (pbox[0].y + pbox[1].y) / 2, (pbox[0].z + pbox[1].z) / 2))
             support = None
@@ -350,15 +356,14 @@ def main():
                 if role(o) != "floor":
                     continue
                 fb = obj_box(o, dg)
-                if not (fb[0].x <= c.x <= fb[1].x and fb[0].y <= c.y <= fb[1].y) or (cam and not in_view(scene, cam, fb)):
+                if not (fb[0].x <= c.x <= fb[1].x and fb[0].y <= c.y <= fb[1].y) or fb[0].z > c.z or (cam and not in_view(scene, cam, fb)):
                     continue
                 fv, ft = mesh_world(o, dg)
                 if not len(ft):
                     continue
                 tree = bvh(fv, ft)
-                top = max(fb[1].z, c.z) + 0.05 * H
-                loc, _n, _i, _d = tree.ray_cast(Vector((c.x, c.y, top)), DOWN, top - fb[0].z + 0.05 * H)
-                if loc is not None and loc.z <= c.z + 0.25 * H and (support is None or loc.z > support[1]):
+                loc, _n, _i, _d = tree.ray_cast(c, DOWN)
+                if loc is not None and (support is None or loc.z > support[1]):
                     support = (o.name, loc.z, tree, fb)
             if support:
                 measured["floor"] += 1
@@ -386,8 +391,8 @@ def main():
             pts, why = bone_points(p, b["bone"]) if p else (None, "no person with that actor name")
             kind, data, why2 = target_points(scene, b, dg) if not why else (None, None, None)
             why = why or why2
-            if why:
-                res["contact"].append({**rec, "pass": False, "why": why})
+            if why:  # nothing to measure against: unmeasured, and gates.py reports it as a beats.json error (never a silent pass)
+                res["contact"].append({**rec, "pass": None, "why": why})
                 continue
             body = next((bb for bb in bodies if bb["p"] is p), None)
             near = np.array([tuple(x) for x in pts])
@@ -417,7 +422,7 @@ def main():
         one.setdefault((w["check"], w["frame"]), w)
     worst = list(one.values())[:10]
     worst += [{"check": "contact", "t": c["t"], "frame": c["frame"], "size": c.get("distance_m"), "unit": "distance_m"}
-              for c in res["contact"] if c.get("pass") is not True][:6]
+              for c in res["contact"] if c.get("pass") is False][:6]
 
     # Heads on screen for Gate B's face tiles.
     heads = []
@@ -453,17 +458,18 @@ def main():
             rendered.append(f)
 
     why = {"obstruction": "the scene has no camera", "overlap": "no person was in the picture in any sampled frame",
-           "floor": "no person stood over a floor in the picture", "contact": "no physical beat to measure"}
+           "floor": "no person stood over a floor in the picture", "contact": "no physical beat could be measured"}
 
     def check(name):
-        fails = [x for x in res[name] if x.get("pass") is not True]
-        n = len(res["contact"]) if name == "contact" else measured[name]
+        fails = [x for x in res[name] if x.get("pass", False) is False]
+        n = sum(x["pass"] is not None for x in res["contact"]) if name == "contact" else measured[name]
         st = status(fails, n, why[name])
         out = {"status": st, "pass": st == "pass", "limit": round(lim[name], 4), "limit_m": LIMITS_M[name], "measured": n, "fails": fails}
         if st == "not_run":
             out["why_not"] = why[name]
         if name == "contact":
             out["checked"] = res["contact"]
+            out["unmeasured"] = [x for x in res["contact"] if x["pass"] is None]
         return out
 
     out = {"version": 2, "fps": fps, "person_height": round(height, 4) if height else None, "units_per_m": round(k, 4),

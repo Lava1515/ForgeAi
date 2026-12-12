@@ -49,11 +49,17 @@ if (/as the REVIEWER/.test(prompt)) {
   const round = Number(/review round (\d+)/.exec(prompt)?.[1] ?? 1);
   let gates = null; try { gates = JSON.parse(fs.readFileSync(path.join(cwd, `gates/r${round}/gates.json`), 'utf8')); } catch { /* no gates */ }
   const strips = /blindpass/.test(asked) ? [] : (gates?.strips ?? []).map((x) => ({ strip: x.name, see: 'a figure on a street' }));
+  // "rcap": the first attempt writes a fix, then meets the account limit; resumed, it ends without writing again (its old file must not count)
+  if (/rcap/.test(asked)) {
+    if (fs.existsSync(path.join(cwd, 'rcap.flag'))) done('Nothing more to say.');
+    write(`review/review-r${round}.json`, JSON.stringify({ verdict: 'fix', strips, fixes: [{ second: '3', problem: 'old', change: 'A fix from before the limit.' }] }));
+    write('rcap.flag'); stop("You've hit your session limit · resets 9pm (Asia/Tokyo)");
+  }
   if (!/noverdict/.test(asked) && !(/stale/.test(asked) && round > 1)) write(`review/review-r${round}.json`, JSON.stringify(/(fixme|stale)/.test(asked) && round === 1 ? { verdict: 'fix', first_second: 'a far figure', weakest_second: '9 s', strips, fixes: [{ second: '0 to 1', problem: 'The figure is small.', change: 'Move the camera closer in shot 1.' }, { second: '9', problem: 'x' }] } : { verdict: 'pass', first_second: 'an eye in a palm', weakest_second: '14 s', strips, fixes: [] }));
   done('Verdict written.');
 }
 // The builder reopened after the review: it makes the draft (and nothing is built again).
-if (/The reviewer \(/.test(prompt)) {
+if (/The reviewer \(|could not run: the pipeline/.test(prompt)) {
   await sleep(step); write('fixed.txt', /Verdict: fix/.test(prompt) ? 'fixed' : 'passed');
   if (/STOP before to_draft\.py/.test(prompt)) done('Fixed; ready for another look.'); // another review round follows
   fs.mkdirSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`), { recursive: true }); fs.writeFileSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`, 'metadata.json'), '{}');
@@ -78,6 +84,7 @@ await sleep(step); for (let i = 0; i < 100; i += 1) write(`frames/f_${String(i).
 await sleep(step); write('final.mp4', 'not really a video'); write('final_sheet.jpg', 'not really a picture');
 write('publish.json', JSON.stringify({ title: 'If bees vanished', description: 'First sentence. Second sentence.', tags: ['bees', 'what if'] }));
 write('sentence.txt', sentence);
+if (/gatesfile/.test(sentence)) write('gates', 'a file where the gates folder should be'); // the gate's own setup then fails
 if (/Do NOT run to_draft\.py yet/.test(prompt) && !/eager/.test(sentence)) done('Video ready for review.');
 if (!/nodraft/.test(sentence)) { await sleep(step); fs.mkdirSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`), { recursive: true }); fs.writeFileSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`, 'metadata.json'), '{}'); }
 done(`Draft cb-${draftId}. Weakest: the ending is flat.`);
