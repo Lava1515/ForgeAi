@@ -225,6 +225,8 @@ export function rankChannel(drafts, items, now = Date.now()) {
 }
 
 
+const scansRunning = new Map();   // channel id -> the promise of its running scan
+
 export async function scanChannel(channelOrReq = null) {
   let targetChannel = null;
   if (channelOrReq && typeof channelOrReq === 'object') {
@@ -237,6 +239,14 @@ export async function scanChannel(channelOrReq = null) {
   }
   if (!targetChannel) targetChannel = getActiveChannel();
 
+  // One scan per channel at a time (the button and the timer can meet): a second caller gets the running scan's
+  // result, so two scans never write the same file from two different readings of it.
+  const key = targetChannel?.id || 'default';
+  if (!scansRunning.has(key)) scansRunning.set(key, runScan(targetChannel).finally(() => scansRunning.delete(key)));
+  return scansRunning.get(key);
+}
+
+async function runScan(targetChannel) {
   const apiKey = await scanAuth(targetChannel);
   if (!apiKey) {
     throw new Error('This channel has no YouTube sign-in and no API key. Press Connect YouTube for it to scan video performance.');
@@ -314,18 +324,17 @@ export async function scanChannel(channelOrReq = null) {
   // Stayed-to-watch and average viewed (owner, 2026-12-01): only with the channel's own sign-in and its Analytics permission.
   // A failure is logged and the previous scan's numbers are kept; the scan itself never fails because of it.
   let watchNumbers = null;
+  const readAt = Date.now();   // the 72-hour verdict goes by when the numbers were asked for, not by when the scan ends
   if (apiKey.bearer && hasAnalyticsScope(targetChannel)) {
     try {
-      watchNumbers = await fetchVideoAnalytics(apiKey.bearer);
+      watchNumbers = await fetchVideoAnalytics(apiKey.bearer, { now: readAt });
       report.analytics_scanned_at = report.scanned_at;
-      await addWatchCurves(apiKey.bearer, watchNumbers, report.videos, cached?.videos);   // the drop-off curves (owner, 2026-12-12)
+      await addWatchCurves(apiKey.bearer, watchNumbers, report.videos, cached?.videos, { now: readAt });   // the drop-off curves (owner, 2026-12-12)
     }
     catch (err) { console.warn(`Channel scan: watch numbers for ${targetChannel.name || channelId} not read: ${err.message}`); }
   }
   if (!report.analytics_scanned_at && cached?.analytics_scanned_at) report.analytics_scanned_at = cached.analytics_scanned_at;
-  // The saved scan is read again here and nothing below waits, so a scan that ran at the same time (the button and
-  // the timer) cannot lose a verdict or a curve the other one has just saved.
-  report.videos = attachAnalytics(report.videos, watchNumbers, (readCachedChannel(targetChannel) || cached)?.videos);
+  report.videos = attachAnalytics(report.videos, watchNumbers, cached?.videos, readAt);
 
   const cacheFile = getChannelCacheFile(channelId);
   fs.mkdirSync(path.dirname(cacheFile), { recursive: true });

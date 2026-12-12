@@ -47,6 +47,11 @@ test('an old video keeps its saved curve and is not asked for again; a failed re
   await addWatchCurves('token', { old: { ...row } }, [old], waiting, { fetchFn, now });
   await addWatchCurves('token', { old: { ...row } }, [old], [{ ...waiting[0], watch_check: { clears: false } }], { fetchFn, now });
   assert.deepEqual(asked, ['video==old']);
+  // The same for a 30 s video whose final curve had no midpoint; a video under 12 s is left alone.
+  asked.length = 0;
+  await addWatchCurves('token', { old: { ...row } }, [old], [{ ...waiting[0], kept_mid_percent: null }], { fetchFn, now });
+  await addWatchCurves('token', { old: { ...row } }, [{ ...old, duration_s: 9 }], [{ ...waiting[0], kept_mid_percent: null }], { fetchFn, now });
+  assert.deepEqual(asked, ['video==old']);
   const out = attachAnalytics([old, young], byId, previous, now);
   assert.equal(out[0].kept_mid_percent, 70);
   assert.equal(out[1].kept_mid_percent, 66);

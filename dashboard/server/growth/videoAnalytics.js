@@ -84,9 +84,9 @@ export function watchCheck(video, now = Date.now()) {
  */
 export async function addWatchCurves(bearer, byId, videos, previousVideos = [], { fetchFn = fetch, now = Date.now() } = {}) {
   const before = new Map((Array.isArray(previousVideos) ? previousVideos : []).map((v) => [v?.video_id, v]));
-  // Done: a final curve, and the verdict given (a video too short for a midpoint never gets one).
-  const done = (o) => o?.watch_curve_day >= CURVE_REFRESH_DAYS && (o.watch_check != null || o.kept_mid_percent == null);
-  const need = (Array.isArray(videos) ? videos : []).filter((v) => byId?.[v.video_id]?.retention_percent != null && !done(before.get(v.video_id)));
+  // Done: a final curve, and the verdict given (a video under 12 s has no midpoint and never gets one).
+  const done = (o, v) => o?.watch_curve_day >= CURVE_REFRESH_DAYS && (o.watch_check != null || !(Number(v.duration_s) >= 12));
+  const need = (Array.isArray(videos) ? videos : []).filter((v) => byId?.[v.video_id]?.retention_percent != null && !done(before.get(v.video_id), v));
   const one = async (v) => {
     try {
       const params = new URLSearchParams({

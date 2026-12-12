@@ -95,12 +95,13 @@ before. The rules marked (2026-11-26) come from that study.
    published on or after 2026-12-12 (the owner's start: older hits do not count). Each hit gets five follow-ups,
    and one hit is finished before the next begins: take the oldest hit that has fewer than five. A follow-up
    comes from the hit's family: the same direct effect (the second name above), with another trigger, another
-   body part, another place and another kind of ending each time, and no transition line ("At first, it's kind of
-   amazing.", "And there's a worse problem.") that one of the last four drafts already used. For a follow-up
-   nothing in "Not the same kind of change twice running" above applies: not the preference for an idea that
-   differs from each of the last two (the owner's words), and so not the one against a rising amount when three
-   of the last four have one either (a hit whose change is a rising amount could have no follow-ups otherwise).
-   "No template" still does: the same family is not the same script. Write
+   body part, another place and another kind of ending each time. Say each turn of the story (the step from the
+   gift to the cost, the step to the worse cost) in words that none of the last four drafts used: the lines the
+   shapes below give for those steps, such as "And there's a worse problem.", are examples of the step, not
+   fixed wording. For a follow-up nothing in "Not the same kind of change twice running" above applies: not the
+   preference for an idea that differs from each of the last two (the owner's words), and so not the one against
+   a rising amount when three of the last four have one either (a hit whose change is a rising amount could have
+   no follow-ups otherwise). "No template" still does: the same family is not the same script. Write
    `Streak: <the hit's title>, video <n> of 5` as its own line in plan/PLAN.md (in MAKING-OF.md when there is no
    plan). To count the earlier ones, look for that line with the same title in
    `output/agent-jobs/fs-*/plan/PLAN.md` and `output/agent-jobs/fs-*/MAKING-OF.md`. Count a job when it ended as a
