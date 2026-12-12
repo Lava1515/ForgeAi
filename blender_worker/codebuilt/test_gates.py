@@ -214,3 +214,14 @@ def test_preview_round_then_final_round_through_the_real_files(tmp_path):
     text = (job / "gates" / "r2" / "review" / "REVIEW-INPUT.md").read_text(encoding="utf-8")
     assert "NOT POSSIBLE" in text                                       # builder names (objects, bones) never reach the reviewer;
     assert not any(w in text for w in ("crate", "board", "hand_r", "torso"))  # narration words like "table" may
+
+
+@pytest.mark.skipif(not (HAVE_BLENDER and HAVE_FFMPEG), reason="Blender or ffmpeg is not installed here")
+def test_a_round_whose_scene_could_not_be_measured_is_not_complete_even_with_every_strip(tmp_path):
+    job = _job(tmp_path)
+    (job / "src" / "build_and_render.py").write_text("import bpy\ndef pose(t):\n    pass\nraise RuntimeError('the scene broke')\n", encoding="utf-8")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=108x192:rate=30:duration=2.5", "-pix_fmt", "yuv420p",
+                    str(job / "final.mp4")], check=True)
+    assert gates.main([str(job), "--round", "1"]) == 2                   # ffmpeg made every strip, but Gate A did not run: a failed gate
+    g = json.loads((job / "gates" / "r1" / "gates.json").read_text(encoding="utf-8"))
+    assert g["complete"] is False and [s["name"] for s in g["strips"]] == g["expected"] and g["gate_a"] is None

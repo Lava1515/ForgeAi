@@ -405,9 +405,9 @@ export function decide(input, policy, deps = defaultDeps()) {
 
 // ---- the real environment ---------------------------------------------------------------------------------------------------------
 export function listProcesses() {
-  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', windowsHide: true, timeout: 20000, maxBuffer: 16 * 1024 * 1024 });
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine,@{n=\'Started\';e={[math]::Floor($_.CreationDate.ToFileTimeUtc() / 10000)}} | ConvertTo-Json -Compress'], { encoding: 'utf8', windowsHide: true, timeout: 20000, maxBuffer: 16 * 1024 * 1024 });
   const rows = JSON.parse(out);
-  return (Array.isArray(rows) ? rows : [rows]).map((r) => [r.ProcessId, r.ParentProcessId, r.CommandLine ?? '']);
+  return (Array.isArray(rows) ? rows : [rows]).map((r) => [r.ProcessId, r.ParentProcessId, r.CommandLine ?? '', r.Started ?? null]); // started: tells a reused number apart
 }
 /** Process ids below the session's own root process (the CLI the server started), or an empty set when that cannot be told. */
 export function descendantsOf(rootPid, rows) {

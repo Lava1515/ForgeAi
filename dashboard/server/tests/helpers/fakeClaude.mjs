@@ -48,7 +48,7 @@ if (/as the REVIEWER/.test(prompt)) {
   // gates listed, except "blindpass" (passes without looking) and "stale" (round 2 writes nothing: round 1's pass must not be read again).
   const round = Number(/review round (\d+)/.exec(prompt)?.[1] ?? 1);
   let gates = null; try { gates = JSON.parse(fs.readFileSync(path.join(cwd, `gates/r${round}/gates.json`), 'utf8')); } catch { /* no gates */ }
-  const strips = /blindpass/.test(asked) ? [] : (gates?.strips ?? []).map((x) => ({ strip: x.name, see: 'a figure on a street' }));
+  const strips = /blindpass/.test(asked) ? [] : (gates?.strips ?? []).map((x) => (/namesonly/.test(asked) ? { strip: x.name } : { strip: x.name, see: 'a figure on a street' }));
   // "rcap": the first attempt writes a fix, then meets the account limit; resumed, it ends without writing again (its old file must not count)
   if (/rcap/.test(asked)) {
     if (fs.existsSync(path.join(cwd, 'rcap.flag'))) done('Nothing more to say.');
@@ -59,7 +59,7 @@ if (/as the REVIEWER/.test(prompt)) {
   done('Verdict written.');
 }
 // The builder reopened after the review: it makes the draft (and nothing is built again).
-if (/The reviewer \(|could not run: the pipeline/.test(prompt)) {
+if (/The reviewer \(|could not be done: the pipeline/.test(prompt)) {
   await sleep(step); write('fixed.txt', /Verdict: fix/.test(prompt) ? 'fixed' : 'passed');
   if (/STOP before to_draft\.py/.test(prompt)) done('Fixed; ready for another look.'); // another review round follows
   fs.mkdirSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`), { recursive: true }); fs.writeFileSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`, 'metadata.json'), '{}');

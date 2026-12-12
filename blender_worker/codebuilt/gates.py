@@ -470,7 +470,9 @@ def main(argv=None):
         errors.append(f"{lost} strips have no frames")
     if gate_a:
         beat_problems += [f"the {x['kind']} beat at {x['t']:.2f} s could not be measured: {x['why']}" for x in gate_a["checks"]["contact"].get("unmeasured", [])]
-    complete = bool(listed) and not lost and all(os.path.isfile(f) for s in listed for f in [s["file"], *s["faces"]])
+    # Complete: the scene was measured (Gate A ran) AND every planned strip is there. In final mode ffmpeg makes every strip even when Blender
+    # failed, so the strips alone are not enough: a round without Gate A is a failed gate, tried again by the dashboard.
+    complete = gate_a is not None and bool(listed) and not lost and all(os.path.isfile(f) for s in listed for f in [s["file"], *s["faces"]])
 
     rel = lambda p: os.path.relpath(p, job).replace("\\", "/")
     lines = [f"# Review input, round {a.round} ({mode})", "",

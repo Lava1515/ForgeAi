@@ -377,19 +377,23 @@ test('with a reviewer: the pipeline gates run before each round, the reviewer is
   const ok = fsx.create({ sentence: 'steel bones', reviewer: 'fable' });
   await until(() => state(fsx, ok.id) === 'done');
   assert.match(calls(ok.id)[2].prompt, /Verdict: pass/); assert.equal(fsx.get(ok.id).review.verdict, 'pass');
-  const bare = fsx.create({ sentence: 'noverdict magnet', reviewer: 'auto' });
-  await until(() => state(fsx, bare.id) === 'done');
-  assert.match(fsx.get(bare.id).warnings.join(' '), /without a readable verdict/);
-  // round 2 writes no verdict: round 1's file is never read again (no stale pass, no stale fix)
+  // no verdict, a pass that describes no strip, a pass that only names the strips: asked once more, then the round is NOT reviewed (never a
+  // pass), and the draft says so where the owner publishes it
+  for (const [sentence, why] of [['noverdict magnet', /without a readable verdict/], ['blindpass sun', /without describing strips S00, S01, L99/], ['namesonly dust', /without describing strips S00, S01, L99/]]) {
+    const j = fsx.create({ sentence, reviewer: 'auto' });
+    await until(() => state(fsx, j.id) === 'done');
+    assert.equal(calls(j.id).filter((c) => /as the REVIEWER/.test(c.prompt)).length, 2, sentence);
+    const w = fsx.get(j.id).warnings.join(' ');
+    assert.match(w, why); assert.match(w, /REVIEW ROUND 1 WAS NOT REVIEWED/); assert.equal(fsx.get(j.id).review.verdict, 'unreviewed');
+    assert.match(calls(j.id).at(-1).prompt, /Review round 1 could not be done/);
+    assert.match(JSON.parse(fs.readFileSync(path.join(draftsDir, `cb-${fsx._jobs.get(j.id).draftId}`, 'metadata.json'), 'utf8')).review_warning, /REVIEW ROUND 1 WAS NOT REVIEWED/);
+  }
+  assert.equal(JSON.parse(fs.readFileSync(path.join(draftsDir, `cb-${fsx._jobs.get(ok.id).draftId}`, 'metadata.json'), 'utf8')).review_warning, undefined); // a reviewed video: no note
+  // round 2 writes no verdict, twice: round 1's file is never read again (no stale pass, no stale fix); round 2 is not reviewed
   const stale = fsx.create({ sentence: 'stale moon', reviewer: 'auto' });
   await until(() => state(fsx, stale.id) === 'done');
-  assert.equal(fsx.get(stale.id).review.round, 2); assert.equal(fsx.get(stale.id).review.verdict, 'pass'); assert.equal(fsx.get(stale.id).review.fixes.length, 0);
-  assert.match(fsx.get(stale.id).warnings.join(' '), /Review round 2 ended without a readable verdict/);
-  // a pass that describes no strip is asked once more, then goes on with a loud warning
-  const blind = fsx.create({ sentence: 'blindpass sun', reviewer: 'auto' });
-  await until(() => state(fsx, blind.id) === 'done');
-  assert.equal(calls(blind.id).filter((c) => /as the REVIEWER/.test(c.prompt)).length, 2);
-  assert.match(fsx.get(blind.id).warnings.join(' '), /PASSED WITHOUT DESCRIBING strips S00, S01, L99/);
+  assert.equal(fsx.get(stale.id).review.round, 2); assert.equal(fsx.get(stale.id).review.verdict, 'unreviewed'); assert.equal(fsx.get(stale.id).review.fixes.length, 0);
+  assert.match(fsx.get(stale.id).warnings.join(' '), /REVIEW ROUND 2 WAS NOT REVIEWED: the reviewer ended without a readable verdict twice/);
   // a gate that fails once is tried again and the round counts as gated only then; one that always fails: the reviewer is told, the job warns
   const once = fsx.create({ sentence: 'gateonce rain', reviewer: 'auto' });
   await until(() => state(fsx, once.id) === 'done');
@@ -403,7 +407,7 @@ test('with a reviewer: the pipeline gates run before each round, the reviewer is
     const w = fsx.get(j.id).warnings.join(' ');
     assert.match(w, /attempt 1 failed/); assert.match(w, why); assert.match(w, /REVIEW ROUND 1 WAS NOT REVIEWED/);
     assert.equal(fsx.get(j.id).review.verdict, 'unreviewed'); assert.equal(fsx._jobs.get(j.id).gateTries[1], 2);
-    assert.equal(calls(j.id).filter((c) => /as the REVIEWER/.test(c.prompt)).length, 0); assert.match(calls(j.id)[1].prompt, /Review round 1 could not run/);
+    assert.equal(calls(j.id).filter((c) => /as the REVIEWER/.test(c.prompt)).length, 0); assert.match(calls(j.id)[1].prompt, /Review round 1 could not be done/);
     assert.equal(gated.filter((g) => g.id === j.id).length, /gatesfile/.test(sentence) ? 0 : 2);
   }
   // a verdict written before the usage limit is not read after the resume: the resumed attempt wrote none, so there is no fix
@@ -412,7 +416,8 @@ test('with a reviewer: the pipeline gates run before each round, the reviewer is
   assert.ok(fs.existsSync(path.join(jobsDir, capped.id, 'review', 'review-r1.json')));
   fsx.resume(capped.id);
   await until(() => state(fsx, capped.id) === 'done');
-  assert.equal(fsx._jobs.get(capped.id).reviews[0].fixes.length, 0); assert.match(fsx.get(capped.id).warnings.join(' '), /Review round 1 ended without a readable verdict/);
+  assert.equal(fsx._jobs.get(capped.id).reviews[0].fixes.length, 0); assert.equal(fsx._jobs.get(capped.id).reviews[0].verdict, 'unreviewed');
+  assert.match(fsx.get(capped.id).warnings.join(' '), /REVIEW ROUND 1 WAS NOT REVIEWED/);
   // a builder that drafts anyway is not reviewed, and the job says so; without a reviewer nothing changes
   const eager = fsx.create({ sentence: 'eager one', reviewer: 'auto' });
   await until(() => state(fsx, eager.id) === 'done');
@@ -442,20 +447,38 @@ test('a gate that runs too long is stopped and waited for before anything else u
 });
 
 test('a gate whose process cannot be stopped fails its job with a clear error, and no other job starts until that process has ended', async () => {
-  const kid = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' }); // stands in for a Blender taskkill could not end
+  const { listProcesses } = await import('../forgeShort/guard.js');
+  const { line } = await import('../forgeShort/card.js');
+  // two survivors (python died, Blender did not, say): the first ends early, the second lives on; the hold follows the one still running
+  const kids = [0, 1].map(() => spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' }));
+  const started = new Map(listProcesses().map((r) => [r[0], r[3]]));
   const gateFn = (job, { signal }) => new Promise((resolve, reject) => {
-    signal.addEventListener('abort', () => reject(Object.assign(new Error(`process ${kid.pid} of the review gate was still running 30 s after it was stopped`), { stuckPid: kid.pid })));
+    // "reuse": a third entry names a live process with another start time, as a number Windows gave again would: it holds nothing
+    const pids = [...kids.map((k) => ({ pid: k.pid, started: started.get(k.pid) })), { pid: process.pid, started: 1 }];
+    signal.addEventListener('abort', () => reject(Object.assign(new Error(`processes ${pids.map((p) => p.pid).join(', ')} of the review gate were still running 30 s after it was stopped`), { stuckPids: pids })));
   });
   const fsx = make({ gateFn, gateMs: 60 });
   const stuck = fsx.create({ sentence: 'stuck gate', reviewer: 'auto' });
   const next = fsx.create({ sentence: 'after the stuck one' });
+  const holding = () => line(fsx.queueDir).some((e) => e.owner === `gate-hold-${stuck.id}`);
   try {
     await until(() => state(fsx, stuck.id) === 'failed');
-    assert.match(fsx.get(stuck.id).error, /could not be stopped: process \d+ of the review gate was still running/); assert.match(fsx.get(stuck.id).error, /No video starts until/);
-    await new Promise((r) => setTimeout(r, 300));
-    assert.equal(state(fsx, next.id), 'queued');                          // the card stays held while that process lives
-  } finally { kid.kill(); }
-  await until(() => state(fsx, next.id) === 'done');                    // and the line goes on once it has ended
+    assert.match(fsx.get(stuck.id).error, /could not be stopped: processes \d+, \d+, \d+ of the review gate were still running/); assert.match(fsx.get(stuck.id).error, /No video starts until/);
+    assert.ok(holding());                                                 // held in the card's own line: no running video gets a turn either
+    kids[0].kill(); await until(() => !alive(kids[0].pid));
+    await new Promise((r) => setTimeout(r, 6000));                         // past the 5 s process snapshot
+    assert.equal(state(fsx, next.id), 'queued'); assert.ok(holding());   // one survivor still runs: still held, with no time limit
+  } finally { for (const k of kids) k.kill(); }
+  await until(() => state(fsx, next.id) === 'done', 30000);              // the last one ended (the reused number never counted): the line goes on
+  assert.equal(holding(), false); assert.equal(fsx._jobs.get(stuck.id).stray, undefined);
+});
+
+test('card.js runs its command with Git Bash, never whatever "bash" PATH finds first', async () => {
+  const { gitBash } = await import('../forgeShort/card.js');
+  assert.equal(gitBash({}, { platform: 'win32', exists: () => false }), null);
+  assert.equal(gitBash({ CLAUDE_CODE_GIT_BASH_PATH: 'D:/Git/bin/bash.exe' }, { platform: 'win32', exists: (p) => p === 'D:/Git/bin/bash.exe' }), 'D:/Git/bin/bash.exe');
+  assert.match(gitBash({ ProgramFiles: 'C:/PF' }, { platform: 'win32', exists: (p) => /PF/.test(p) }), /PF[\\/]Git[\\/]bin[\\/]bash\.exe$/);
+  assert.equal(gitBash({}, { platform: 'linux' }), 'bash');
 });
 
 test('two real gate wrappers take turns on the card, and a stopped one is waited for until its whole process tree has ended', async () => {
@@ -485,13 +508,13 @@ setTimeout(() => { fs.appendFileSync(${JSON.stringify(log)}, 'end ' + id + ' ' +
   assert.equal(alive(pid), false); assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /end \S*fs-c /);
   // a tree that will not die within the wait is named, so the dashboard can hold the card for it
   const ac2 = new AbortController();
-  const p2 = runGates({ root: base, queueDir: q, python: `node ${fake}`, stopWaitMs: 300, kill: () => {}, treeOf: (x) => [x] })({ id: 'fs-d' }, { jobDir: path.join(q, 'fs-d'), round: 1, signal: ac2.signal, onPid: (x) => { pid = x; } });
+  const p2 = runGates({ root: base, queueDir: q, python: `node ${fake}`, stopWaitMs: 300, kill: () => {}, treeOf: (x) => [{ pid: x, started: null }] })({ id: 'fs-d' }, { jobDir: path.join(q, 'fs-d'), round: 1, signal: ac2.signal, onPid: (x) => { pid = x; } });
   process.env.FAKE_GATE_MS = '60000';
   await until(() => Number.isInteger(pid) && /start \S*fs-d /.test(fs.readFileSync(log, 'utf8')));
   ac2.abort(new Error('stopped'));
   const e = await p2.then(() => null, (x) => x);
   delete process.env.FAKE_GATE_MS;
-  assert.equal(e.stuckPid, pid); assert.match(e.message, /still running 0 s after it was stopped/);
+  assert.deepEqual(e.stuckPids, [{ pid, started: null }]); assert.match(e.message, /still running 0 s after it was stopped/);
   process.kill(pid); await until(() => !alive(pid));
 });
 

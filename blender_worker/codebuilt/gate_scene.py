@@ -194,6 +194,8 @@ def target_points(scene, b, dg):
     tgt = scene.objects.get(b["target"])  # exact names only: a prefix could pick the wrong thing
     if tgt is None:
         return None, None, "no object with that exact target name"
+    if tgt.hide_render:
+        return None, None, "the target is hidden from the render"
     if b.get("point"):
         e = scene.objects.get(b["point"])
         if e is None:

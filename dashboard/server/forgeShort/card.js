@@ -1,6 +1,6 @@
 // The graphics card's line (two at once, owner 2026-12-10). claude-max · claude-opus-5-5 · 2026-12-11.
 // The fence (guard.js) wraps every command that puts work on the card (Blender, a voice take, a script that starts Blender) as
-//   node card.js <queueDir> <jobId> <the command, base64url>   (run with bash -c)
+//   node card.js <queueDir> <jobId> <the command, base64url>   (run with Git Bash: bash -c)
 // This program stands in the line, runs the command when its turn comes and leaves the line when the command ends. The turn is held by a
 // live process (this one), not guessed from the process list, so it lasts exactly as long as the command, in the background too.
 //
@@ -86,10 +86,19 @@ export async function waitTurn(queueDir, owner, { waitMs = CARD_WAIT_MS, pid = p
 // alphabet has no slash in it. The bash that runs it is the one the session's own Bash tool uses (Git Bash comes first on its PATH).
 export const encodeCommand = (command) => Buffer.from(String(command), 'utf8').toString('base64url');
 
+// The bash that runs a command: Git Bash, always. A bare "bash" depends on PATH, and on a default Windows PATH it is WSL's bash, where the
+// command fails with 127 (codex review 2026-12-12). Claude Code's own setting for its Git Bash comes first, then the usual install folders.
+export function gitBash(env = process.env, { platform = process.platform, exists = fs.existsSync } = {}) {
+  if (platform !== 'win32') return 'bash';
+  const roots = [env.ProgramFiles, env.ProgramW6432, env['ProgramFiles(x86)'], 'C:/Program Files'].filter(Boolean);
+  return [env.CLAUDE_CODE_GIT_BASH_PATH, ...roots.map((r) => path.join(r, 'Git', 'bin', 'bash.exe'))].find((p) => p && exists(p)) ?? null;
+}
+
 // ---- `node card.js <queueDir> <jobId> <command as base64url>` ---------------------------------------------------------------------------
 async function main() {
   const [queueDir, owner, encoded] = process.argv.slice(2);
-  const prog = 'bash'; const args = ['-c', Buffer.from(encoded, 'base64url').toString('utf8')];
+  const prog = gitBash(); const args = ['-c', Buffer.from(encoded, 'base64url').toString('utf8')];
+  if (!prog) { process.stderr.write('Git Bash was not found (set CLAUDE_CODE_GIT_BASH_PATH to its bash.exe, or install Git for Windows in Program Files).\n'); process.exit(127); }
   const { name, busy } = await waitTurn(queueDir, owner);
   if (!name) {
     process.stderr.write(`The graphics card is busy with another video (${busy}). Two videos are made at once and take turns on the card: this is normal and clears by itself, usually within a few minutes. Wait about a minute, or do work that needs no card, then give exactly this command again. Do not change the command to get around it, do not render on the processor instead, and do not stop any process.\n`);

@@ -177,6 +177,13 @@ export default function PublishYouTube({ product, onPublished }) {
           {published.privacy === 'public' ? `Published${published.channel_name ? ` on ${published.channel_name}` : ''}` : `Uploaded (${published.privacy})${published.channel_name ? ` on ${published.channel_name}` : ''}`} <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
         </a>
       ) : (
+        <>
+        {product.review_warning && (
+          <div className="mb-3 rounded-lg border border-amber-800 bg-amber-950/30 p-3 text-xs text-amber-200" data-testid="publish-review-warning">
+            <p className="font-semibold">This video was not fully reviewed</p>
+            <p className="mt-1 text-amber-100">{product.review_warning}</p>
+          </div>
+        )}
         <PublishForm
           title={title}
           onTitleChange={setTitle}
@@ -206,6 +213,7 @@ export default function PublishYouTube({ product, onPublished }) {
           whenText={whenText}
           exactText={exactText}
         />
+        </>
       )}
 
       {note && <p className="text-xs text-ink-300">{note}</p>}
