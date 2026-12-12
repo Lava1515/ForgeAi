@@ -1144,7 +1144,9 @@ def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amo
                 ok = True
                 break
         if not ok:                                          # the clear one nearest the sink, or one lifted clear
-            clear_ones = [t for t in tested if t[3] <= 0.0 and t[2] >= -PRESS]
+            # real contact: the raw lowest point on or under the top, within the press (an air gap, or the 0.3 k
+            # "nothing found" value, is never a pass)
+            clear_ones = [t for t in tested if t[3] <= 0.0 and -PRESS <= t[2] <= 0.0]
             if clear_ones:
                 hz, ahead = min(clear_ones, key=lambda t: abs(t[2] + SINK))[:2]
             else:
@@ -1152,7 +1154,7 @@ def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amo
                 hz, ahead = t[0] + max(0.0, -PRESS - t[2]) + 0.02 * k, t[1] + max(0.0, t[3]) + 0.02 * k
             pose = solve(hz, ahead)
             gap, front = seat_test(body_points())
-            ok = front <= 0.0 and gap >= -PRESS
+            ok = front <= 0.0 and -PRESS <= gap <= 0.0
         P = body_points()
         rise = {}                       # the thigh's top over the bone at the hand, square to the thigh, on the posed mesh
         for sd in "LR":
