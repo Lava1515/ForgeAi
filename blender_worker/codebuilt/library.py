@@ -437,6 +437,7 @@ def pose_person(root, arms_down=1.0, arms=(0.0, 0.0), legs=(0.0, 0.0), head_yaw=
     from mathutils import Matrix
 
     rig = _rig(root)
+    _seat_press(root, None)
 
     def turn(name, rot):
         pb = rig.pose.bones.get(name)
@@ -711,8 +712,10 @@ def _rig_pose(rig, spec, hands_a, hands_b, hand_w, face, face_amount, head_yaw, 
             if n == "upperarm01." + sd and sd in arm:
                 S = cur().translation
                 s, f, u = spec["hand_" + sd]
-                T = (Vector(abs_hands[sd]) if abs_hands and sd in abs_hands else S + side_vec(sd, (s, f, u)) * arm[sd])
-                T = keep_in_front(n, cur(), T, sd)
+                if abs_hands and sd in abs_hands:          # (sit_person) on the person's own thigh: never behind the body,
+                    T = Vector(abs_hands[sd])               # and the chest's front plane is too far out at the lap
+                else:
+                    T = keep_in_front(n, cur(), S + side_vec(sd, (s, f, u)) * arm[sd], sd)
                 l1 = (rest["lowerarm01." + sd].translation - rest[n].translation).length
                 l2 = arm[sd] - l1
                 pole = side_vec(sd, spec["pole_" + sd])
@@ -729,7 +732,13 @@ def _rig_pose(rig, spec, hands_a, hands_b, hand_w, face, face_amount, head_yaw, 
                 add(aim(cur(), n, "lowerarm01." + sd, E - S))
             if n == "lowerarm01." + sd and "T" + sd in st:
                 add(aim(cur(), n, "wrist." + sd, st["T" + sd] - cur().translation))
-            if n in ("lowerarm02." + sd, "wrist." + sd):
+            if n == "wrist." + sd and abs_hands and "frame" + sd in abs_hands:
+                # (sit_person) the hand turned so its own length axis yl and palm normal nl (wrist frame) lie along yt, nt
+                yl, nl, yt, nt = abs_hands["frame" + sd]
+                Bl = Matrix((yl, nl, yl.cross(nl))).transposed()
+                Bt = Matrix((yt, nt, yt.cross(nt))).transposed()
+                add((cur().to_3x3().inverted() @ Bt @ Bl.inverted()).to_4x4())
+            elif n in ("lowerarm02." + sd, "wrist." + sd):
                 add(local(0.0, spec["roll_" + sd] * 0.5 * (-1 if sd == "L" else 1), 0.0))
             if n == "upperleg01." + sd and has("foot." + sd) and has("lowerleg01." + sd):
                 H = cur().translation
@@ -830,6 +839,7 @@ def react_person(root, pose, amount=1.0, to=None, blend=0.0, face=None, face_amo
     h1 = hands or _pose_spec(pose)["hands"]
     h2 = hands or (_pose_spec(to)["hands"] if to is not None else h1)
     w = max(0.0, min(1.0, blend)) if (to is not None and hands is None) else 0.0
+    _seat_press(root, None)
     _rig_pose(rig, spec, h1, h2, w, _FACE.get(face, {}), face_amount, head_yaw)
     _face_keys(root, face, face_amount)
     return root
@@ -872,6 +882,81 @@ def _seat_sizes(root, rig, c):
     return c["seat"]
 
 
+_PRESS = "forge_seat_press"
+
+
+def _press_group():
+    """Geometry nodes: every point under the seat's top (by at most Depth) and behind its front face is moved straight up
+    onto the top. Inputs in the mesh's own space: Edge (a point of the front edge), Up, Back (into the seat), Depth."""
+    import bpy
+
+    ng = bpy.data.node_groups.get(_PRESS)
+    if ng:
+        return ng
+    ng = bpy.data.node_groups.new(_PRESS, 'GeometryNodeTree')
+    for nm, kind, io in (("Geometry", "Geometry", 'INPUT'), ("Geometry", "Geometry", 'OUTPUT'), ("Edge", "Vector", 'INPUT'),
+                         ("Up", "Vector", 'INPUT'), ("Back", "Vector", 'INPUT'), ("Depth", "Float", 'INPUT')):
+        ng.interface.new_socket(nm, in_out=io, socket_type="NodeSocket" + kind)
+    N, L = ng.nodes, ng.links
+    gi, go, pos = N.new('NodeGroupInput'), N.new('NodeGroupOutput'), N.new('GeometryNodeInputPosition')
+
+    def node(kind, op, *ins):
+        n = N.new(kind)
+        n.operation = op
+        for i, x in enumerate(ins):
+            if isinstance(x, float):
+                n.inputs[i].default_value = x
+            else:
+                L.new(x, n.inputs[i])
+        return n.outputs[0] if kind == 'ShaderNodeMath' or op != 'DOT_PRODUCT' else n.outputs["Value"]
+
+    rel = node('ShaderNodeVectorMath', 'SUBTRACT', pos.outputs[0], gi.outputs["Edge"])
+    up = node('ShaderNodeVectorMath', 'DOT_PRODUCT', rel, gi.outputs["Up"])
+    back = node('ShaderNodeVectorMath', 'DOT_PRODUCT', rel, gi.outputs["Back"])
+    sel = node('ShaderNodeMath', 'MULTIPLY', node('ShaderNodeMath', 'LESS_THAN', up, 0.0),
+               node('ShaderNodeMath', 'MULTIPLY', node('ShaderNodeMath', 'GREATER_THAN', back, 0.0),
+                    node('ShaderNodeMath', 'GREATER_THAN', up, node('ShaderNodeMath', 'MULTIPLY', gi.outputs["Depth"], -1.0))))
+    lift = N.new('ShaderNodeVectorMath')
+    lift.operation = 'SCALE'
+    L.new(gi.outputs["Up"], lift.inputs[0])
+    L.new(node('ShaderNodeMath', 'MULTIPLY', up, -1.0), lift.inputs["Scale"])
+    sp = N.new('GeometryNodeSetPosition')
+    L.new(gi.outputs["Geometry"], sp.inputs["Geometry"])
+    L.new(sel, sp.inputs["Selection"])
+    L.new(lift.outputs[0], sp.inputs["Offset"])
+    L.new(sp.outputs[0], go.inputs[0])
+    return ng
+
+
+def _seat_press(root, seat):
+    """The seat press on a person's own meshes (after their armature): seat = (front edge point, up, back, depth) in
+    world space, or None to switch it off (react_person and pose_person do; it is only added by sit_person)."""
+    import bpy
+
+    for o in _rig(root).children:
+        if o.type != 'MESH':
+            continue
+        md = o.modifiers.get("seat_press")
+        if seat is None:
+            if md and md.show_viewport:
+                md.show_viewport = md.show_render = False
+            continue
+        if md is None:
+            md = o.modifiers.new("seat_press", 'NODES')
+            md.node_group = _press_group()
+        Mi = o.matrix_world.inverted()
+        ids = {it.name: it.identifier for it in md.node_group.interface.items_tree
+               if it.item_type == 'SOCKET' and it.in_out == 'INPUT'}
+        edge, up, back, depth = seat
+        ins = md.properties.inputs                          # Blender 5: no more md[identifier]
+        getattr(ins, ids["Edge"]).value = tuple(Mi @ edge)
+        getattr(ins, ids["Up"]).value = tuple((Mi.to_3x3() @ up).normalized())
+        getattr(ins, ids["Back"]).value = tuple((Mi.to_3x3() @ back).normalized())
+        getattr(ins, ids["Depth"]).value = depth / o.matrix_world.to_3x3().col[2].length
+        md.show_viewport = md.show_render = True
+        o.update_tag()
+
+
 def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amount=1.0, head_yaw=0.0):
     """Sit a library person on a seat you built: hips on the seat's top, knees past its front edge, feet on the floor.
 
@@ -880,12 +965,15 @@ def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amo
     seat (the person faces -Y). seat_height: the seat's top above that floor, in scene units (the same units as the
     seat you made, whatever the person's height). seat_front: how far the seat's front edge lies in front of the root,
     along the way the person faces, in scene units (0: the root is under the front edge; negative: behind it). The
-    thighs rest on the seat, the shins come down in front of the edge, the hands lie on the thighs. The legs are solved
-    and checked against the seat (a box behind the front edge, up to seat_height): the feet move forward until no
-    thigh or shin is inside it. On a seat higher than the knee (a stool, a wall) the thighs stay level and the feet
-    hang; on a low one the hips stay on it and the knees come up. Checked on 0.25 to 0.8 m for a 1.7 m person.
-    face, face_amount, head_yaw as in `react_person`. lean: forward lean of the back in radians.
-    (2026-12-11: legs went through benches and seats made up by a builder.)
+    thighs rest on the seat, the shins come down in front of the edge, the palms lie flat on the thighs. The legs are
+    solved and checked against the seat (a box behind the front edge, up to seat_height): the buttocks sit on its top,
+    pressed flat on it (a "seat_press" modifier on the person's meshes, switched off again by react_person and
+    pose_person), and the feet move forward until no shin is inside it. On a seat higher than the knee (a stool, a
+    wall) the thighs stay level and the feet hang; on a low one the hips stay on it and the knees come up. A held shot
+    gives the same picture on every frame. The person's "sit_check" property tells what was measured. Checked on
+    0.25 and 0.45 m for the ForgeIf six and 0.7 m for Max. face, face_amount, head_yaw as in `react_person`. lean:
+    forward lean of the back in radians. (2026-12-11: legs went through benches and seats made up by a builder; 2026-12-12: people
+    floated over low seats, hands cupped over the lap.)
     """
     import bpy
     from mathutils import Vector
@@ -933,90 +1021,185 @@ def sit_person(root, seat_height, seat_front=0.0, lean=0.08, face=None, face_amo
         return True, hy, ky, kz, ky - (l2 * l2 - drop * drop) ** 0.5, floor.z + ank   # foot planted a shin ahead
 
     spec = dict(_STAND)
-    spec.update(knee=(0.1, 1.0, 0.5), lean=(lean, 0.0, 0.0), hands="relaxed")
+    spec.update(knee=(0.1, 1.0, 0.5), lean=(lean, 0.0, 0.0), roll_L=-1.3, roll_R=-1.3, hands="relaxed")   # palms down
 
-    def legs(hz, hy, ay, az):
+    def solve(hz, ahead, hands=None):
+        high, hy, ky, kz, ay, az = plan(hz)
+        ay -= ahead
         spec.update(root=(0.0, -(hy - H0.y) / k, (hz - H0.z) / k),
                     foot_L=(0.03, -(ay - rest["foot.L"].translation.y) / k, (az - rest["foot.L"].translation.z) / k),
                     foot_R=(0.03, -(ay - rest["foot.R"].translation.y) / k, (az - rest["foot.R"].translation.z) / k))
-        return _rig_pose(rig, spec, "relaxed", "relaxed", 0.0, _FACE.get(face, {}), face_amount, head_yaw)
+        return _rig_pose(rig, spec, "relaxed", "relaxed", 0.0, _FACE.get(face, {}), face_amount, head_yaw, abs_hands=hands)
 
-    def inside_seat(pose):
-        """How deep the solved thighs and the solved shins (as tubes of this body's thickness) reach into the seat:
-        behind its front edge and under its top. Returns (thighs, shins)."""
-        deep = [0.0, 0.0]
+    import numpy as np
+    meshes = [o for o in parts(root).values()
+              if not (o.get("face_keys") or _POV_HIDE.search(o.name.partition(".")[2]) or o.name.endswith(".head"))]
+    if "hand" not in c:      # once per person: which points are legs and body (not arms), and each hand's own shape
+        arm_re = re.compile(r"^(upperarm|lowerarm|wrist|finger|metacarpal|hand|clavicle)")
+        c["not_arm"], pts = {}, {"L": [], "R": []}
+        for o in meshes:
+            arm_g = {g.index for g in o.vertex_groups if arm_re.match(g.name)}
+            wg = {sd: (o.vertex_groups["wrist." + sd].index if "wrist." + sd in o.vertex_groups else -1) for sd in "LR"}
+            n = len(o.data.vertices)
+            w, wh = np.zeros(n), {sd: np.zeros(n) for sd in "LR"}
+            for v in o.data.vertices:
+                for g in v.groups:
+                    if g.group in arm_g:
+                        w[v.index] += g.weight
+                    for sd in "LR":
+                        if g.group == wg[sd]:
+                            wh[sd][v.index] = g.weight
+            c["not_arm"][o.name] = w < 0.3
+            a = np.empty(n * 3); o.data.vertices.foreach_get("co", a)
+            M = np.array(to_arm @ o.matrix_world)
+            q = a.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
+            for sd in "LR":
+                pts[sd].append(q[wh[sd] > 0.5])
+        c["hand"] = {}
         for sd in "LR":
-            H, K, A = (pose[b + sd].translation for b in ("upperleg01.", "lowerleg01.", "foot."))
-            for i, (P0, P1, r) in enumerate(((H, K, r_th), (K, A, r_sh))):
-                for j in range(11):
-                    q = P0.lerp(P1, j / 10)
-                    dy, dz = q.y - edge.y, edge.z - q.z     # > 0: behind the front face / under the top
-                    if dy > 0 and dz > 0:
-                        deep[i] = max(deep[i], r + min(dy, dz))
-                    else:                                   # outside: the round distance to the seat's edge
-                        deep[i] = max(deep[i], r - math.hypot(min(dy, 0.0), min(dz, 0.0)))
-        return deep
-
-    def under_seat(pose):
-        """Where the posed mesh itself is inside the seat (skinned buttocks and thighs reach further under the hip joint
-        than the rest shape says; calves and heels hang just behind the front face). Returns (how far under the top,
-        more than 5 cm behind the edge; how far behind the front face, under the top)."""
-        import numpy as np
-        bpy.context.view_layer.update()
-        dg, to_arm_m, low = bpy.context.evaluated_depsgraph_get(), np.array(rig.matrix_world.inverted()), []
-        Hm = (pose["upperleg01.L"].translation + pose["upperleg01.R"].translation) / 2
-        for o in parts(root).values():
-            if o.get("face_keys") or _POV_HIDE.search(o.name.partition(".")[2]) or o.name.endswith(".head"):
+            Q = np.concatenate(pts[sd]) if pts[sd] else np.zeros((0, 3))
+            if len(Q) < 50:
                 continue
+            Wr = np.array(rest["wrist." + sd].inverted())
+            Q = Q @ Wr[:3, :3].T + Wr[:3, 3]                  # the hand in its wrist bone's rest frame
+            ctr = Q.mean(0)
+            V = np.linalg.eigh(np.cov((Q - ctr).T))[1]       # axes: thinnest (the palm's normal) .. longest
+            y = V[:, 2] * (1.0 if V[:, 2] @ ctr > 0 else -1.0)
+            nrm = V[:, 0] - y * (V[:, 0] @ y); nrm /= np.linalg.norm(nrm)
+            na = np.array(rest["wrist." + sd].to_3x3()) @ nrm
+            if -(1.0 if sd == "L" else -1.0) * na[0] - na[2] < 0:   # the palm faces in or down at rest, not out or up
+                nrm = -nrm
+            c["hand"][sd] = (Vector(ctr), Vector(y), Vector(nrm), float(np.percentile(np.abs((Q - ctr) @ nrm), 90)))
+    to_arm_m = np.array(to_arm)
+
+    def body_points():
+        """The posed legs and body (no arms, hair or head mesh) in armature space, from the evaluated mesh."""
+        bpy.context.view_layer.update()
+        dg, out = bpy.context.evaluated_depsgraph_get(), []
+        for o in meshes:
             me = o.evaluated_get(dg).data
             q = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", q)
             M = to_arm_m @ np.array(o.matrix_world)
             q = q.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
-            m = (q[:, 1] > edge.y) & (np.abs(q[:, 0] - Hm.x) < 0.3 * k) & (q[:, 2] < edge.z)
-            if m.any():
-                deep = q[m, 1] > edge.y + 0.05 * k
-                low.append((float(edge.z - q[m][deep, 2].min()) if deep.any() else 0.0,
-                            float(q[m][~deep, 1].max() - edge.y) if (~deep).any() else 0.0))
-        return tuple(max((v[i] for v in low), default=0.0) for i in (0, 1))
+            keep = c["not_arm"].get(o.name)
+            out.append(q[keep] if keep is not None and len(keep) == len(q) else q)
+        return np.concatenate(out) if out else np.zeros((0, 3))
 
-    def solve(hz, ahead):
-        high, hy, ky, kz, ay, az = plan(hz)
-        return legs(hz, hy, ay - ahead, az)
+    # 2026-12-12 (Codex review: Max and Ruby floated over a low seat; one held frame showed a leg in the seat, the next a
+    # jump). A round body on a flat seat touches it in one point and reads as floating: the posed mesh is sunk SINK
+    # under the seat's top and the seat press (_seat_press) lays every point up to PRESS under the top flat on it, as
+    # flesh spreads on a seat. The legs are solved and the raw posed mesh measured: the hips go up or down until its
+    # lowest point on the seat is SINK +- 0.2 cm under the top, and anything deeper than PRESS behind the front face
+    # (calves, heels) moves the feet forward. Only a solve that passed is kept, with its pose; a later call (a held
+    # shot) solves again and is used only if it gives the very same pose, else everything is solved and checked anew.
+    SINK, PRESS, PALM = 0.012 * k, 0.03 * k, 0.62           # PALM: how far from hip to knee the palm lies
+    lo, hi = -SINK - 0.002 * k, -SINK + 0.002 * k
 
-    # Solve the legs and look where they really are: a thigh in the seat lifts the hips, a shin in it moves the feet
-    # forward, and last the posed mesh is measured and the hips go up until nothing is under the seat's top. The
-    # result only depends on the seat's height, so it is kept per person and height: a held seat measures once.
-    key = ("seat", round((edge.z - floor.z) / k, 3))
-    if key in c:
-        lift, ahead = c[key]
-        hz = edge.z + lift
+    def seat_test(P):
+        """(gap, front): the lowest point well behind the edge (buttocks, thighs) against the seat's top (< 0: under
+        it), and how far anything deeper under the top than the press reaches behind the front face."""
+        behind = (P[:, 1] > edge.y) & (P[:, 2] < edge.z + 0.3 * k)
+        deep = behind & (P[:, 1] >= edge.y + 0.05 * k)
+        gap = float(P[deep, 2].min() - edge.z) if deep.any() else 0.3 * k
+        low = behind & (P[:, 2] < edge.z - PRESS)
+        return gap, (float(P[low, 1].max() - edge.y) if low.any() else 0.0)
+
+    def sig(pose):
+        return np.array([list(map(list, m)) for m in pose.values()])
+
+    _seat_press(root, None)                                 # the solve measures the raw mesh
+    key = ("seat", round((edge.z - floor.z) / k, 3), round(lean, 4))
+    hit = c.get(key)
+    if hit:
+        hz, ahead = edge.z + hit["off"], hit["ahead"]
         pose = solve(hz, ahead)
-    else:
-        hz, ahead, tol = edge.z + butt + 0.005 * k, 0.0, 0.002 * k
+        if np.abs(sig(pose) - hit["sig"]).max() > 1e-6:      # not the checked pose: solve and check again
+            del c[key]
+            hit = None
+    if not hit:
+        hz, ahead, tested, ok = edge.z + butt - SINK, 0.0, [], False
         for _ in range(12):
             pose = solve(hz, ahead)
-            thigh, shin = inside_seat(pose)
-            if thigh > tol:
-                hz += thigh + 0.003 * k
-                continue
-            if shin > tol:
-                ahead += shin + 0.01 * k
-                continue
-            top, front = under_seat(pose)
-            if top > 0.0:
-                hz += top + 0.004 * k
-                continue
-            if front > 0.0:
+            gap, front = seat_test(body_points())
+            tested.append((hz, ahead, gap, front))
+            if not lo <= gap <= hi:
+                hz += max(-0.15 * k, min(0.15 * k, -SINK - gap))
+            elif front > 0.0:
                 ahead += front + 0.01 * k
-                continue
-            break
-        c[key] = (hz - edge.z, ahead)
-    # hands on top of the solved thighs, a little past halfway to the knee
-    hands = {}
+            else:
+                ok = True
+                break
+        if not ok:                                          # the clear one nearest the sink, or one lifted clear
+            clear_ones = [t for t in tested if t[3] <= 0.0 and t[2] >= -PRESS]
+            if clear_ones:
+                hz, ahead = min(clear_ones, key=lambda t: abs(t[2] + SINK))[:2]
+            else:
+                t = max(tested, key=lambda t: t[0])
+                hz, ahead = t[0] + max(0.0, -PRESS - t[2]) + 0.02 * k, t[1] + max(0.0, t[3]) + 0.02 * k
+            pose = solve(hz, ahead)
+            gap, front = seat_test(body_points())
+            ok = front <= 0.0 and gap >= -PRESS
+        P = body_points()
+        rise = {}                       # the thigh's top over the bone at the hand, square to the thigh, on the posed mesh
+        for sd in "LR":
+            H, K = pose["upperleg01." + sd].translation, pose["lowerleg01." + sd].translation
+            yt = np.array(K - H); yt /= np.linalg.norm(yt)
+            u = np.array((0.0, 0.0, 1.0)) - yt * yt[2]; u /= np.linalg.norm(u)
+            d = P - np.array(H.lerp(K, PALM))
+            m = (np.abs(d @ yt) < 0.01 * k) & (np.abs(d @ np.cross(yt, u)) < 0.025 * k) & (np.abs(d @ u) < 0.25 * k)
+            h = np.sort(d[m] @ u)
+            h = h[h > 0.0]                                  # outward from the bone to the first gap: the thigh's own
+            cut = np.nonzero(np.diff(h) > 0.02 * k)[0]      # skin, not the belly or chest above a raised knee
+            rise[sd] = float(h[: cut[0] + 1][-1] if len(cut) else h[-1]) if len(h) else max(r_th, 0.07 * k)
+        hit = dict(off=hz - edge.z, ahead=ahead, rise=rise, sig=sig(pose), ok=ok, gap=gap, front=front)
+    # Hands: each palm flat on top of its own thigh, PALM of the way to the knee, the fingers along the thigh
+    # towards the knee (the hand's own palm normal and length axis, measured on the rest mesh). The wrist target is
+    # corrected until the hand's middle lands there.
+    tops, frames = {}, {}
+    down = Vector((0.0, 0.0, -1.0))
     for sd in "LR":
         H, K = pose["upperleg01." + sd].translation, pose["lowerleg01." + sd].translation
-        hands[sd] = H.lerp(K, 0.55) + Vector((0.0, 0.0, max(r_th, 0.07 * k) + 0.025 * k))
-    _rig_pose(rig, spec, "relaxed", "relaxed", 0.0, _FACE.get(face, {}), face_amount, head_yaw, abs_hands=hands)
+        ctr, yl, nl, half = c["hand"].get(sd, (Vector((0.0, 0.09 * k, 0.0)), Vector((0, 1, 0)), Vector((0, 0, 1)), 0.015 * k))
+        yt = (K - H).normalized()
+        nt = (down - yt * down.dot(yt)).normalized()
+        frames["frame" + sd] = (yl, nl, yt, nt)
+        tops[sd] = H.lerp(K, PALM) - nt * (hit["rise"][sd] + 0.8 * half)   # the palm's skin on the thigh's
+
+    def palm(pz, sd):
+        return pz["wrist." + sd] @ c["hand"].get(sd, (Vector((0.0, 0.09 * k, 0.0)),))[0]
+
+    target, best = {sd: tops[sd].copy() for sd in "LR"}, (float("inf"), None)
+    for _ in range(5):                                      # the best target is kept: an unreachable one never runs off
+        pz = solve(hz, ahead, {**target, **frames})
+        miss = {sd: tops[sd] - palm(pz, sd) for sd in "LR"}
+        worst = max(m.length for m in miss.values())
+        if worst < best[0]:
+            best = (worst, dict(target))
+        if worst < 0.005 * k:
+            break
+        for sd in "LR":
+            target[sd] = target[sd] + miss[sd]
+    pz = solve(hz, ahead, {**best[1], **frames})
+    miss = {sd: (tops[sd] - palm(pz, sd)).length for sd in "LR"}
+    s_w = (rig.matrix_world.to_3x3() @ Vector((0.0, 0.0, 1.0))).length
+    _seat_press(root, (rw.translation + fwd * seat_front + up * seat_height, up, -fwd, PRESS * s_w))
+    if "inside" not in hit:                                 # checked once, on the pressed mesh: nothing in the seat
+        bpy.context.view_layer.update()
+        dg, n_in = bpy.context.evaluated_depsgraph_get(), 0
+        for o in rig.children:
+            if o.type == 'MESH':
+                me = o.evaluated_get(dg).data
+                q = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", q)
+                M = to_arm_m @ np.array(o.matrix_world)
+                q = q.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
+                n_in += int(((q[:, 1] > edge.y + 0.001 * k) & (q[:, 2] < edge.z - 0.001 * k)).sum())
+        hit["inside"] = n_in
+        if hit["ok"] and n_in == 0:
+            c[key] = hit
+    root["sit_check"] = (f"raw lowest point {hit['gap'] / k:+.3f} under the seat top (pressed flat), deep reach "
+                         f"{hit['front'] / k:.3f}, points inside the seat {hit['inside']}, verified "
+                         f"{bool(hit['ok'] and hit['inside'] == 0)}; palms off their thighs by L {miss['L'] / k:.3f} "
+                         f"R {miss['R'] / k:.3f} (metres on a 1.7 m person)")
     _face_keys(root, face, face_amount)
     return root
 
