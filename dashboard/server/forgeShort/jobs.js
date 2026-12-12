@@ -12,7 +12,7 @@ import os from 'node:os';
 import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { killTree } from './lookCall.js';
-import { MODELS, ROUTES, TEST_ROUTES, NAMED_ROUTES, LENGTHS, THINKERS, PLAN_TOOLS, PLAN_FILE, TRENDING_FILE, REVIEW_TOOLS, REVIEWERS, REVIEW_FILE, MAX_FIXES, REVIEW_ROUNDS, BLIND_FILES, reviewerFor, buildPrompt, buildPlanPrompt, buildReviewPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
+import { MODELS, ROUTES, TEST_ROUTES, NAMED_ROUTES, LENGTHS, THINKERS, PLAN_TOOLS, PLAN_FILE, TRENDING_FILE, REVIEW_TOOLS, REVIEWERS, reviewFileFor, gatesDirFor, reviewReadable, MAX_FIXES, REVIEW_ROUNDS, reviewerFor, buildPrompt, buildPlanPrompt, buildReviewPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
 import { buildPolicy } from './guard.js';
 import { join as joinCard, leaveAll as leaveCard, encodeCommand } from './card.js';
 import { craftSkillFiles, skillZonesOf } from './craftSkills.js';
@@ -336,11 +336,12 @@ export function createForgeShort({
 
   // ---- running one session ----------------------------------------------------------------------------------------------------------
   const dirOf = (job) => (job.kind === 'revoice' ? job.source : path.join(jobsDir, job.id));
+  const nextRound = (job) => (job.reviewRound ?? 0) + 1;
   const hasVideo = (job) => { try { return fs.statSync(path.join(dirOf(job), 'final.mp4')).size > 0; } catch { return false; } };
 
   function writeFence(job, rootPid, craft = []) {
     const jobDir = dirOf(job);
-    const policy = buildPolicy({ jobId: job.id, draftId: job.draftId, jobDir, repoRoot: repo, sessionId: job.sessionId, rootPid, channel: job.options.channel, home: process.env.USERPROFILE || process.env.HOME || '', skillZones: skillZonesOf(craft), blind: job.phase === 'review' ? BLIND_FILES.map((f) => path.join(jobDir, f)) : [] });
+    const policy = buildPolicy({ jobId: job.id, draftId: job.draftId, jobDir, repoRoot: repo, sessionId: job.sessionId, rootPid, channel: job.options.channel, home: process.env.USERPROFILE || process.env.HOME || '', skillZones: skillZonesOf(craft), reviewRead: job.phase === 'review' ? [...reviewReadable(nextRound(job), Boolean(job.gatesFailed?.[nextRound(job)])).map((f) => path.join(jobDir, f)), path.join(repo, '.claude/skills/forge-short'), path.join(repo, 'data/trends')] : null });
     fs.writeFileSync(file(job.id, '.policy.json'), JSON.stringify(policy, null, 1));
     const settings = buildSettings({ guardFile, policyFile: file(job.id, '.policy.json') });
     fs.writeFileSync(file(job.id, '.settings.json'), JSON.stringify(settings, null, 1));
@@ -349,7 +350,7 @@ export function createForgeShort({
   // Work the dashboard does itself before a session (the trending scan, the review gates). It holds the job's slot (the running one, or the
   // plan-ahead one) while it works, so no second job starts there; it has its own clock and can be stopped: `end` runs once, whichever comes
   // first (the answer, the clock, a cancel, the kill switch). Work that fails only leaves a warning, and the session starts anyway.
-  function holdFirst(job, next, ahead, { ms, timeout, work, extra = {} }) {
+  function holdFirst(job, next, ahead, { ms, timeout, work, extra = {}, waitWork = false }) {
     const abort = new AbortController();
     const slot = { job, child: null, scanning: true, done: false, ahead, ...extra };
     if (ahead) aheadSlot = slot; else current = slot;
@@ -366,8 +367,10 @@ export function createForgeShort({
       if (slot.ahead && limitStop()) { job.state = 'queued'; save(job); return pump(); } // the line is held: back to its place; what was found stays
       next(slot.ahead); // still ahead, or the current job by now (pump moved it over)
     };
-    slot.end = end;
-    slot.timer = setT(() => end(timeout), ms);
+    // waitWork: work that runs a process (the gates) is stopped and waited for before the slot is free, so the card and the folder are never
+    // shared with what comes next; `end` then runs when the work has settled.
+    slot.end = waitWork ? () => abort.abort(new Error('stopped')) : end;
+    slot.timer = setT(() => (waitWork ? abort.abort(new Error(timeout)) : end(timeout)), ms);
     Promise.resolve().then(() => (slot.done ? undefined : work(abort.signal, () => slot.done))).then((warning) => end(warning)).catch((error) => end(String(error?.message ?? error)));
     return slot;
   }
@@ -388,26 +391,42 @@ export function createForgeShort({
   }
 
   // Before each review round (Phase 1 gates, owner 2026-12-12): the pipeline measures the scene and cuts the strips the reviewer reads
-  // (gateFn, normally runGates below). From round 2 on it also gets the seconds the last round asked to fix, to show them again.
+  // (gateFn, normally runGates below), into gates/r<round>/. From round 2 on it also gets the seconds the last round asked to fix. The round
+  // counts as gated only when its files are there; the worker's process id is kept on the job (a restart then waits for it, as for a
+  // session). A gate that fails is tried once more; after that the reviewer runs with "GATES DID NOT RUN" and the job says so.
   function gateFirst(job, next, ahead) {
-    const round = (job.reviewRound ?? 0) + 1;
+    const round = nextRound(job);
     holdFirst(job, next, ahead, {
-      ms: gateMs, timeout: 'The review gates took too long and were stopped; the reviewer works without them.', extra: { gating: true },
+      ms: gateMs, waitWork: true, timeout: `took longer than ${Math.round(gateMs / 60000)} minutes`, extra: { gating: true },
       work: (signal) => {
-        const dir = path.join(dirOf(job), 'gates');
+        const dir = path.join(dirOf(job), gatesDirFor(round));
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(path.join(dir, 'recheck.json'), JSON.stringify(round > 1 ? (job.review?.fixes ?? []) : []));
-        job.gatedRound = round;
-        return Promise.resolve(gateFn(job, { jobDir: dirOf(job), round, signal })).then(() => undefined,
-          (error) => `The review gates failed (${String(error?.message ?? error).slice(0, 300)}); the reviewer works without them.`);
+        const onPid = (pid) => { job.pid = pid; save(job); };
+        return Promise.resolve().then(() => gateFn(job, { jobDir: dirOf(job), round, signal, onPid }))
+          .then(() => (gatesReady(job, round) ? null : 'it left no review input for this round'), (e) => String(signal.aborted ? signal.reason?.message ?? 'stopped' : e?.message ?? e).slice(0, 300))
+          .then((why) => {
+            job.pid = undefined;
+            if (!why) { job.gatedRound = round; return undefined; }
+            if (job.cancelRequested) return undefined;
+            const tries = (job.gateTries?.[round] ?? 0) + 1;
+            job.gateTries = { ...job.gateTries, [round]: tries };
+            if (tries < 2) return `Review gates, round ${round}: attempt ${tries} failed (${why}); trying once more.`;
+            job.gatedRound = round; job.gatesFailed = { ...job.gatesFailed, [round]: true };
+            return `GATES DID NOT RUN for review round ${round} (${why}): the reviewer looked at raw frames without the measured checks.`;
+          });
       },
     });
   }
+  const gatesReady = (job, round) => {
+    const g = readJson(path.join(dirOf(job), gatesDirFor(round), 'gates.json'));
+    return Boolean(g && g.round === round && Array.isArray(g.strips) && g.strips.length && fs.existsSync(path.join(dirOf(job), gatesDirFor(round), 'REVIEW-INPUT.md')));
+  };
 
   function start(job, { resume, continued, ahead = false }) {
     if (job.kind === 'revoice') return startRevoice(job);
     if (job.phase === 'plan' && trendingFn && !job.trendingTried) return scanFirst(job, (a) => start(job, { resume, continued, ahead: a }), ahead);
-    if (job.phase === 'review' && gateFn && job.gatedRound !== (job.reviewRound ?? 0) + 1) return gateFirst(job, (a) => start(job, { resume, continued, ahead: a }), ahead);
+    if (job.phase === 'review' && gateFn && job.gatedRound !== nextRound(job)) return gateFirst(job, (a) => start(job, { resume, continued, ahead: a }), ahead);
     const jobDir = dirOf(job);
     let child;
     try {
@@ -420,7 +439,7 @@ export function createForgeShort({
       const cmd = commandFor(argv);
       try { job.logFrom = fs.statSync(file(job.id, '.log')).size; } catch { job.logFrom = 0; }
       const out = fs.openSync(file(job.id, '.log'), 'a');
-      const prompt = planning ? buildPlanPrompt({ job, root: repo, resume, continued, channel: briefOf(job.options.channel) }) : reviewing ? buildReviewPrompt({ job, root: repo, round: (job.reviewRound ?? 0) + 1, preview: !hasVideo(job) }) : buildPrompt({ job, root: repo, resume, continued, craftSkills: craft, channel: briefOf(job.options.channel) });
+      const prompt = planning ? buildPlanPrompt({ job, root: repo, resume, continued, channel: briefOf(job.options.channel) }) : reviewing ? buildReviewPrompt({ job, root: repo, round: nextRound(job), preview: !hasVideo(job), gatesFailed: Boolean(job.gatesFailed?.[nextRound(job)]) }) : buildPrompt({ job, root: repo, resume, continued, craftSkills: craft, channel: briefOf(job.options.channel) });
       try {
         child = spawnImpl(cmd.bin, cmd.args, { cwd: jobDir, env: envFor({ jobDir, jobId: job.id, root: repo, sessionId: job.sessionId }), shell: cmd.shell, windowsHide: true, stdio: ['pipe', out, out] });
       } finally { fs.closeSync(out); }
@@ -488,16 +507,27 @@ export function createForgeShort({
     }
     else if (result && !result.is_error && code === 0 && job.phase === 'review') {
       // The reviewer is done: read its verdict (an unreadable one counts as a pass, with a warning) and reopen the builder's own session.
-      const raw = readJson(path.join(dirOf(job), REVIEW_FILE));
+      const round = nextRound(job);
+      const raw = readJson(path.join(dirOf(job), reviewFileFor(round))); // this round's own file: an earlier verdict is never read again
       const text = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
       const fixes = raw && raw.verdict === 'fix' && Array.isArray(raw.fixes)
         ? raw.fixes.filter((f) => f && typeof f === 'object' && text(f.change, 400)).slice(0, MAX_FIXES).map((f) => ({ second: text(f.second, 40), problem: text(f.problem, 300), change: text(f.change, 400) }))
         : [];
-      if (!raw || !['pass', 'fix'].includes(raw.verdict)) job.warnings = [...(job.warnings ?? []), 'The reviewer ended without a readable verdict; the video goes on as it is.'];
-      else if (!Array.isArray(raw.strips) || !raw.strips.length) job.warnings = [...(job.warnings ?? []), 'The reviewer judged without describing the strips first.'];
-      const round = (job.reviewRound ?? 0) + 1;
+      // A pass counts only with a description of every strip the pipeline gave it; without, the reviewer is asked once more in a new session.
+      const given = (readJson(path.join(dirOf(job), gatesDirFor(round), 'gates.json'))?.strips ?? []).map((x) => x.name);
+      const seen = new Set((Array.isArray(raw?.strips) ? raw.strips : []).map((x) => String(x?.strip ?? '').trim()));
+      const undescribed = job.gatesFailed?.[round] ? [] : given.filter((n) => !seen.has(n));
+      if (raw && !fixes.length && undescribed.length && !job.reviewAsked?.[round]) {
+        job.reviewAsked = { ...job.reviewAsked, [round]: true };
+        job.warnings = [...(job.warnings ?? []), `Review round ${round} passed without describing ${undescribed.length} strip(s); the reviewer was asked again.`];
+        job.sessionId = undefined; job.freshTried = undefined; job.endedAt = undefined; save(job);
+        return start(job, { resume: false, continued: false, ahead: slot.ahead });
+      }
+      if (!raw || !['pass', 'fix'].includes(raw.verdict)) job.warnings = [...(job.warnings ?? []), `Review round ${round} ended without a readable verdict; the video goes on as it is.`];
+      else if (!fixes.length && undescribed.length) job.warnings = [...(job.warnings ?? []), `Review round ${round} PASSED WITHOUT DESCRIBING strips ${undescribed.slice(0, 12).join(', ')}: look at them yourself.`];
+      if (fixes.some((f) => !/\d/.test(f.second))) job.warnings = [...(job.warnings ?? []), `Review round ${round}: a fix names no second, so the next round cannot show it again.`];
       const mode = hasVideo(job) ? 'final' : 'preview';
-      job.review = { by: job.options.reviewer, round, mode, verdict: fixes.length ? 'fix' : 'pass', fixes, firstSecond: text(raw?.first_second, 300), weakestSecond: text(raw?.weakest_second, 300), described: Array.isArray(raw?.strips) ? raw.strips.length : 0 };
+      job.review = { by: job.options.reviewer, round, mode, verdict: fixes.length ? 'fix' : 'pass', fixes, firstSecond: text(raw?.first_second, 300), weakestSecond: text(raw?.weakest_second, 300), described: seen.size, gatesFailed: Boolean(job.gatesFailed?.[round]) };
       job.reviews = [...(job.reviews ?? []), job.review];
       // The preview round is always followed by a look at the finished video; from then on a pass ends the reviews, and so does the last round.
       job.reviewRound = round; job.reviewDone = mode === 'final' && (!fixes.length || round >= REVIEW_ROUNDS);
@@ -647,7 +677,7 @@ export function createForgeShort({
       const stage = deriveStage({ jobDir, draftsDir, draftId: job.draftId, length: job.options.length });
       const ahead = running && !twoAtOnce && aheadSlot?.job === job ? 'planning ahead: ' : ''; // with two at once the second job is a whole video, not a plan ahead
       v.stage = job.phase === 'plan' ? { key: 'plan', label: slotOf(job)?.scanning ? `${ahead}reading what is trending on YouTube` : `${ahead || 'planning: '}topic, length and script (${job.options.thinker})` }
-        : job.phase === 'review' ? { key: 'review', label: slotOf(job)?.gating ? `review round ${(job.reviewRound ?? 0) + 1}: measuring the scene and cutting strips` : `review round ${(job.reviewRound ?? 0) + 1} by ${job.options.reviewer}: ${hasVideo(job) ? 'the finished video' : 'the preview'}` }
+        : job.phase === 'review' ? { key: 'review', label: slotOf(job)?.gating ? `review round ${nextRound(job)}: measuring the scene and cutting strips` : `review round ${nextRound(job)} by ${job.options.reviewer}: ${hasVideo(job) ? 'the finished video' : 'the preview'}` }
         : job.phase === 'finish' && stage.key !== 'draft' ? { key: 'finish', label: `${job.review?.fixes?.length ? `fixing ${job.review.fixes.length} thing${job.review.fixes.length === 1 ? '' : 's'} the reviewer named` : 'review passed'}, then ${job.reviewDone ? 'drafting' : job.review?.mode === 'preview' ? 'the final render' : 'another look'}` } : stage;
     }
     if (job.state === 'done') v.title = readPublish(jobDir)?.title ?? null; // the list names a finished video by its title
@@ -683,22 +713,25 @@ export function createForgeShort({
 /** The real gateFn: blender_worker/codebuilt/gates.py on the job folder, inside the graphics card's line (card.js), because it loads the whole
  *  scene in Blender and, on the preview round, renders frames. A busy card (exit 75) is asked again every minute until the job's gate clock ends. */
 export function runGates({ root, queueDir, python = 'python', node = process.execPath, cardFile = path.join(HERE, 'card.js'), retryMs = 60_000 }) {
-  const script = `${path.resolve(root).replace(/\\/g, '/')}/blender_worker/codebuilt/gates.py`;
-  return (job, { jobDir, round, signal }) => new Promise((resolve, reject) => {
-    const command = `${python} ${script} ${String(jobDir).replace(/\\/g, '/')} --round ${Number(round)}`;
+  const script = `${path.resolve(root).split(path.sep).join('/')}/blender_worker/codebuilt/gates.py`;
+  return (job, { jobDir, round, signal, onPid = () => {} }) => new Promise((resolve, reject) => {
+    const command = `${python} ${script} ${String(jobDir).split(path.sep).join('/')} --round ${Number(round)}`;
+    let wait = null;
     const once = () => {
       if (signal?.aborted) return reject(new Error('stopped'));
       let out = '';
       const child = spawn(node, [cardFile, queueDir, job.id, encodeCommand(command)], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      if (Number.isInteger(child.pid)) onPid(child.pid);
       const keep = (d) => { out = (out + d).slice(-4000); };
       child.stdout.on('data', keep); child.stderr.on('data', keep);
-      const stop = () => killTree(child);
+      const stop = () => killTree(child); // the answer comes from 'close' below: the slot is freed only when the worker is gone
       signal?.addEventListener('abort', stop, { once: true });
       child.on('error', (e) => { signal?.removeEventListener('abort', stop); reject(e); });
       child.on('close', (code) => {
         signal?.removeEventListener('abort', stop);
+        if (signal?.aborted) return reject(new Error('stopped'));
         if (code === 0) return resolve(out);
-        if (code === 75 && !signal?.aborted) return setTimeout(once, retryMs); // the other video has the card
+        if (code === 75) { wait = setTimeout(once, retryMs); signal?.addEventListener('abort', () => { clearTimeout(wait); reject(new Error('stopped')); }, { once: true }); return undefined; } // the other video has the card
         return reject(new Error(`gates.py exited ${code}: ${out.trim().split(/\r?\n/).slice(-2).join(' | ').slice(0, 300)}`));
       });
     };

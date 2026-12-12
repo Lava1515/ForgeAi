@@ -44,8 +44,12 @@ if (/as the PLANNER/.test(prompt)) {
 if (/as the REVIEWER/.test(prompt)) {
   const asked = fs.existsSync(path.join(cwd, 'sentence.txt')) ? fs.readFileSync(path.join(cwd, 'sentence.txt'), 'utf8') : '';
   await sleep(step);
-  // "fixme" asks for its fix in round 1 only; the re-check in round 2 passes it.
-  if (!/noverdict/.test(asked)) write('review/review.json', JSON.stringify(/fixme/.test(asked) && /review round 1 /.test(prompt) ? { verdict: 'fix', first_second: 'a far figure', weakest_second: '9 s', fixes: [{ second: '0 to 1', problem: 'The figure is small.', change: 'Move the camera closer in shot 1.' }, { second: '9', problem: 'x' }] } : { verdict: 'pass', first_second: 'an eye in a palm', weakest_second: '14 s', fixes: [] }));
+  // "fixme" asks for its fix in round 1 only; the re-check in round 2 passes it. Each round has its own file. It describes every strip the
+  // gates listed, except "blindpass" (passes without looking) and "stale" (round 2 writes nothing: round 1's pass must not be read again).
+  const round = Number(/review round (\d+)/.exec(prompt)?.[1] ?? 1);
+  let gates = null; try { gates = JSON.parse(fs.readFileSync(path.join(cwd, `gates/r${round}/gates.json`), 'utf8')); } catch { /* no gates */ }
+  const strips = /blindpass/.test(asked) ? [] : (gates?.strips ?? []).map((x) => ({ strip: x.name, see: 'a figure on a street' }));
+  if (!/noverdict/.test(asked) && !(/stale/.test(asked) && round > 1)) write(`review/review-r${round}.json`, JSON.stringify(/(fixme|stale)/.test(asked) && round === 1 ? { verdict: 'fix', first_second: 'a far figure', weakest_second: '9 s', strips, fixes: [{ second: '0 to 1', problem: 'The figure is small.', change: 'Move the camera closer in shot 1.' }, { second: '9', problem: 'x' }] } : { verdict: 'pass', first_second: 'an eye in a palm', weakest_second: '14 s', strips, fixes: [] }));
   done('Verdict written.');
 }
 // The builder reopened after the review: it makes the draft (and nothing is built again).

@@ -259,17 +259,24 @@ and every fall.
 ```
 - `word`: the spoken word, as in `voice/timing.json`. `time`: the second the action peaks on screen, between 0.5 s
   before that word and 1.5 s after it. A beat whose word is not spoken there is refused.
-- `kind`: `push grab touch hit hold lean sit lie` (the touch is measured), or `blackout fall react other`.
+- `kind`: `push grab touch hit kick hold lean sit lie` (the touch is measured: `bone` and `target` are required), or
+  `blackout fall react other`. Every spoken push, grab, sit, lie ... word needs a beat: when the word touches nothing
+  ("it can't push blood"), give it `"kind": "other"`. A contact word without a beat is reported as NOT measured.
 - `actor`: the person's root name (what `library.model(..., name=)` returned); may be left out with one person.
-- `bone`: `hand_l hand_r foot_l foot_r pelvis head`, or a bone of the rig (default `hand_r`; `pelvis` for sit and lie).
-- `target`: the object's name. At `time` the skin around that bone must be within 12 cm of it.
+- `bone`: `hand_l hand_r foot_l foot_r pelvis head`, or a bone of the rig. Name the one that acts (a kick is a foot).
+- `target`: the exact object name. An empty counts as all the meshes under it. When only part of the object is the
+  place (the door handle, the seat of a bench), add `"point": "<an empty you put there>"` or
+  `"vertex_group": "<a group on the target>"`. At `time` the skin around that bone must be within 12 cm of it.
 
 What counts as what: every visible mesh is solid, except one named with floor, ground, terrain, street, road,
-pavement or sidewalk (a floor: nothing may go under its top), haze, fog, mist, volume, backdrop, sky, smoke, dust,
-spark, glow, beam, rain, snow or particle (ignored), and volume-only materials (ignored). Name things for what they
-are, and set the custom property `forge_gate` to `"floor"`, `"solid"` or `"ignore"` when the name does not say it:
-for example `"ignore"` on a blanket or a cloth that the body really lies under. Parked sets need nothing: only what
-the camera sees is checked.
+pavement or sidewalk (a floor: nothing may go under the top of the one a person stands over), haze, fog, mist, volume,
+backdrop, sky, smoke, dust, spark, glow, beam, rain, snow, particle or water (ignored), and volume-only materials
+(ignored). Set the custom property `forge_gate` to `"floor"`, `"solid"` or `"ignore"` when the name does not say it,
+and change it in `pose(t)` when it changes with the shot (a floor the person falls through on purpose). A blanket or a
+duvet the body really lies under gets `"ignore"` (fs-1212-auto's duvet was flagged in every bed shot without it); a
+mattress, seat or floor never does. A garment or prop that belongs to a person but is not parented under its root gets
+`forge_owner = "<the person's root name>"`. Parked sets need nothing: only what the camera sees is checked. The
+reviewer still decides whether a measured fault is visible or intended (a planned dive into water).
 
 ## 9. Render and encode
 

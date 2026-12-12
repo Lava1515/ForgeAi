@@ -28,17 +28,19 @@ export const TRENDING_FILE = 'plan/trending.json';
 // The reviewer (owner, 2026-12-01: a second session looks at the finished video and sends it back once) only reads and writes its verdict.
 export const REVIEW_TOOLS = Object.freeze(['Read', 'Write', 'Glob', 'Grep']);
 export const REVIEWERS = Object.freeze(['none', 'auto', 'opus', 'fable', 'sonnet']);
-export const REVIEW_FILE = 'review/review.json';
+export const REVIEW_FILE = 'review/review.json'; // before 2026-12-12; each round now has its own file (reviewFileFor), so a round never reads an older verdict
+export const reviewFileFor = (round) => `review/review-r${Number(round)}.json`;
+export const gatesDirFor = (round) => `gates/r${Number(round)}`;
 // Phase 1 gates (owner, 2026-12-12): the cap of 3 hid faults (the Gemini check found about 35 in 10 videos, up to 6 in one). Every measured
 // Gate A fail a viewer can see must fit in one round, and the first round is on the preview, before the final render, where a fix is cheap.
 export const MAX_FIXES = 8;
 // Review rounds: 1 on the fast preview (before the final render), 2 on the finished video (it re-checks round 1's fixes), 3 re-checks round 2's
 // fixes. A pass from round 2 on ends the reviews; round 3's fixes are made without another look.
 export const REVIEW_ROUNDS = 3;
-// What the pipeline makes for the reviewer before each round (blender_worker/codebuilt/gates.py): measured checks and beat strips.
-export const GATES_INPUT = 'gates/REVIEW-INPUT.md';
-// The builder's own claims and notes: a reviewer never reads them (the fence refuses them in a review session).
-export const BLIND_FILES = Object.freeze(['MAKING-OF.md', 'beats.json', 'src']);
+// What a review session may read in the job folder (the fence refuses everything else there): the pipeline's evidence for its round, the
+// narration, the plan, the title, its own verdicts. Never the builder's notes, scripts, sheets or frame lists. With the gates failed it also
+// gets the raw rendered frames.
+export const reviewReadable = (round, gatesFailed = false) => [gatesDirFor(round), 'voice/timing.json', 'plan', 'publish.json', 'review', ...(gatesFailed ? ['final_frames', 'frames'] : [])];
 /** Who reviews a builder's work: never the same model. Fable may review anything; Opus reviews Sonnet's work (owner, 2026-11-17). */
 export const reviewerFor = (builder) => (builder === 'sonnet' ? 'opus' : builder === 'opus' ? 'fable' : 'opus');
 
@@ -159,7 +161,7 @@ Rules
       ? `${onPreview ? 'Then go on with the skill from section 9: the final render, the encode, the final sheet, publish.json and MAKING-OF.md' : 'Then'} STOP before to_draft.py: do NOT run it yet. The finished video is reviewed once more${fixes.length ? ', and every second named above is checked again' : ''}; you are reopened in this session with the answer. Your last message for now: the video path, its length, the title and the three weakest things.`
       : `This is the last review round: there is no further review. Then finish the skill: add a section "Review" to MAKING-OF.md (who reviewed, each round, each fix and what you did about it), and make the draft: ${draftCmd}
 Your last message is the skill's last message: draft id, video path, length, title, scores, the three weakest things, and anything you did against the rules.`;
-    const finish = `The reviewer (${MODELS[review.by] ?? review.by ?? 'another model'}) has looked at ${onPreview ? 'a fast preview of your scene' : 'your finished video'} (review round ${round}). Its full answer is in ${dir}/${REVIEW_FILE}.
+    const finish = `The reviewer (${MODELS[review.by] ?? review.by ?? 'another model'}) has looked at ${onPreview ? 'a fast preview of your scene' : 'your finished video'} (review round ${round}). Its full answer is in ${dir}/${reviewFileFor(round)}.
 ${fixes.length ? `Verdict: fix. Make ${fixes.length === 1 ? 'this one change' : `these ${fixes.length} changes`}, and nothing else:
 ${list}
 ${how} If a fix cannot be done, say why in the making-of and leave that part as it was.` : `Verdict: pass. Change nothing${onPreview ? ' in the scene' : ' in the video'}.`}
@@ -217,24 +219,27 @@ Rules
 }
 
 /** The reviewer's prompt: it looks at the pipeline's strips and measured checks (never the builder's own notes) and writes review/review.json. */
-export function buildReviewPrompt({ job, root, round = 1, preview = false }) {
+export function buildReviewPrompt({ job, root, round = 1, preview = false, gatesFailed = false }) {
   const o = job.options;
   const R = root.replace(/\\/g, '/');
   const dir = `${R}/output/agent-jobs/${job.id}`;
   const prev = round > 1 ? (job.review?.fixes ?? []) : [];
+  const input = `${gatesDirFor(round)}/REVIEW-INPUT.md`;
+  const file = reviewFileFor(round);
   return `You are running unattended inside the ForgeAi dashboard's "Make a short" box, as the REVIEWER, review round ${round} of at most ${REVIEW_ROUNDS}. Nobody can answer questions: decide for yourself. Another model (${MODELS[o.model]}) has built a ${o.length} second vertical short. ${preview ? 'This round looks at a fast PREVIEW of its scene, before the final render: quick renders with no captions, no counter and no sound, so judge bodies, contact, action, casting and framing, not the look or the text.' : 'This round looks at the finished video.'} You either pass it or send it back with up to ${MAX_FIXES} fixes. You build and change nothing.
 
 What to read (read-only; R = ${R})
 - The rules the video was built by: ${R}/.claude/skills/forge-short/SKILL.md${o.route === 'unreal' ? ` and ${R}/.claude/skills/forge-short/unreal.md (its section "Judge round, extra questions" is part of your checklist)` : o.route === 'chain' ? ` and ${R}/.claude/skills/forge-short/chain.md (its section 8 is part of your checklist; unreal.md does not apply)` : o.route === 'math' ? ` and ${R}/.claude/skills/forge-short/math.md (its section 8 is part of your checklist and its section 4 is how the jokes must work; unreal.md and chain.md do not apply)` : ROUTE_FILES[o.route] ? ` and ${R}/.claude/skills/forge-short/${ROUTE_FILES[o.route]} (its section ${o.route === 'kids' ? '9 is part of your checklist: check hardest for a wrong answer or count, anything a small child could copy and get hurt, flashing, and text that must be read' : '5 is part of your checklist'}; unreal.md does not apply)` : o.route === 'auto' ? ` and, when ${dir}/publish.json or ${dir}/plan/plan.json names the route unreal, chain, teardown, history or maps, that route's file in ${R}/.claude/skills/forge-short/` : ''}.
-- FIRST ${dir}/${GATES_INPUT}: made by the pipeline, not by the builder. It holds the measured checks of the scene (Gate A) and the list of strips. Then open EVERY image it lists, in its order, with the Read tool. A strip is three frames 0.25 s apart around one spoken action (or around one measured fault), labelled with the second and the narration line; a face tile is a 512 px crop of a person's face at that second. If the file is missing, the pipeline could not make it: use ${dir}/final_sheet.jpg and the frames you find with Glob under ${dir} instead, and say so in "first_second".
+${gatesFailed ? `- GATES DID NOT RUN for this round: the pipeline could not measure the scene or could not make every strip. Read ${dir}/${input} if it exists, and also look at the raw rendered frames (Glob ${dir}/final_frames/*.jpg and ${dir}/frames/*.jpg; open about one frame in every 15, and every frame around each action word of timing.json). Start "first_second" with "GATES DID NOT RUN".
+` : ''}- FIRST ${dir}/${input}: made by the pipeline, not by the builder. It holds the measured checks of the scene (Gate A) and the list of strips. Then open EVERY image it lists, in its order, with the Read tool. A strip is three frames 0.25 s apart around one spoken action (or around one measured fault), labelled with its name (S01, G01, R01 ...), the second and the narration line; a face tile is a 512 px crop of a person's face at that second.
 - What it says: ${dir}/voice/timing.json (the narration with its times)${preview ? '' : `, ${dir}/publish.json (${o.route === 'kids' ? 'title, tags' : 'title, tags, first comment'})`}${job.planDone ? `, ${dir}/plan/PLAN.md (the plan it was given)` : ''}.
-- Do NOT read MAKING-OF.md, beats.json, src/ or any note, sheet or frame list of the builder: they are its own claims about its work, and this review must stand on the pictures alone (the fence refuses them).
+- Nothing else in the job folder: the builder's notes, scripts, sheets and frame lists are its own claims about its work, and this review stands on the pipeline's evidence alone (the fence refuses them).
 ${o.route === 'kids' ? `- This is a video for children of 2 to 5: judge it by kids.md, not by how other kinds of video hold viewers.` : `- How this channel's earlier videos did: ${R}/data/trends/channel_${o.channel}.json when it exists (stayed_percent is the share of viewers who did not swipe away at the start).`}
 
 How to look: describe first, judge second. For every strip, before you judge it, write down literally what you see: where each hand is and what it touches, what the body does (its pose, what it stands, sits or lies on), and the face. Only then hold that against the words of its line. A description that only repeats the narration is not a description.
 
 What to judge, in this order
-A. Every Gate A FAIL in ${GATES_INPUT}: find its strip ("Gate A ... fail") and say whether a viewer can see it. A fail a viewer can see is a fix. One that is truly hidden (out of frame, behind something, under water) is not: say what hides it.
+A. Every Gate A FAIL in REVIEW-INPUT.md: find its strip (the G strips, "measured: ...") and say whether a viewer can see it. A fail a viewer can see is a fix. One that is truly hidden (out of frame, behind something, under water) or clearly intended (a planned dive into water) is not: say what hides it. A NOT RUN means nothing was measured there: judge those strips harder yourself.
 B. Every strip against its line:
    - Is the action the words name shown: does the push push, the grab hold, the fall fall, does "goes black" go black?
    - Anything through anything: a hand, head or body inside a bed, floor, wall, prop or another person; a foot floating above the ground.
@@ -253,9 +258,9 @@ ${prev.length ? `D. Re-check. The last round asked for these fixes; the strips n
 ${prev.map((f, i) => `   ${i + 1}. At ${clean(f.second, 40)}: ${clean(f.problem, 300)}`).join('\n')}
 ` : ''}Do not ask for a different topic, a new voice take for taste, or a general "make it better": every fix names a second, what is wrong there, and one concrete change the builder can make in its scene script, overlay or sound in about ten minutes. The sound cannot be judged by you: leave it alone.
 
-Write one file with the Write tool: ${dir}/${REVIEW_FILE}, exactly this JSON shape, with "strips" written first and in full:
-{"strips": [{"strip": "s01_012.40s", "hands": "...", "body": "...", "face": "...", "matches_words": "yes" or "no: why"}], "gate_a": [{"fail": "the line from ${GATES_INPUT}", "visible": "yes" or "no: what hides it"}], "rechecks": [{"second": "...", "fixed": "yes" or "no: what the strip shows"}], "verdict": "pass" or "fix", "first_second": "one line on what the opening strip shows and whether it holds", "weakest_second": "the second and why", "fixes": [{"second": "0 to 1", "problem": "...", "change": "..."}]}
-"strips" has one entry per strip you were given. "fixes" is empty for "pass" and has 1 to ${MAX_FIXES} entries for "fix", the most important first. Always a fix: a Gate A fail a viewer can see, a body through something, an action the words name that is not shown, a re-check that is not fixed. For anything else ask only when a viewer would see the difference.
+Write one file with the Write tool: ${dir}/${file}, exactly this JSON shape, with "strips" written first and in full:
+{"strips": [{"strip": "S01", "hands": "...", "body": "...", "face": "...", "matches_words": "yes" or "no: why"}], "gate_a": [{"fail": "the line from REVIEW-INPUT.md", "visible": "yes" or "no: what hides it"}], "rechecks": [{"second": "...", "fixed": "yes" or "no: what the strip shows"}], "verdict": "pass" or "fix", "first_second": "one line on what the opening strip shows and whether it holds", "weakest_second": "the second and why", "fixes": [{"second": "0 to 1", "problem": "...", "change": "..."}]}
+"strips" has one entry per strip you were given, named as in REVIEW-INPUT.md: a pass is not accepted without them. Each fix's "second" is a time in seconds ("12.4" or "12.4 to 13.0"): the next round shows those seconds again. "fixes" is empty for "pass" and has 1 to ${MAX_FIXES} entries for "fix", the most important first. Always a fix: a Gate A fail a viewer can see, a body through something, an action the words name that is not shown, a re-check that is not fixed. For anything else ask only when a viewer would see the difference.
 
 Rules
 - Write only that one file, only inside ${dir}/review. Absolute paths in every tool call. No subagents, no other sessions.

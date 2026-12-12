@@ -21,7 +21,7 @@ const inside = (base, p) => p === base || p.startsWith(`${base}/`);
 const strictlyInside = (base, p) => p.startsWith(`${base}/`);
 
 /** The machine-readable policy file the server writes next to the job record. */
-export function buildPolicy({ jobId, draftId, jobDir, repoRoot, sessionId, rootPid = null, channel = 'default', home = '', skillZones = [], blind = [] }) {
+export function buildPolicy({ jobId, draftId, jobDir, repoRoot, sessionId, rootPid = null, channel = 'default', home = '', skillZones = [], reviewRead = null }) {
   const root = low(repoRoot);
   return {
     jobId, draftId, sessionId, rootPid, channel,
@@ -36,8 +36,9 @@ export function buildPolicy({ jobId, draftId, jobDir, repoRoot, sessionId, rootP
     secretZones: ['.env', 'data/claude', 'data/agy', 'data/tokens', 'data/uploader', 'data/youtube_token.json', 'uploader', 'output/uploader-share'].map((z) => `${root}/${z}`),
     systemZones: ['c:/program files', 'c:/program files (x86)', 'c:/windows', 'c:/programdata',
       ...(home ? [`${low(home)}/appdata/local/microsoft/winget`, `${low(home)}/appdata/local/programs/python`] : [])],
-    // A review session never reads the builder's own claims (MAKING-OF.md, beats.json, src/): it judges the pictures (Phase 1 gates, 2026-12-12).
-    blind: blind.map(low),
+    // A review session reads only these (Phase 1 gates, 2026-12-12): its round's pipeline evidence, the narration, the plan, the title, its own
+    // verdicts, the rules and the channel numbers. Never the builder's notes, scripts or sheets. null for every other session.
+    reviewRead: reviewRead ? reviewRead.map(low) : null,
     containerWrite: `/forgeai/output/agent-jobs/${jobId.toLowerCase()}`,
     containerRead: ['/forgeai/.claude/skills/forge-short', '/forgeai/.claude/skills', '/forgeai/blender_worker/codebuilt', '/forgeai/output/drafts', '/forgeai/data/trends', '/forgeai/licenses'],
   };
@@ -380,14 +381,14 @@ export function decide(input, policy, deps = defaultDeps()) {
     }
     case 'Read': {
       const p = resolvePath(arg.file_path ?? '', policy);
-      if (p && zone(policy.blind ?? [], p)) return `${reasonPath(p)} is the builder's own account of its work: a reviewer judges the pictures and the pipeline's checks, not that.`;
+      if (policy.reviewRead && !(p && zone(policy.reviewRead, p))) return `${reasonPath(p)} is not part of the review's evidence: a reviewer reads only the pipeline's strips and checks, the narration, the plan, the title and the rules.`;
       return readable(p, policy) || (p && usable(p, policy)) ? null : `Reading ${reasonPath(p)} is not allowed (outside the repository, or a login/uploader folder).`;
     }
     case 'Glob': case 'Grep': {
       for (const raw of [arg.path ?? '.', ...(tool === 'Glob' && /^(?:[A-Za-z]:|\/)/.test(String(arg.pattern ?? '')) ? [globBase(arg.pattern)] : [])]) {
         const p = resolvePath(raw, policy);
         if (!readable(p, policy) && !(p && usable(p, policy))) return `Searching ${reasonPath(p)} is not allowed.`;
-        if (tool === 'Grep' && p && (policy.blind ?? []).some((z) => inside(p, z) || inside(z, p))) return `Searching ${reasonPath(p)} would read the builder's own notes: a reviewer judges the pictures and the pipeline's checks.`;
+        if (policy.reviewRead && !(p && zone(policy.reviewRead, p))) return `Searching ${reasonPath(p)} is not part of the review's evidence.`;
       }
       return null;
     }

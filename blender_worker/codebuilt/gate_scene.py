@@ -4,24 +4,26 @@
 
 `gates.py` writes the request and reads the answer; see its docstring for the whole gate. This file loads the job's build
 script with rendering switched off (the script's own `pose(t)` is then called per sampled frame), evaluates every mesh
-through the depsgraph (so armature-deformed bodies are where the render would put them) and checks:
+through the depsgraph (so armature-deformed bodies are where the render would put them) and checks, for every person
+the camera sees:
   camera_obstruction  a 3x3 grid of rays from the lens every `every` frames; a frame fails when 3 or more of the 9 rays hit
-                      a mesh closer than 0.25 m (scaled to the person) beyond the camera's clip start. The subject in
-                      focus is not an obstruction (the DOF focus object, or a hit within 35% of the focus distance).
-  overlap             BVHTree.overlap() of each person against solid props and the other people; a pair fails when a
-                      person vertex sits deeper than 0.02 m inside the other mesh (as deep as the floor check allows)
-  floor               a person's lowest vertices against the floor under them: fails below floor_z - 0.02 m
-  contact             each physical beat (push, grab, sit, lie ...): the skin around the acting bone (within 0.15 m of it)
-                      must come within 0.12 m of its target
-Every length is given in metres for a 1.75 m person and scaled by the person's height in the scene (these builds often
-make the person 1 unit tall). It also writes, for the times asked, each person's head position on screen (for the face
-tile of Gate B), and in preview mode renders those times fast (EEVEE, few samples, half size).
+                      a mesh closer than 0.25 m beyond the camera's clip start. The subject in focus is not an obstruction
+                      (the DOF focus object, or a hit within 35% of the focus distance).
+  overlap             a body inside a solid thing or another body: person vertices inside the other mesh (odd ray
+                      crossings up and down, so a body fully enclosed counts even when no surfaces cross; BVHTree.overlap()
+                      alone cannot see that); fails deeper than 0.02 m
+  floor               the person's support: the highest floor under the pelvis, in the shot, not above the pelvis; fails
+                      when a vertex is more than 0.02 m under it
+  contact             each physical beat: the skin within 0.15 m of the named bone must come within 0.12 m of the target
+                      (its mesh, the meshes under it when it is an empty, or its declared contact point)
+Each check reports status "pass", "fail" or "not_run" (with the reason): a check with nothing to measure never reads as
+a pass. Lengths are metres for a 1.75 m person, scaled by the person's height in the scene; all sums are in scene units.
 
-Which mesh counts as what (the builder may set the custom property forge_gate on an object to decide):
+Which mesh counts as what (custom properties the builder may set; pose(t) may change them per shot):
   forge_gate = "floor" | "solid" | "ignore"
-  default "ignore": not a mesh, hidden for render, a volume-only material (haze), or a name containing one of IGNORE_WORDS
-  default "floor":  a name containing one of FLOOR_WORDS
-  default "solid":  every other mesh. Parked sets need nothing: only meshes whose box meets the person's are compared.
+  forge_owner = "<person root name>": a garment or prop that is part of that person (meshes under the person's root are)
+  default "ignore": not a mesh, hidden for render, a volume-only material, or a name containing one of IGNORE_WORDS
+  default "floor":  a name containing one of FLOOR_WORDS;  default "solid": every other mesh.
 claude-max · claude-opus-5-5 · 2026-12-12.
 """
 import json
@@ -35,17 +37,20 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-IGNORE_WORDS = ("haze", "fog", "mist", "volume", "backdrop", "sky", "smoke", "dust", "spark", "glow", "beam", "rain", "snow", "particle")
+IGNORE_WORDS = ("haze", "fog", "mist", "volume", "backdrop", "sky", "smoke", "dust", "spark", "glow", "beam", "rain", "snow",
+                "particle", "water")
 FLOOR_WORDS = ("floor", "ground", "terrain", "street", "road", "pavement", "sidewalk")
 REAL_HEIGHT = 1.75  # metres: the thresholds below are for a person this tall
 LIMITS_M = {"obstruction": 0.25, "overlap": 0.02, "floor": 0.02, "contact": 0.12}
+SKIN_M = 0.15
 BONES = {  # beat bone names -> the rig's bones (the six: wrist.L/R, root at the hips; older people may use other names)
     "hand_l": ("wrist.L", "hand.L", "hand_l"), "hand_r": ("wrist.R", "hand.R", "hand_r"),
     "foot_l": ("foot.L", "foot_l"), "foot_r": ("foot.R", "foot_r"),
     "pelvis": ("root", "pelvis", "hips", "spine05"), "head": ("head",),
 }
-CONTACT_KINDS = {"push": "hand_r", "grab": "hand_r", "touch": "hand_r", "hit": "hand_r", "hold": "hand_r", "lean": "hand_r",
-                 "sit": "pelvis", "lie": "pelvis"}
+CONTACT = {"push", "grab", "touch", "hit", "hold", "lean", "sit", "lie", "kick"}
+UP, DOWN = Vector((0, 0, 1)), Vector((0, 0, -1))
+MAX_DEPTH_SAMPLES = 4000
 
 
 def role(o):
@@ -94,7 +99,8 @@ def people(scene):
     out = []
     for o in scene.objects:
         if o.type == "EMPTY" and str(o.get("asset_id", "")).startswith("person_"):
-            kids = o.children_recursive
+            kids = list(o.children_recursive)
+            kids += [m for m in scene.objects if str(m.get("forge_owner", "")) == o.name and m not in kids]
             out.append({"root": o, "name": o.name, "id": o["asset_id"], "meshes": [m for m in kids if m.type == "MESH"],
                         "rig": next((m for m in kids if m.type == "ARMATURE"), None)})
     return out
@@ -116,12 +122,22 @@ def mesh_world(o, dg):
         oe.to_mesh_clear()
 
 
+def meshes_world(objs, dg):
+    """Several meshes as one (vertices, triangles)."""
+    parts = [mesh_world(o, dg) for o in objs]
+    parts = [p for p in parts if len(p[1])]
+    if not parts:
+        return None, None
+    offs = np.cumsum([0] + [len(v) for v, _ in parts[:-1]])
+    return np.concatenate([v for v, _ in parts]), np.concatenate([t + o for (_, t), o in zip(parts, offs)])
+
+
 def bvh(verts, tris):
     return BVHTree.FromPolygons(verts.tolist(), tris.tolist())
 
 
 def box_of(points):
-    a = np.asarray([tuple(p) for p in points]) if not isinstance(points, np.ndarray) else points
+    a = points if isinstance(points, np.ndarray) else np.asarray([tuple(p) for p in points])
     return Vector(a.min(0)), Vector(a.max(0))
 
 
@@ -130,8 +146,11 @@ def obj_box(o, dg):
     return box_of([oe.matrix_world @ Vector(c) for c in oe.bound_box])
 
 
+def meet(a, b, pad=0.0):
+    return all(a[0][i] - pad <= b[1][i] and b[0][i] - pad <= a[1][i] for i in range(3))
+
+
 def hits_along(tree, x, d, cap=16):
-    """How many faces a ray from x crosses in direction d (to the end of the scene)."""
     n, start = 0, x
     while n < cap:
         loc, _nrm, _i, _dist = tree.ray_cast(start, d)
@@ -140,9 +159,6 @@ def hits_along(tree, x, d, cap=16):
         n += 1
         start = loc + d * 1e-5
     return n
-
-
-UP, DOWN = Vector((0, 0, 1)), Vector((0, 0, -1))
 
 
 def inside(tree, x):
@@ -161,28 +177,47 @@ def in_view(scene, cam, box):
     return min(p.x for p in front) <= 1 and max(p.x for p in front) >= 0 and min(p.y for p in front) <= 1 and max(p.y for p in front) >= 0
 
 
-def meet(a, b, pad=0.0):
-    return all(a[0][i] - pad <= b[1][i] and b[0][i] - pad <= a[1][i] for i in range(3))
-
-
 def bone_points(p, name):
     rig = p["rig"]
     if rig is None:
-        return None, "no armature"
+        return None, "the person has no armature"
     for cand in BONES.get(name, (name,)):
         pb = rig.pose.bones.get(cand)
         if pb:
             mw = rig.matrix_world
             return [mw @ pb.head, mw @ ((pb.head + pb.tail) / 2), mw @ pb.tail], None
-    return None, f"no bone {name!r} on {p['name']}"
+    return None, f"no bone {name!r} on the person"
 
 
-def find_obj(scene, name):
-    exact = scene.objects.get(name)
-    if exact:
-        return exact
-    low = name.lower()
-    return next((o for o in scene.objects if o.name.lower().startswith(low)), None)
+def target_points(scene, b, dg):
+    """What the beat's bone must reach: (kind, data, error). kind "mesh" -> a BVH; "points" -> an (n, 3) array."""
+    tgt = scene.objects.get(b["target"])  # exact names only: a prefix could pick the wrong thing
+    if tgt is None:
+        return None, None, "no object with that exact target name"
+    if b.get("point"):
+        e = scene.objects.get(b["point"])
+        if e is None:
+            return None, None, "no contact point object with that exact name"
+        return "points", np.array([tuple(e.matrix_world.translation)]), None
+    meshes = [tgt] if tgt.type == "MESH" else [o for o in tgt.children_recursive if o.type == "MESH" and not o.hide_render]
+    if b.get("vertex_group"):
+        pts = []
+        for m in meshes:
+            g = m.vertex_groups.get(b["vertex_group"])
+            if g:
+                mw = m.evaluated_get(dg).matrix_world
+                pts += [tuple(mw @ v.co) for v in m.data.vertices if any(x.group == g.index and x.weight > 0 for x in v.groups)]
+        return ("points", np.array(pts), None) if pts else (None, None, "the target has no vertices in that vertex group")
+    v, t = meshes_world(meshes, dg)
+    if v is None:
+        return None, None, "the target is not a mesh and has no meshes under it"
+    return "mesh", bvh(v, t), None
+
+
+def status(fails, measured, why_not):
+    if fails:
+        return "fail"
+    return "pass" if measured else "not_run"
 
 
 def main():
@@ -208,10 +243,9 @@ def main():
         if zs:
             z = np.concatenate(zs)
             height = max(height or 0.0, float(z.max() - z.min()))
-    k = (height / REAL_HEIGHT) if height else 1.0
+    H = height or REAL_HEIGHT
+    k = H / REAL_HEIGHT  # scene units per metre
     lim = {n: v * k for n, v in LIMITS_M.items()}
-    if not ppl:
-        notes.append("no library person in the scene: lengths are taken as metres")
 
     def at(f):
         scene.frame_set(f)
@@ -223,21 +257,22 @@ def main():
     nframes = getattr(ns.get("TL"), "NFRAMES", None)  # the script's own length when it has a timeline module
     last = max(0, (int(nframes) if nframes else int(round(req["duration"] * fps))) - 1)
     beats = req.get("beats", [])
-    beat_frames = {min(last, int(round(b["t"] * fps))) for b in beats}
-    frames = sorted(set(range(0, last + 1, int(req.get("every", 10)))) | beat_frames)
+    fof = lambda t: min(last, max(0, int(round(t * fps))))
+    frames = sorted(set(range(0, last + 1, int(req.get("every", 10)))) | {fof(b["t"]) for b in beats})
     res = {"obstruction": [], "overlap": [], "floor": [], "contact": []}
+    measured = {"obstruction": 0, "overlap": 0, "floor": 0}
 
     for f in frames:
         dg = at(f)
         t = round(f / fps, 3)
-        # Camera obstruction: 3x3 rays through the frame, hits between clip start and the limit.
         if cam:
+            measured["obstruction"] += 1
             mw = cam.matrix_world
             o = mw.translation.copy()
             tr, br, bl, tl = cam.data.view_frame(scene=scene)
             dof = cam.data.dof
             focus = dof.focus_distance if dof.use_dof and not dof.focus_object else None
-            pov = {p["name"] for p in ppl if (bp := bone_points(p, "head")[0]) and (bp[1] - o).length < 0.15 * (height or 1)}
+            pov = {p["name"] for p in ppl if (bp := bone_points(p, "head")[0]) and (bp[1] - o).length < 0.15 * H}
             hits, names = 0, set()
             for u in (1 / 6, 0.5, 5 / 6):
                 for v in (1 / 6, 0.5, 5 / 6):
@@ -264,12 +299,9 @@ def main():
         # People in the picture: evaluated meshes once per frame (a person parked out of view is not checked).
         bodies = []
         for p in ppl:
-            parts = [mesh_world(m, dg) for m in p["meshes"] if not m.hide_render]
-            if not parts:
+            verts, tris = meshes_world([m for m in p["meshes"] if not m.hide_render], dg)
+            if verts is None:
                 continue
-            verts = np.concatenate([v for v, _ in parts])
-            offs = np.cumsum([0] + [len(v) for v, _ in parts[:-1]])
-            tris = np.concatenate([t + o for (_, t), o in zip(parts, offs)])
             pbox = box_of(verts)
             if cam and not in_view(scene, cam, pbox):
                 continue
@@ -280,10 +312,11 @@ def main():
                 b["bvh"] = bvh(b["verts"], b["tris"])
             return b["bvh"]
 
-        others = [o for o in scene.objects if o.type == "MESH" and not any(o in p["meshes"] for p in ppl)]
+        owned = {m for p in ppl for m in p["meshes"]}
+        others = [o for o in scene.objects if o.type == "MESH" and o not in owned]
         for b in bodies:
             p, verts, pbox = b["p"], b["verts"], b["box"]
-            # Overlap with solid props and the other people: deepest person vertex inside the other mesh.
+            measured["overlap"] += 1
             cands = []
             for o in others:
                 ob = obj_box(o, dg)
@@ -295,11 +328,12 @@ def main():
                 if q is not b and meet(pbox, q["box"]):
                     cands.append((q["p"]["name"], body_bvh(q), q["box"]))
             for name, qbvh, qbox in cands:
-                if not body_bvh(b).overlap(qbvh):
-                    continue
-                inside_box = verts[np.all((verts >= np.array(qbox[0])) & (verts <= np.array(qbox[1])), axis=1)]
+                # Depth on its own, not only where surfaces cross: a body fully inside a thing crosses no surface at all.
+                pts = verts[np.all((verts >= np.array(qbox[0])) & (verts <= np.array(qbox[1])), axis=1)]
+                if len(pts) > MAX_DEPTH_SAMPLES:
+                    pts = pts[np.linspace(0, len(pts) - 1, MAX_DEPTH_SAMPLES).astype(int)]
                 deep = 0.0
-                for x in inside_box:
+                for x in pts:
                     x = Vector(x)
                     loc, _nrm, _i, dist = qbvh.find_nearest(x)
                     if loc is not None and dist > max(deep, lim["overlap"]) and inside(qbvh, x):
@@ -308,56 +342,64 @@ def main():
                     res["overlap"].append({"frame": f, "t": t, "actor": p["name"], "with": name, "depth": round(deep, 4),
                                            "depth_m": round(deep / k, 3)})
 
-            # Floor: the lowest vertices against the floor right under them.
-            floors = []
+            # Floor: the support is the highest floor in the shot under the pelvis that is not above it.
+            pel = bone_points(p, "pelvis")[0]
+            c = pel[0] if pel else Vector(((pbox[0].x + pbox[1].x) / 2, (pbox[0].y + pbox[1].y) / 2, (pbox[0].z + pbox[1].z) / 2))
+            support = None
             for o in others:
-                if role(o) == "floor":
-                    fb = obj_box(o, dg)
-                    if fb[0].x <= pbox[1].x and pbox[0].x <= fb[1].x and fb[0].y <= pbox[1].y and pbox[0].y <= fb[1].y:
-                        fv, ft = mesh_world(o, dg)
-                        if len(ft):
-                            floors.append((o.name, bvh(fv, ft)))
-            if floors:
+                if role(o) != "floor":
+                    continue
+                fb = obj_box(o, dg)
+                if not (fb[0].x <= c.x <= fb[1].x and fb[0].y <= c.y <= fb[1].y) or (cam and not in_view(scene, cam, fb)):
+                    continue
+                fv, ft = mesh_world(o, dg)
+                if not len(ft):
+                    continue
+                tree = bvh(fv, ft)
+                top = max(fb[1].z, c.z) + 0.05 * H
+                loc, _n, _i, _d = tree.ray_cast(Vector((c.x, c.y, top)), DOWN, top - fb[0].z + 0.05 * H)
+                if loc is not None and loc.z <= c.z + 0.25 * H and (support is None or loc.z > support[1]):
+                    support = (o.name, loc.z, tree, fb)
+            if support:
+                measured["floor"] += 1
+                name, fz, tree, fb = support
                 deepest = None
-                up = 0.5 * (height or 1)
-                for x in verts[np.argsort(verts[:, 2])[:60]]:
+                for x in verts[np.argsort(verts[:, 2])[:200]]:
                     x = Vector(x)
-                    for name, fb in floors:
-                        loc, _n, _i, _d = fb.ray_cast(x + Vector((0, 0, up)), Vector((0, 0, -1)), up + 1.0)
-                        if loc is not None and loc.z - x.z > lim["floor"] and (deepest is None or loc.z - x.z > deepest[1]):
-                            deepest = (name, loc.z - x.z, loc.z, x.z)
+                    if x.z >= fz - lim["floor"]:
+                        break
+                    top = fz + 0.05 * H
+                    loc, _n, _i, _d = tree.ray_cast(Vector((x.x, x.y, top)), DOWN, top - x.z + 0.05 * H)
+                    if loc is not None and abs(loc.z - fz) < 0.05 * H and loc.z - x.z > lim["floor"]:
+                        if deepest is None or loc.z - x.z > deepest:
+                            deepest = loc.z - x.z
                 if deepest:
-                    res["floor"].append({"frame": f, "t": t, "actor": p["name"], "floor": deepest[0], "below": round(deepest[1], 4),
-                                         "below_m": round(deepest[1] / k, 3), "floor_z": round(deepest[2], 4), "min_z": round(deepest[3], 4)})
+                    res["floor"].append({"frame": f, "t": t, "actor": p["name"], "floor": name, "below": round(deepest, 4),
+                                         "below_m": round(deepest / k, 3)})
 
         # Contact at the peak of each physical beat on this frame.
         for b in beats:
-            if b["kind"] not in CONTACT_KINDS or min(last, int(round(b["t"] * fps))) != f:
+            if b["kind"] not in CONTACT or fof(b["t"]) != f:
                 continue
-            rec = {"frame": f, "t": t, "kind": b["kind"], "actor": b.get("actor"), "bone": b.get("bone") or CONTACT_KINDS[b["kind"]],
-                   "target": b.get("target"), "word": b.get("word")}
+            rec = {"frame": f, "t": t, "kind": b["kind"], "actor": b.get("actor"), "bone": b["bone"], "target": b["target"], "word": b.get("word")}
             p = next((q for q in ppl if b.get("actor") in (q["name"], q["id"])), ppl[0] if len(ppl) == 1 and not b.get("actor") else None)
-            tgt = find_obj(scene, b["target"]) if b.get("target") else None
-            pts, why = bone_points(p, rec["bone"]) if p else (None, f"no person {b.get('actor')!r}")
-            if not tgt:
-                why = why or f"no object {b.get('target')!r}"
+            pts, why = bone_points(p, b["bone"]) if p else (None, "no person with that actor name")
+            kind, data, why2 = target_points(scene, b, dg) if not why else (None, None, None)
+            why = why or why2
             if why:
                 res["contact"].append({**rec, "pass": False, "why": why})
                 continue
-            tv, tp = mesh_world(tgt, dg) if tgt.type == "MESH" else (None, [])
-            if not len(tp):
-                res["contact"].append({**rec, "pass": False, "why": f"{tgt.name!r} is not a mesh with faces"})
-                continue
-            tb = bvh(tv, tp)
-            # The skin around the acting bone (within 0.15 m of it), not the bone itself: a pelvis bone sits half a hip inside the body.
             body = next((bb for bb in bodies if bb["p"] is p), None)
-            near = pts
-            if body is not None:
-                bp = np.array([tuple(x) for x in pts])
-                d2 = ((body["verts"][:, None, :] - bp[None, :, :]) ** 2).sum(-1).min(1)
-                skin = body["verts"][d2 <= (0.15 * k) ** 2]
-                near = [Vector(x) for x in skin] or pts
-            dist = min(tb.find_nearest(x)[3] for x in near)
+            near = np.array([tuple(x) for x in pts])
+            if body is not None:  # the skin around the bone, not the bone: a pelvis bone sits half a hip inside the body
+                d2 = ((body["verts"][:, None, :] - near[None, :, :]) ** 2).sum(-1).min(1)
+                skin = body["verts"][d2 <= (SKIN_M * k) ** 2]
+                near = skin if len(skin) else near
+            if kind == "mesh":
+                dist = min(data.find_nearest(Vector(x))[3] for x in near)
+            else:
+                sub = near[np.linspace(0, len(near) - 1, min(len(near), 3000)).astype(int)]
+                dist = float(np.sqrt(((sub[:, None, :] - data[None, :, :]) ** 2).sum(-1).min()))
             res["contact"].append({**rec, "pass": dist <= lim["contact"], "distance": round(dist, 4), "distance_m": round(dist / k, 3)})
 
     # The worst frame of each kind of fail: Gate B shows the reviewer a strip there.
@@ -367,28 +409,31 @@ def main():
             kk = tuple(str(r.get(x)) for x in key)
             if kk not in best or r[val] > best[kk][val]:
                 best[kk] = r
-        return [{"check": check, "what": " in ".join(kk) if kk else check, "t": r["t"], "frame": r["frame"], "size": r[val],
-                 "unit": val} for kk, r in best.items()]
+        return [{"check": check, "t": r["t"], "frame": r["frame"], "size": r[val], "unit": val} for r in best.values()]
     worst = sorted(worst_of("floor", res["floor"], ("actor", "floor"), "below_m") + worst_of("overlap", res["overlap"], ("actor", "with"), "depth_m")
-                   + worst_of("camera_obstruction", res["obstruction"], (), "rays_blocked"), key=lambda w: -w["size"])[:10]
-    worst += [{"check": "contact", "what": f"{c.get('actor')} {c['bone']} to {c.get('target')}", "t": c["t"], "frame": c["frame"],
-               "size": c.get("distance_m"), "unit": "distance_m"} for c in res["contact"] if c.get("pass") is not True][:6]
+                   + worst_of("camera_obstruction", res["obstruction"], (), "rays_blocked"), key=lambda w: -w["size"])
+    one = {}
+    for w in worst:  # one strip per check and frame: the deepest (two props at one second are one picture)
+        one.setdefault((w["check"], w["frame"]), w)
+    worst = list(one.values())[:10]
+    worst += [{"check": "contact", "t": c["t"], "frame": c["frame"], "size": c.get("distance_m"), "unit": "distance_m"}
+              for c in res["contact"] if c.get("pass") is not True][:6]
 
-    # Heads on screen for Gate B's face tiles, at the times asked.
+    # Heads on screen for Gate B's face tiles.
     heads = []
-    W, H = scene.render.resolution_x, scene.render.resolution_y
+    W, Hpx = scene.render.resolution_x, scene.render.resolution_y
     for tt in sorted(set(req.get("head_times", [])) | {w["t"] for w in worst}):
-        f = min(last, int(round(tt * fps)))
+        f = fof(tt)
         at(f)
-        for p in ppl:
+        for i, p in enumerate(ppl, 1):
             pts, _ = bone_points(p, "head")
             if not pts or not cam:
                 continue
             c = (pts[0] + pts[2]) / 2
             up = cam.matrix_world.to_3x3() @ Vector((0, 1, 0))
-            a, b2 = world_to_camera_view(scene, cam, c), world_to_camera_view(scene, cam, c + up * 0.13 * (height or 1))
-            heads.append({"t": tt, "frame": f, "actor": p["name"], "x": round(a.x * W), "y": round((1 - a.y) * H),
-                          "size": round(abs(b2.y - a.y) * H), "in_view": bool(a.z > 0 and 0 <= a.x <= 1 and 0 <= a.y <= 1)})
+            a, b2 = world_to_camera_view(scene, cam, c), world_to_camera_view(scene, cam, c + up * 0.13 * H)
+            heads.append({"t": tt, "frame": f, "person": i, "x": round(a.x * W), "y": round((1 - a.y) * Hpx),
+                          "size": round(abs(b2.y - a.y) * Hpx), "in_view": bool(a.z > 0 and 0 <= a.x <= 1 and 0 <= a.y <= 1)})
 
     # Preview frames (Gate B on a fast preview): EEVEE, few samples, half size.
     rendered = []
@@ -401,21 +446,29 @@ def main():
         scene.render.resolution_percentage = int(r.get("scale", 50))
         scene.render.image_settings.file_format = "JPEG"
         times = list(r["times"]) + [w["t"] + d for w in worst for d in (-0.25, 0.0, 0.25)]
-        for f in sorted({min(last, max(0, int(round(tt * fps)))) for tt in times}):
+        for f in sorted({fof(tt) for tt in times}):
             at(f)
             scene.render.filepath = os.path.join(r["dir"], f"f_{f:04d}.jpg")
             bpy.ops.render.render(write_still=True)
             rendered.append(f)
 
-    def check(name, fails, key="frame"):
-        bad = [x for x in fails if x.get("pass") is not True] if name == "contact" else fails
-        return {"pass": not bad, "limit": round(lim[name], 4), "limit_m": LIMITS_M[name], "fails": bad,
-                **({"checked": fails} if name == "contact" else {})}
+    why = {"obstruction": "the scene has no camera", "overlap": "no person was in the picture in any sampled frame",
+           "floor": "no person stood over a floor in the picture", "contact": "no physical beat to measure"}
 
-    out = {"version": 1, "script": req["script"], "fps": fps, "person_height": round(height, 4) if height else None,
-           "units_per_m": round(k, 4), "people": [p["name"] for p in ppl], "sampled_frames": len(frames), "notes": notes,
-           "checks": {"camera_obstruction": check("obstruction", res["obstruction"]), "overlap": check("overlap", res["overlap"]),
-                      "floor": check("floor", res["floor"]), "contact": check("contact", res["contact"])},
+    def check(name):
+        fails = [x for x in res[name] if x.get("pass") is not True]
+        n = len(res["contact"]) if name == "contact" else measured[name]
+        st = status(fails, n, why[name])
+        out = {"status": st, "pass": st == "pass", "limit": round(lim[name], 4), "limit_m": LIMITS_M[name], "measured": n, "fails": fails}
+        if st == "not_run":
+            out["why_not"] = why[name]
+        if name == "contact":
+            out["checked"] = res["contact"]
+        return out
+
+    out = {"version": 2, "fps": fps, "person_height": round(height, 4) if height else None, "units_per_m": round(k, 4),
+           "people": len(ppl), "sampled_frames": len(frames), "notes": notes,
+           "checks": {"camera_obstruction": check("obstruction"), "overlap": check("overlap"), "floor": check("floor"), "contact": check("contact")},
            "worst": worst, "heads": heads, "rendered": rendered}
     with open(req["out"], "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=1)

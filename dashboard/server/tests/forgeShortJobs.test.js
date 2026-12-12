@@ -305,7 +305,15 @@ test('with a thinker the planner runs first in its own session without Bash, its
 
 test('with a reviewer: the pipeline gates run before each round, the reviewer is blind to the builder\'s notes, a fix is re-checked, then the SAME builder session drafts', async () => {
   const gated = [];
-  const fsx = make({ gateFn: async (job, { jobDir, round }) => { gated.push({ id: job.id, round, recheck: JSON.parse(fs.readFileSync(path.join(jobDir, 'gates/recheck.json'), 'utf8')) }); } });
+  // the stub gate writes the round's real artifacts (as gates.py does); "gatefail" in a sentence makes every attempt fail, "gateonce" the first
+  const gateFn = async (job, { jobDir, round }) => {
+    const dir = path.join(jobDir, `gates/r${round}`);
+    gated.push({ id: job.id, round, recheck: JSON.parse(fs.readFileSync(path.join(dir, 'recheck.json'), 'utf8')) });
+    if (/gatefail/.test(job.id) || (/gateonce/.test(job.id) && gated.filter((g) => g.id === job.id).length === 1)) throw new Error('blender crashed');
+    fs.writeFileSync(path.join(dir, 'gates.json'), JSON.stringify({ round, mode: 'final', strips: [{ name: 'S00' }, { name: 'L99' }] }));
+    fs.writeFileSync(path.join(dir, 'REVIEW-INPUT.md'), '# Review input');
+  };
+  const fsx = make({ gateFn });
   assert.throws(() => fsx.create({ sentence: 'x', reviewer: 'gpt' }), /Unknown reviewer/);
   assert.throws(() => fsx.create({ sentence: 'x', model: 'opus', reviewer: 'opus' }), /different model/);
   const job = fsx.create({ sentence: 'fixme palm eyes', model: 'sonnet', reviewer: 'auto' });
@@ -317,14 +325,21 @@ test('with a reviewer: the pipeline gates run before each round, the reviewer is
   assert.equal(review.argv[review.argv.indexOf('--model') + 1], 'opus');
   assert.equal(review.argv[review.argv.indexOf('--tools') + 1], 'Read,Write,Glob,Grep');
   assert.notEqual(review.argv[review.argv.indexOf('--session-id') + 1], build.argv[build.argv.indexOf('--session-id') + 1]);
-  assert.match(review.prompt, /gates\/REVIEW-INPUT\.md/); assert.match(review.prompt, /Do NOT read MAKING-OF\.md/); assert.doesNotMatch(review.prompt, /open_0\.jpg/);
+  assert.match(review.prompt, /gates\/r1\/REVIEW-INPUT\.md/); assert.match(review.prompt, /Nothing else in the job folder/); assert.doesNotMatch(review.prompt, /MAKING-OF|beats\.json|build_and_render/); assert.doesNotMatch(review.prompt, /open_0\.jpg/);
   // the fence refuses the builder's own account to a reviewer, and the builder's own fence is not blind
-  const { decide } = await import('../forgeShort/guard.js');
+  const { decide, buildPolicy } = await import('../forgeShort/guard.js');
   const builderFence = JSON.parse(fs.readFileSync(path.join(fsx.queueDir, `${job.id}.policy.json`), 'utf8'));
-  assert.deepEqual(builderFence.blind, []);
-  const asReviewer = { ...builderFence, blind: ['MAKING-OF.md', 'beats.json', 'src'].map((f) => `${builderFence.jobDir}/${f}`.toLowerCase()) };
-  assert.match(decide({ tool_name: 'Read', tool_input: { file_path: path.join(jobsDir, job.id, 'MAKING-OF.md') } }, asReviewer), /builder's own account/);
-  assert.equal(decide({ tool_name: 'Read', tool_input: { file_path: path.join(jobsDir, job.id, 'gates', 'REVIEW-INPUT.md') } }, asReviewer), null);
+  assert.equal(builderFence.reviewRead, null);
+  assert.equal(decide({ tool_name: 'Read', tool_input: { file_path: path.join(jobsDir, job.id, 'MAKING-OF.md') } }, builderFence), null);
+  // the real review allowlist: this round's evidence and the narration only; another round's folder, the frames and the scripts are refused
+  const { reviewReadable } = await import('../forgeShort/cli.js');
+  const fenceOf = (failed) => buildPolicy({ jobId: job.id, draftId: job.draftId, jobDir: path.join(jobsDir, job.id), repoRoot: base, sessionId: 's', reviewRead: reviewReadable(2, failed).map((f) => path.join(jobsDir, job.id, f)) });
+  const asR2 = fenceOf(false);
+  const read = (...f) => decide({ tool_name: 'Read', tool_input: { file_path: path.join(jobsDir, job.id, ...f) } }, asR2);
+  assert.equal(read('gates', 'r2', 'strips', 'S01.jpg'), null); assert.equal(read('voice', 'timing.json'), null);
+  for (const f of [['MAKING-OF.md'], ['gates', 'r1', 'gates.json'], ['frames', 'f_0001.jpg'], ['src', 'build_and_render.py'], ['beats.json'], ['test1', 'sheet_a.jpg']]) assert.match(read(...f), /not part of the review's evidence/);
+  assert.match(decide({ tool_name: 'Grep', tool_input: { pattern: 'x', path: path.join(jobsDir, job.id) } }, asR2), /not part of the review's evidence/);
+  assert.equal(decide({ tool_name: 'Read', tool_input: { file_path: path.join(jobsDir, job.id, 'frames', 'f_0001.jpg') } }, fenceOf(true)), null); // gates failed: raw frames allowed
   // round 1 asked for a fix: the builder fixes in its own session and stops; round 2 re-checks that second; the last finish drafts
   assert.equal(finish.argv[finish.argv.indexOf('--resume') + 1], build.argv[build.argv.indexOf('--session-id') + 1]);
   assert.equal(finish.argv[finish.argv.indexOf('--model') + 1], 'sonnet');
@@ -333,6 +348,7 @@ test('with a reviewer: the pipeline gates run before each round, the reviewer is
   assert.match(recheck.prompt, /review round 2/); assert.match(recheck.prompt, /Re-check[\s\S]*At 0 to 1: The figure is small\./);
   assert.match(last.prompt, /Verdict: pass/); assert.match(last.prompt, /last review round/);
   assert.deepEqual(gated.filter((g) => g.id === job.id).map((g) => [g.round, g.recheck.length]), [[1, 0], [2, 1]]);
+  assert.ok(fs.existsSync(path.join(jobsDir, job.id, 'review', 'review-r1.json')) && fs.existsSync(path.join(jobsDir, job.id, 'review', 'review-r2.json')));
   const done = fsx.get(job.id);
   assert.equal(done.review.verdict, 'pass'); assert.equal(done.review.round, 2); assert.equal(done.draftExists, true);
   assert.equal(fsx._jobs.get(job.id).reviews[0].fixes.length, 1);
@@ -344,6 +360,26 @@ test('with a reviewer: the pipeline gates run before each round, the reviewer is
   const bare = fsx.create({ sentence: 'noverdict magnet', reviewer: 'auto' });
   await until(() => state(fsx, bare.id) === 'done');
   assert.match(fsx.get(bare.id).warnings.join(' '), /without a readable verdict/);
+  // round 2 writes no verdict: round 1's file is never read again (no stale pass, no stale fix)
+  const stale = fsx.create({ sentence: 'stale moon', reviewer: 'auto' });
+  await until(() => state(fsx, stale.id) === 'done');
+  assert.equal(fsx.get(stale.id).review.round, 2); assert.equal(fsx.get(stale.id).review.verdict, 'pass'); assert.equal(fsx.get(stale.id).review.fixes.length, 0);
+  assert.match(fsx.get(stale.id).warnings.join(' '), /Review round 2 ended without a readable verdict/);
+  // a pass that describes no strip is asked once more, then goes on with a loud warning
+  const blind = fsx.create({ sentence: 'blindpass sun', reviewer: 'auto' });
+  await until(() => state(fsx, blind.id) === 'done');
+  assert.equal(calls(blind.id).filter((c) => /as the REVIEWER/.test(c.prompt)).length, 2);
+  assert.match(fsx.get(blind.id).warnings.join(' '), /PASSED WITHOUT DESCRIBING strips S00, L99/);
+  // a gate that fails once is tried again and the round counts as gated only then; one that always fails: the reviewer is told, the job warns
+  const once = fsx.create({ sentence: 'gateonce rain', reviewer: 'auto' });
+  await until(() => state(fsx, once.id) === 'done');
+  assert.deepEqual(gated.filter((g) => g.id === once.id).map((g) => g.round), [1, 1]); assert.equal(fsx.get(once.id).review.gatesFailed, false);
+  assert.doesNotMatch(calls(once.id)[1].prompt, /GATES DID NOT RUN/);
+  const failing = fsx.create({ sentence: 'gatefail snow', reviewer: 'auto' });
+  await until(() => state(fsx, failing.id) === 'done');
+  assert.deepEqual(gated.filter((g) => g.id === failing.id).map((g) => g.round), [1, 1]);
+  assert.match(calls(failing.id)[1].prompt, /GATES DID NOT RUN/); assert.match(fsx.get(failing.id).warnings.join(' '), /GATES DID NOT RUN for review round 1 \(blender crashed\)/);
+  assert.equal(fsx.get(failing.id).review.gatesFailed, true);
   // a builder that drafts anyway is not reviewed, and the job says so; without a reviewer nothing changes
   const eager = fsx.create({ sentence: 'eager one', reviewer: 'auto' });
   await until(() => state(fsx, eager.id) === 'done');
@@ -351,6 +387,29 @@ test('with a reviewer: the pipeline gates run before each round, the reviewer is
   const plain = fsx.create({ sentence: 'plain one' });
   await until(() => state(fsx, plain.id) === 'done');
   assert.equal(calls(plain.id).length, 1); assert.doesNotMatch(calls(plain.id)[0].prompt, /Do NOT run to_draft/);
+});
+
+test('a gate that runs too long is stopped and waited for before anything else uses the slot; the retry then gates the round', async () => {
+  const log = [];
+  const gateFn = (job, { jobDir, round, signal, onPid }) => new Promise((resolve, reject) => {
+    const n = log.filter((l) => l[0] === 'start').length + 1;
+    log.push(['start', n, Date.now()]); onPid(process.pid);
+    if (n > 1) {
+      fs.writeFileSync(path.join(jobDir, `gates/r${round}/gates.json`), JSON.stringify({ round, mode: 'final', strips: [{ name: 'S00' }] }));
+      fs.writeFileSync(path.join(jobDir, `gates/r${round}/REVIEW-INPUT.md`), '# Review input');
+      return resolve();
+    }
+    // the first attempt hangs; on the abort its process takes a moment to die (as a killed Blender does)
+    signal.addEventListener('abort', () => setTimeout(() => { log.push(['settled', n, Date.now()]); reject(signal.reason); }, 120));
+  });
+  const fsx = make({ gateFn, gateMs: 60 });
+  const job = fsx.create({ sentence: 'hang once', reviewer: 'auto' });
+  await until(() => state(fsx, job.id) === 'done');
+  const [first, settled, second] = log;
+  assert.deepEqual([first[0], settled[0], second[0]], ['start', 'settled', 'start']);
+  assert.ok(second[2] >= settled[2]);                                  // never two gate processes for one job, never a freed slot under a live one
+  assert.match(fsx.get(job.id).warnings.join(' '), /attempt 1 failed \(took longer than/);
+  assert.equal(fsx.get(job.id).review.gatesFailed, false); assert.equal(fsx._jobs.get(job.id).pid, undefined);
 });
 
 test('the trending scan runs once before the planner, holds the one running slot, and a failure only leaves a warning', async () => {
