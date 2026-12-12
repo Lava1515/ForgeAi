@@ -194,15 +194,22 @@ def parse_seconds(text):
     return min(nums[:2]), max(nums[:2])
 
 
+FLOW_TIMES = (3.0, 4.5, 6.0, 7.5, 9.0)
+
+
 def strip_plan(duration, beats, recheck=(), end=None):
-    """Every strip the reviewer gets, in order: the opening, one per beat, the re-checks, the loop pair.
+    """Every strip the reviewer gets, in order: the opening, one per beat, the flow strips, the re-checks, the loop pair.
     -> (strips, problems). Each strip: {"name", "label", "times", "peak", "beat"}. Times are clamped into the video."""
     end = duration if end is None else end
     last = max(0.0, round(end - 1.0 / FPS, 3))
     clamp = lambda t: round(min(max(t, 0.0), last), 3)
-    out = [{"name": "S00", "label": "opening", "times": [0.0, 0.5, 1.0], "peak": 0.0, "beat": None}]
+    # The opening is shown with no narration line: the reviewer names what is strange in it from the picture alone (owner, 2026-12-12).
+    out = [{"name": "S00", "label": "opening (no line given: say what is strange in it)", "times": [0.0, 0.5, 1.0], "peak": 0.0, "beat": None}]
     for i, b in enumerate(beats, 1):
         out.append({"name": f"S{i:02d}", "label": "spoken action", "times": [clamp(b["t"] + d) for d in STRIP_OFFSETS], "peak": clamp(b["t"]), "beat": b})
+    # Flow strips through the seconds viewers leave in: what is new against the strip before, and is what the voice names in the picture.
+    for i, t in enumerate((x for x in FLOW_TIMES if x < last), 1):
+        out.append({"name": f"W{i:02d}", "label": "flow: what is new since the strip before", "times": [clamp(t + d) for d in STRIP_OFFSETS], "peak": clamp(t), "beat": None})
     problems = []
     for j, f in enumerate(recheck, 1):
         span = parse_seconds(f.get("second", "")) if isinstance(f, dict) else None
@@ -463,7 +470,7 @@ def main(argv=None):
         if not all(fof(t) in frame_path for t in s["times"]):
             lost += 1
             continue
-        sen = sentence_of(timing, s["peak"]) if s["name"] != "L99" else None
+        sen = sentence_of(timing, s["peak"]) if s["name"] not in ("L99", "S00") else None
         path, tiles = compose(s, frame_path, fof, heads, sen["text"] if sen else "", strips_dir)
         listed.append({**{k: s[k] for k in ("name", "label", "times", "peak")}, "file": path, "faces": tiles, "line": sen["text"] if sen else ""})
     if lost:

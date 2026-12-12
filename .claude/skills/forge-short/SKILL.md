@@ -295,7 +295,7 @@ reviewer still decides whether a measured fault is visible or intended (a planne
   script, the overlay, the sound), then give exactly the same command again, as often as it takes. Do not change the
   command to get around it, do not render on the processor instead, and never stop a process that is not yours. Keep
   each Blender command to what you need now: the other video waits for as long as yours runs.
-- 1080x1920, 30 fps, 16 samples. EEVEE ray tracing only when the card is free (it cost 2.3 s a frame alone and up to
+- 1080x1920, 30 fps, 16 samples (64 when the scene has haze or fog: 16 draws a dot grid on the people). EEVEE ray tracing only when the card is free (it cost 2.3 s a frame alone and up to
   70 s a frame on a shared card; off is 0.5 to 1.5 s).
 - Render each range as ONE animation, the way `example-bees/build_and_render.py` ends: `pose(t)` in a
   `frame_change_pre` handler, then `bpy.ops.render.render(animation=True)`, `use_overwrite = False` so a stopped
