@@ -88,25 +88,27 @@ before. The rules marked (2026-11-26) come from that study.
    prefer an idea without one; rule 3 still decides the counter for the idea you choose. Write the names for the
    last four and for yours in plan/PLAN.md (in MAKING-OF.md when there is no plan).
    **After a hit, five more of its family (owner, 2026-12-12).** In `data/trends/channel_<channel>.json` a video
-   that is 72 hours old and has Analytics carries `watch_check`; its `clears` is true when `stayed_percent` was 50
-   or more, `retention_percent` 76 or more and `kept_mid_percent` 75 or more (the share of the viewers at 3.5 s who
-   are still watching at 9.5 s) on the day the verdict was given (`at`); the verdict is given once and does not
-   change when the numbers move later. A hit is a video with `clears` true that was published on or after 2026-12-12
-   (the owner's start: older hits do not count). Each hit gets five follow-ups, and one hit is finished before the
-   next begins: take the oldest hit that has fewer than five. A follow-up comes from the hit's family: the same
-   direct effect (the second name above), with another trigger, another body part, another place and another kind
-   of ending each time, and no transition line ("At first, it's kind of amazing.", "And there's a worse problem.")
-   that one of the last four drafts already used. For a follow-up nothing in "Not the same kind of change twice
-   running" above applies: neither the preference for an idea that differs from each of the last two, nor the one
-   against a rising amount when three of the last four have one. "No template" still does: the same family is
-   not the same script. Write `Streak: <the hit's title>, video <n> of 5` as its own line in plan/PLAN.md (in
-   MAKING-OF.md when there is no plan). To count the earlier ones, look for that line with the same title in
-   `output/agent-jobs/fs-*/plan/PLAN.md` and `output/agent-jobs/fs-*/MAKING-OF.md`, and count a job when it ended
-   as a draft (`output/drafts/cb-hm-<the job's name without "fs-">` exists) or when that file is less than six
-   hours old (the job is still being made; two jobs can run at once). An older job without a draft was dropped
-   and is not a follow-up. A topic the request or a plan gives still wins, and without a hit this paragraph changes nothing.
-   Why (a small sample): three of the six ForgeIf videos that followed the bones video of 2026-12-01 passed 5,000
-   views (every touch, every breath, the hair).
+   gets `watch_check` from the first scan, at 72 hours or later, that reads all three of its numbers. Its `clears`
+   is true when on that day (`at`) `stayed_percent` was 50 or more, `retention_percent` 76 or more and
+   `kept_mid_percent` 75 or more (the share of the viewers at 3.5 s who are still watching at 9.5 s). The verdict
+   is given once and does not change when the numbers move later. A hit is a video with `clears` true that was
+   published on or after 2026-12-12 (the owner's start: older hits do not count). Each hit gets five follow-ups,
+   and one hit is finished before the next begins: take the oldest hit that has fewer than five. A follow-up
+   comes from the hit's family: the same direct effect (the second name above), with another trigger, another
+   body part, another place and another kind of ending each time, and no transition line ("At first, it's kind of
+   amazing.", "And there's a worse problem.") that one of the last four drafts already used. For a follow-up
+   nothing in "Not the same kind of change twice running" above applies: not the preference for an idea that
+   differs from each of the last two (the owner's words), and so not the one against a rising amount when three
+   of the last four have one either (a hit whose change is a rising amount could have no follow-ups otherwise).
+   "No template" still does: the same family is not the same script. Write
+   `Streak: <the hit's title>, video <n> of 5` as its own line in plan/PLAN.md (in MAKING-OF.md when there is no
+   plan). To count the earlier ones, look for that line with the same title in
+   `output/agent-jobs/fs-*/plan/PLAN.md` and `output/agent-jobs/fs-*/MAKING-OF.md`. Count a job when it ended as a
+   draft (`output/drafts/cb-hm-<the job's name without "fs-">` exists), or when the PLAN.md or MAKING-OF.md that
+   holds the line is less than six hours old (the job is still being made; two jobs can run at once). An older
+   job without a draft was dropped and is not a follow-up. A topic the request or a plan gives still wins, and
+   without a hit this paragraph changes nothing. Why (a small sample): three of the six ForgeIf videos that
+   followed the bones video of 2026-12-01 passed 5,000 views (every touch, every breath, the hair).
 3. A counter only where one fits (2026-11-25): when the idea has a quantity that climbs (your weight, the metal on you,
    your height), show it; otherwise leave it out. Never pick or bend an idea just to have a counter.
 4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start. It never

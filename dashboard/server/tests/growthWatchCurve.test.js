@@ -15,6 +15,7 @@ test('kept_mid_percent compares 9.5 s with 3.5 s by the video length', () => {
   assert.deepEqual(n.watch_curve.slice(0, 3), [1.5, 1.4, 1.3]);
   assert.equal(n.watch_curve.length, 10);
   assert.equal(curveNumbers(points, 10).kept_mid_percent, null);   // too short to have a 9.5 s point that means anything
+  assert.deepEqual(curveNumbers(points, 0), {});                   // length not known: nothing is saved, so it is asked for again
   assert.deepEqual(curveNumbers(points.slice(0, 50), 30), {});     // YouTube gave a partial curve: no numbers
   assert.deepEqual(curveNumbers(points.map((p, i) => (i === 40 ? NaN : p)), 30), {});   // a broken sample: no numbers, so no verdict
   assert.deepEqual(curveNumbers(points.map((p, i) => (i === 40 ? null : p)), 30), {});  // null is how YouTube sends a missing sample
@@ -27,6 +28,7 @@ test('the verdict waits for 72 hours and for all three numbers', () => {
   assert.equal(watchCheck({ ...v, published_at: new Date(now - 70 * H).toISOString() }, now), null);
   assert.equal(watchCheck({ ...v, kept_mid_percent: null }, now), null);
   assert.equal(watchCheck({ ...v, kept_mid_percent: NaN }, now), null);
+  assert.equal(watchCheck({ ...v, stayed_percent: 0 }, now), null);   // YouTube sent no engaged views: not a failed video
 });
 
 test('an old video keeps its saved curve and is not asked for again; a failed request loses nothing', async () => {
@@ -42,7 +44,7 @@ test('an old video keeps its saved curve and is not asked for again; a failed re
   const out = attachAnalytics([old, young], byId, previous, now);
   assert.equal(out[0].kept_mid_percent, 70);
   assert.equal(out[1].kept_mid_percent, 66);
-  assert.deepEqual(out[1].watch_check, { stayed: true, watched: true, kept: false, clears: false, at: '2026-12-20' });
+  assert.equal(out[1].watch_check, undefined);   // the curve is from an earlier scan: no first verdict on it
   // A fresh curve with nobody left at 3.5 s has no midpoint: the old midpoint must not ride along with the new curve.
   const mixed = attachAnalytics([young], { young: { ...row, watch_curve: [0.9], kept_mid_percent: null } }, [{ ...young, watch_curve: [1.1], kept_mid_percent: 90 }], now);
   assert.deepEqual(mixed[0].watch_curve, [0.9]);
@@ -65,4 +67,7 @@ test('the verdict is given once and kept, whatever the numbers do later', () => 
   const later = attachAnalytics([v], { v: { ...good, retention_percent: 60 } }, first, now + 5 * 24 * H);
   assert.equal(later[0].retention_percent, 60);
   assert.deepEqual(later[0].watch_check, first[0].watch_check);
+  assert.deepEqual(attachAnalytics([v], {}, first, now + 6 * 24 * H)[0].watch_check, first[0].watch_check);   // no Analytics row this time
+  // A video never judged gets no first verdict from saved numbers alone.
+  assert.equal(attachAnalytics([v], {}, [{ ...v, ...good }], now)[0].watch_check, undefined);
 });

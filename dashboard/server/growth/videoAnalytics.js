@@ -56,7 +56,8 @@ export async function fetchVideoAnalytics(bearer, { fetchFn = fetch, now = Date.
  * push the start above 1). watch_curve is every tenth point; kept_mid_percent compares 9.5 s with 3.5 s.
  */
 export function curveNumbers(points, durationS) {
-  if (!Array.isArray(points) || points.length !== 100 || !points.every(Number.isFinite)) return {};   // a partial or broken curve gives no numbers
+  // A partial or broken curve, or a video whose length is not known, gives no numbers (and is asked for again).
+  if (!(durationS > 0) || !Array.isArray(points) || points.length !== 100 || !points.every(Number.isFinite)) return {};
   const at = (sec) => points[Math.min(99, Math.max(0, Math.round((sec / durationS) * 100) - 1))];
   const from = durationS >= 12 ? at(3.5) : 0;
   return {
@@ -69,7 +70,8 @@ export function curveNumbers(points, durationS) {
 export function watchCheck(video, now = Date.now()) {
   const age = now - Date.parse(video?.published_at);
   const n = [video?.stayed_percent, video?.retention_percent, video?.kept_mid_percent];
-  if (!(age >= 72 * 3600 * 1000) || !n.every(Number.isFinite)) return null;
+  // A zero stay or watch share on a video with views is a number YouTube did not send, not a real zero.
+  if (!(age >= 72 * 3600 * 1000) || !n.every(Number.isFinite) || n[0] <= 0 || n[1] <= 0) return null;
   const check = { stayed: n[0] >= WATCH_LINES.stayed, watched: n[1] >= WATCH_LINES.watched, kept: n[2] >= WATCH_LINES.kept };
   return { ...check, clears: check.stayed && check.watched && check.kept, at: new Date(now).toISOString().slice(0, 10) };
 }
@@ -113,9 +115,12 @@ export function attachAnalytics(videos, byId, previousVideos = [], now = Date.no
     const curveSrc = src.watch_curve !== undefined ? src : old;   // the curve and its midpoint come from one scan, never mixed
     if (curveSrc?.watch_curve !== undefined) for (const f of CURVE_FIELDS) add[f] = curveSrc[f] ?? null;
     const out = { ...v, ...add };
-    // The verdict is given once, on the first scan at 72 hours or later that has all three numbers, and then kept:
-    // the numbers keep moving, and a video must not become or stop being a hit in the middle of its follow-ups.
-    const check = old?.watch_check ?? watchCheck(out, now);
+    // The verdict is given once and then kept: the numbers keep moving, and a video must not become or stop being a
+    // hit in the middle of its follow-ups. It is given only by a scan that read both the plain numbers and the curve
+    // itself, at 72 hours or later, so it never rests on numbers saved by an earlier scan.
+    // ponytail: two scans of one channel at the same moment can each write the file; the later one wins, and at
+    // worst a first verdict is given again by the next scan. Add a per-channel lock if scans ever overlap for real.
+    const check = old?.watch_check ?? (src === fresh && fresh.watch_curve !== undefined ? watchCheck(out, now) : null);
     return check ? { ...out, watch_check: check } : out;
   });
 }
