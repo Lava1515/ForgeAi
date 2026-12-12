@@ -303,26 +303,40 @@ test('with a thinker the planner runs first in its own session without Bash, its
   assert.doesNotMatch(calls(bare.id)[1].prompt, /plan\/PLAN\.md/); assert.match(fsx.get(bare.id).warnings.join(' '), /without a readable plan/);
 });
 
-test('with a reviewer the builder stops at the finished video, another model reviews it read-only, then the SAME builder session fixes and drafts', async () => {
-  const fsx = make();
+test('with a reviewer: the pipeline gates run before each round, the reviewer is blind to the builder\'s notes, a fix is re-checked, then the SAME builder session drafts', async () => {
+  const gated = [];
+  const fsx = make({ gateFn: async (job, { jobDir, round }) => { gated.push({ id: job.id, round, recheck: JSON.parse(fs.readFileSync(path.join(jobDir, 'gates/recheck.json'), 'utf8')) }); } });
   assert.throws(() => fsx.create({ sentence: 'x', reviewer: 'gpt' }), /Unknown reviewer/);
   assert.throws(() => fsx.create({ sentence: 'x', model: 'opus', reviewer: 'opus' }), /different model/);
   const job = fsx.create({ sentence: 'fixme palm eyes', model: 'sonnet', reviewer: 'auto' });
   assert.equal(job.options.reviewer, 'opus');
   await until(() => state(fsx, job.id) === 'done');
-  const [build, review, finish] = calls(job.id);
-  assert.equal(calls(job.id).length, 3);
-  assert.match(build.prompt, /Do NOT run to_draft\.py yet/);
+  const [build, review, finish, recheck, last] = calls(job.id);
+  assert.equal(calls(job.id).length, 5);
+  assert.match(build.prompt, /Do NOT run to_draft\.py yet/); assert.match(build.prompt, /beats\.json/);
   assert.equal(review.argv[review.argv.indexOf('--model') + 1], 'opus');
   assert.equal(review.argv[review.argv.indexOf('--tools') + 1], 'Read,Write,Glob,Grep');
   assert.notEqual(review.argv[review.argv.indexOf('--session-id') + 1], build.argv[build.argv.indexOf('--session-id') + 1]);
+  assert.match(review.prompt, /gates\/REVIEW-INPUT\.md/); assert.match(review.prompt, /Do NOT read MAKING-OF\.md/); assert.doesNotMatch(review.prompt, /open_0\.jpg/);
+  // the fence refuses the builder's own account to a reviewer, and the builder's own fence is not blind
+  const { decide } = await import('../forgeShort/guard.js');
+  const builderFence = JSON.parse(fs.readFileSync(path.join(fsx.queueDir, `${job.id}.policy.json`), 'utf8'));
+  assert.deepEqual(builderFence.blind, []);
+  const asReviewer = { ...builderFence, blind: ['MAKING-OF.md', 'beats.json', 'src'].map((f) => `${builderFence.jobDir}/${f}`.toLowerCase()) };
+  assert.match(decide({ tool_name: 'Read', tool_input: { file_path: path.join(jobsDir, job.id, 'MAKING-OF.md') } }, asReviewer), /builder's own account/);
+  assert.equal(decide({ tool_name: 'Read', tool_input: { file_path: path.join(jobsDir, job.id, 'gates', 'REVIEW-INPUT.md') } }, asReviewer), null);
+  // round 1 asked for a fix: the builder fixes in its own session and stops; round 2 re-checks that second; the last finish drafts
   assert.equal(finish.argv[finish.argv.indexOf('--resume') + 1], build.argv[build.argv.indexOf('--session-id') + 1]);
   assert.equal(finish.argv[finish.argv.indexOf('--model') + 1], 'sonnet');
-  assert.match(finish.prompt, /Verdict: fix/); assert.match(finish.prompt, /Move the camera closer in shot 1/);
+  assert.match(finish.prompt, /Verdict: fix/); assert.match(finish.prompt, /Move the camera closer in shot 1/); assert.match(finish.prompt, /STOP before to_draft\.py/);
   assert.doesNotMatch(finish.prompt, /9: x/); // a fix that names no change is dropped
+  assert.match(recheck.prompt, /review round 2/); assert.match(recheck.prompt, /Re-check[\s\S]*At 0 to 1: The figure is small\./);
+  assert.match(last.prompt, /Verdict: pass/); assert.match(last.prompt, /last review round/);
+  assert.deepEqual(gated.filter((g) => g.id === job.id).map((g) => [g.round, g.recheck.length]), [[1, 0], [2, 1]]);
   const done = fsx.get(job.id);
-  assert.equal(done.review.verdict, 'fix'); assert.equal(done.review.fixes.length, 1); assert.equal(done.draftExists, true);
-  assert.equal(fs.readFileSync(path.join(jobsDir, job.id, 'fixed.txt'), 'utf8'), 'fixed');
+  assert.equal(done.review.verdict, 'pass'); assert.equal(done.review.round, 2); assert.equal(done.draftExists, true);
+  assert.equal(fsx._jobs.get(job.id).reviews[0].fixes.length, 1);
+  assert.equal(fs.readFileSync(path.join(jobsDir, job.id, 'fixed.txt'), 'utf8'), 'passed');
   // a pass changes nothing and still drafts; a reviewer that leaves no verdict does not stop the video
   const ok = fsx.create({ sentence: 'steel bones', reviewer: 'fable' });
   await until(() => state(fsx, ok.id) === 'done');

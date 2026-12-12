@@ -242,6 +242,35 @@ this folder through `tools/sfx.py` (host python; read its top comment), the way 
    would watch it twice. Write both score rounds down.
 3. Load `codebuilt-look-review` before the final render.
 
+### Beats for the review (2026-12-12)
+
+When a reviewer is set, the pipeline checks your scene itself before each review round
+(`blender_worker/codebuilt/gates.py`, run by the dashboard, not by you). It loads `src/build_and_render.py` with
+rendering switched off and calls your `pose(t)` every 10 frames, so keep the script's `--out`, `--frames` and `--scale`
+arguments and `pose(t)` working, and keep `pose(t)` the only thing that moves the scene. It measures: a mesh
+covering the lens, a body inside a solid thing or another body (deeper than 2 cm for a 1.75 m person), a body under
+the floor, a hand or the hips that miss what they touch, and "goes black" that is not under 5% brightness for 0.3 s.
+Then it cuts strips of three frames around every spoken action for a reviewer who never sees your notes.
+
+Write `beats.json` in the job folder: one entry for every physical action the narration names, every "goes black"
+and every fall.
+```json
+{"beats": [{"word": "pushes", "time": 12.4, "kind": "push", "actor": "you", "bone": "hand_r", "target": "door"}]}
+```
+- `word`: the spoken word, as in `voice/timing.json`. `time`: the second the action peaks on screen, between 0.5 s
+  before that word and 1.5 s after it. A beat whose word is not spoken there is refused.
+- `kind`: `push grab touch hit hold lean sit lie` (the touch is measured), or `blackout fall react other`.
+- `actor`: the person's root name (what `library.model(..., name=)` returned); may be left out with one person.
+- `bone`: `hand_l hand_r foot_l foot_r pelvis head`, or a bone of the rig (default `hand_r`; `pelvis` for sit and lie).
+- `target`: the object's name. At `time` the skin around that bone must be within 12 cm of it.
+
+What counts as what: every visible mesh is solid, except one named with floor, ground, terrain, street, road,
+pavement or sidewalk (a floor: nothing may go under its top), haze, fog, mist, volume, backdrop, sky, smoke, dust,
+spark, glow, beam, rain, snow or particle (ignored), and volume-only materials (ignored). Name things for what they
+are, and set the custom property `forge_gate` to `"floor"`, `"solid"` or `"ignore"` when the name does not say it:
+for example `"ignore"` on a blanket or a cloth that the body really lies under. Parked sets need nothing: only what
+the camera sees is checked.
+
 ## 9. Render and encode
 
 - Check the card first: `nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader`. Above about 7 GB

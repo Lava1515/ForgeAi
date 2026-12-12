@@ -44,12 +44,14 @@ if (/as the PLANNER/.test(prompt)) {
 if (/as the REVIEWER/.test(prompt)) {
   const asked = fs.existsSync(path.join(cwd, 'sentence.txt')) ? fs.readFileSync(path.join(cwd, 'sentence.txt'), 'utf8') : '';
   await sleep(step);
-  if (!/noverdict/.test(asked)) write('review/review.json', JSON.stringify(/fixme/.test(asked) ? { verdict: 'fix', first_second: 'a far figure', weakest_second: '9 s', fixes: [{ second: '0 to 1', problem: 'The figure is small.', change: 'Move the camera closer in shot 1.' }, { second: '9', problem: 'x' }] } : { verdict: 'pass', first_second: 'an eye in a palm', weakest_second: '14 s', fixes: [] }));
+  // "fixme" asks for its fix in round 1 only; the re-check in round 2 passes it.
+  if (!/noverdict/.test(asked)) write('review/review.json', JSON.stringify(/fixme/.test(asked) && /review round 1 /.test(prompt) ? { verdict: 'fix', first_second: 'a far figure', weakest_second: '9 s', fixes: [{ second: '0 to 1', problem: 'The figure is small.', change: 'Move the camera closer in shot 1.' }, { second: '9', problem: 'x' }] } : { verdict: 'pass', first_second: 'an eye in a palm', weakest_second: '14 s', fixes: [] }));
   done('Verdict written.');
 }
 // The builder reopened after the review: it makes the draft (and nothing is built again).
 if (/The reviewer \(/.test(prompt)) {
   await sleep(step); write('fixed.txt', /Verdict: fix/.test(prompt) ? 'fixed' : 'passed');
+  if (/STOP before to_draft\.py/.test(prompt)) done('Fixed; ready for another look.'); // another review round follows
   fs.mkdirSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`), { recursive: true }); fs.writeFileSync(path.join(process.env.FORGEAI_DRAFTS_DIR, `cb-${draftId}`, 'metadata.json'), '{}');
   done(`Draft cb-${draftId}. Reviewed.`);
 }
