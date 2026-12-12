@@ -323,7 +323,9 @@ export async function scanChannel(channelOrReq = null) {
     catch (err) { console.warn(`Channel scan: watch numbers for ${targetChannel.name || channelId} not read: ${err.message}`); }
   }
   if (!report.analytics_scanned_at && cached?.analytics_scanned_at) report.analytics_scanned_at = cached.analytics_scanned_at;
-  report.videos = attachAnalytics(report.videos, watchNumbers, cached?.videos);
+  // The saved scan is read again here and nothing below waits, so a scan that ran at the same time (the button and
+  // the timer) cannot lose a verdict or a curve the other one has just saved.
+  report.videos = attachAnalytics(report.videos, watchNumbers, (readCachedChannel(targetChannel) || cached)?.videos);
 
   const cacheFile = getChannelCacheFile(channelId);
   fs.mkdirSync(path.dirname(cacheFile), { recursive: true });

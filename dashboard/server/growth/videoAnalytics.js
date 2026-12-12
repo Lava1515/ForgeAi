@@ -78,13 +78,15 @@ export function watchCheck(video, now = Date.now()) {
 
 /**
  * Adds the curve numbers to byId (the result of fetchVideoAnalytics), one request per video: only for videos with
- * enough views whose saved curve was read before the video was 7 days old (or that have none). Never throws; a video
- * whose request fails keeps the curve of the previous scan and is asked again on the next one.
+ * enough views whose saved curve was read before the video was 7 days old (or that have none), or that still wait
+ * for their verdict. Never throws; a video whose request fails keeps the curve of the previous scan and is asked
+ * again on the next one.
  */
 export async function addWatchCurves(bearer, byId, videos, previousVideos = [], { fetchFn = fetch, now = Date.now() } = {}) {
   const before = new Map((Array.isArray(previousVideos) ? previousVideos : []).map((v) => [v?.video_id, v]));
-  const need = (Array.isArray(videos) ? videos : []).filter((v) => byId?.[v.video_id]?.retention_percent != null
-    && !(before.get(v.video_id)?.watch_curve_day >= CURVE_REFRESH_DAYS));
+  // Done: a final curve, and the verdict given (a video too short for a midpoint never gets one).
+  const done = (o) => o?.watch_curve_day >= CURVE_REFRESH_DAYS && (o.watch_check != null || o.kept_mid_percent == null);
+  const need = (Array.isArray(videos) ? videos : []).filter((v) => byId?.[v.video_id]?.retention_percent != null && !done(before.get(v.video_id)));
   const one = async (v) => {
     try {
       const params = new URLSearchParams({
@@ -118,8 +120,6 @@ export function attachAnalytics(videos, byId, previousVideos = [], now = Date.no
     // The verdict is given once and then kept: the numbers keep moving, and a video must not become or stop being a
     // hit in the middle of its follow-ups. It is given only by a scan that read both the plain numbers and the curve
     // itself, at 72 hours or later, so it never rests on numbers saved by an earlier scan.
-    // ponytail: two scans of one channel at the same moment can each write the file; the later one wins, and at
-    // worst a first verdict is given again by the next scan. Add a per-channel lock if scans ever overlap for real.
     const check = old?.watch_check ?? (src === fresh && fresh.watch_curve !== undefined ? watchCheck(out, now) : null);
     return check ? { ...out, watch_check: check } : out;
   });

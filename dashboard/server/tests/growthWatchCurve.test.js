@@ -36,11 +36,17 @@ test('an old video keeps its saved curve and is not asked for again; a failed re
   const young = { video_id: 'young', published_at: new Date(now - 4 * 24 * H).toISOString(), duration_s: 30 };
   const row = { analytics_views: 900, stayed_percent: 52, retention_percent: 80 };
   const byId = { old: { ...row }, young: { ...row } };
-  const previous = [{ ...old, watch_curve: [1.2], kept_mid_percent: 70, watch_curve_day: 9 }, { ...young, watch_curve: [1.1], kept_mid_percent: 66, watch_curve_day: 3 }];
+  const previous = [{ ...old, watch_curve: [1.2], kept_mid_percent: 70, watch_curve_day: 9, watch_check: { clears: false } }, { ...young, watch_curve: [1.1], kept_mid_percent: 66, watch_curve_day: 3 }];
   const asked = [];
   const fetchFn = async (url) => { asked.push(new URL(url).searchParams.get('filters')); throw new Error('network'); };
   await addWatchCurves('token', byId, [old, young], previous, { fetchFn, now });
   assert.deepEqual(asked, ['video==young']);
+  // A final curve whose verdict could not be given yet (a number was missing that day) is asked for again; with the verdict it is not.
+  const waiting = [{ ...old, watch_curve: [1.2], kept_mid_percent: 70, watch_curve_day: 9 }];
+  asked.length = 0;
+  await addWatchCurves('token', { old: { ...row } }, [old], waiting, { fetchFn, now });
+  await addWatchCurves('token', { old: { ...row } }, [old], [{ ...waiting[0], watch_check: { clears: false } }], { fetchFn, now });
+  assert.deepEqual(asked, ['video==old']);
   const out = attachAnalytics([old, young], byId, previous, now);
   assert.equal(out[0].kept_mid_percent, 70);
   assert.equal(out[1].kept_mid_percent, 66);
