@@ -21,7 +21,7 @@ const inside = (base, p) => p === base || p.startsWith(`${base}/`);
 const strictlyInside = (base, p) => p.startsWith(`${base}/`);
 
 /** The machine-readable policy file the server writes next to the job record. */
-export function buildPolicy({ jobId, draftId, jobDir, repoRoot, sessionId, rootPid = null, channel = 'default', home = '', skillZones = [] }) {
+export function buildPolicy({ jobId, draftId, jobDir, repoRoot, sessionId, rootPid = null, channel = 'default', home = '', skillZones = [], reviewRead = null, reviewWrite = null }) {
   const root = low(repoRoot);
   return {
     jobId, draftId, sessionId, rootPid, channel,
@@ -36,6 +36,10 @@ export function buildPolicy({ jobId, draftId, jobDir, repoRoot, sessionId, rootP
     secretZones: ['.env', 'data/claude', 'data/agy', 'data/tokens', 'data/uploader', 'data/youtube_token.json', 'uploader', 'output/uploader-share'].map((z) => `${root}/${z}`),
     systemZones: ['c:/program files', 'c:/program files (x86)', 'c:/windows', 'c:/programdata',
       ...(home ? [`${low(home)}/appdata/local/microsoft/winget`, `${low(home)}/appdata/local/programs/python`] : [])],
+    // A review session reads only these (Phase 1 gates, 2026-12-12): its round's pipeline evidence, the narration, the plan, the title, its own
+    // verdicts, the rules and the channel numbers. Never the builder's notes, scripts or sheets. null for every other session.
+    reviewRead: reviewRead ? reviewRead.map(low) : null,
+    reviewWrite: reviewWrite ? low(reviewWrite) : null, // and writes only its active verdict file
     containerWrite: `/forgeai/output/agent-jobs/${jobId.toLowerCase()}`,
     containerRead: ['/forgeai/.claude/skills/forge-short', '/forgeai/.claude/skills', '/forgeai/blender_worker/codebuilt', '/forgeai/output/drafts', '/forgeai/data/trends', '/forgeai/licenses'],
   };
@@ -56,6 +60,8 @@ export function resolvePath(raw, policy) {
   return low(/^[A-Za-z]:/.test(p) ? joined : `//${joined}`).replace(/^([a-z]):$/, '$1:/');
 }
 const zone = (list, p) => list.some((z) => inside(z, p));
+// The reviewer's evidence, decided on real paths: a link inside an allowed folder cannot lead to the builder's files.
+const inReview = (p, policy, deps) => !!p && zone(policy.reviewRead.map((z) => (deps.realOf ?? String)(z)), (deps.realOf ?? String)(p));
 export const inJob = (p, policy) => !!p && inside(policy.jobDir, p);
 const secret = (p, policy) => !p || zone(policy.secretZones, p) || /\/\.env(?:\.|$)/.test(p);
 /** May the author READ here (Read/Glob/Grep, read-only commands)? */
@@ -373,17 +379,20 @@ export function decide(input, policy, deps = defaultDeps()) {
     case 'Write': case 'Edit': case 'NotebookEdit': {
       const p = resolvePath(arg.file_path ?? arg.notebook_path ?? '', policy);
       if (!inJob(p, policy)) return `You may write only inside your job folder (${policy.jobDir}); ${reasonPath(p)} is outside it.`;
+      if (policy.reviewWrite && p !== policy.reviewWrite) return `A reviewer writes only its verdict file, ${policy.reviewWrite}.`;
       if (deps.escapesByLink(p, policy)) return 'That path leaves your job folder through a link.';
       return null;
     }
     case 'Read': {
       const p = resolvePath(arg.file_path ?? '', policy);
+      if (policy.reviewRead && !inReview(p, policy, deps)) return `${reasonPath(p)} is not part of the review's evidence: a reviewer reads only the pipeline's strips and checks, the narration, the plan, the title and the rules.`;
       return readable(p, policy) || (p && usable(p, policy)) ? null : `Reading ${reasonPath(p)} is not allowed (outside the repository, or a login/uploader folder).`;
     }
     case 'Glob': case 'Grep': {
       for (const raw of [arg.path ?? '.', ...(tool === 'Glob' && /^(?:[A-Za-z]:|\/)/.test(String(arg.pattern ?? '')) ? [globBase(arg.pattern)] : [])]) {
         const p = resolvePath(raw, policy);
         if (!readable(p, policy) && !(p && usable(p, policy))) return `Searching ${reasonPath(p)} is not allowed.`;
+        if (policy.reviewRead && !inReview(p, policy, deps)) return `Searching ${reasonPath(p)} is not part of the review's evidence.`;
       }
       return null;
     }
@@ -395,10 +404,10 @@ export function decide(input, policy, deps = defaultDeps()) {
 }
 
 // ---- the real environment ---------------------------------------------------------------------------------------------------------
-function listProcesses() {
-  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', windowsHide: true, timeout: 20000, maxBuffer: 16 * 1024 * 1024 });
+export function listProcesses() {
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine,@{n=\'Started\';e={[math]::Floor($_.CreationDate.ToFileTimeUtc() / 10000)}} | ConvertTo-Json -Compress'], { encoding: 'utf8', windowsHide: true, timeout: 20000, maxBuffer: 16 * 1024 * 1024 });
   const rows = JSON.parse(out);
-  return (Array.isArray(rows) ? rows : [rows]).map((r) => [r.ProcessId, r.ParentProcessId, r.CommandLine ?? '']);
+  return (Array.isArray(rows) ? rows : [rows]).map((r) => [r.ProcessId, r.ParentProcessId, r.CommandLine ?? '', r.Started ?? null]); // started: tells a reused number apart
 }
 /** Process ids below the session's own root process (the CLI the server started), or an empty set when that cannot be told. */
 export function descendantsOf(rootPid, rows) {
@@ -414,6 +423,10 @@ export function defaultDeps() {
   return {
     readFile: (p) => fs.readFileSync(p, 'utf8'),
     ownDescendants: (policy) => { if (!cache) { try { cache = descendantsOf(policy.rootPid, listProcesses()); } catch { cache = new Set(); } } return cache; },
+    realOf: (p) => { // the real path of p (links resolved), built from its nearest existing folder; p itself when that fails
+      if (!/^[a-z]:\//.test(p)) return p;
+      try { let cur = p; let rest = ''; while (!fs.existsSync(cur)) { rest = `/${path.basename(cur)}${rest}`.toLowerCase(); cur = path.dirname(cur); } return low(fs.realpathSync.native(cur)) + rest; } catch { return p; }
+    },
     escapesByLink: (p, policy) => {
       try { let cur = p; while (!fs.existsSync(cur)) cur = path.dirname(cur); const real = low(fs.realpathSync.native(cur)); return !inside(low(fs.realpathSync.native(policy.jobDir)), real); } catch { return true; }
     },
