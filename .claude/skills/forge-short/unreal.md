@@ -455,7 +455,11 @@ Rules for every shape:
     `pose(t)` may move or scale it at a cut. Density 0.012 in metres, about 0.02 at 1 unit; set it by eye: the far
     things clearly paler than the middle, the person at full colour and contrast. The test stills at 0.020 to 0.027
     in metres were pale all over. EEVEE: `use_volumetric_shadows` on, `volumetric_start` 0.1, `volumetric_end` just
-    past the farthest thing in view, `volumetric_samples` 48, `volumetric_tile_size` "8".
+    past the farthest thing in view, `volumetric_samples` 48, `volumetric_tile_size` "8", and **`taa_render_samples`
+    64 (2026-12-12; the `--samples` default):** at 16 the haze lays a grid of pale dots about 10 px apart over
+    everything inside the box, faces worst (Adam in fs-1212-auto; A/B in
+    `output/agent-jobs/gemini-review-1212/adam09-test/`). 64 cost about 0.5 s more per frame in the Adam test. If a very close face
+    still shows faint dots, `volumetric_tile_size` "2" with `volumetric_samples` 96 (the haze reads a little darker).
   - **Sky and colour.** Outdoors a real evening sky (leave the rig's emissive backdrop sphere out of a set that
     shows the sky: the sphere surrounds the camera and hides it), `library.hdri(scene, "qwantani_dusk_2_puresky", strength=0.25,
     visible=True)` (its default hides the sky behind one flat colour; 0.55 flattened the shadows, 0.12 made faces
@@ -473,13 +477,14 @@ Rules for every shape:
     before the full render. The camera is a function of the time, like everything in `pose(t)`. The loop return
     may be a cut when a move would pass through a wall.
   - **Render cost.** The test (one whole home live, the haze, a person with three modifiers every frame) took 1.4 to
-    2.6 s a frame, 2 s on average, at 16 samples with ray tracing off; one process used 16.8 GB of memory and 7.3 GB
+    2.6 s a frame, 2 s on average, at 16 samples with ray tracing off (64 now, see the haze; about 0.5 s more); one process used 16.8 GB of memory and 7.3 GB
     of the card, so it ran alone (SKILL.md section 9). Parked sets leave the view but stay loaded, so the whole video
     is one scene: measure it assembled, at full size, on frames of the heaviest shots (the biggest set, the crowd,
     the thickest haze), not the first set alone. Aim for 2.5 s a frame or less, 4 s at most, and judge memory by
     the peak against section 9's limits before you start more than one Blender process; when one process is
     already too heavy, simplify geometry and textures first. If slower or over section 9's memory limits, lower the volume
-    samples to 24 to 32, raise the volume tile size to "16", make the far things simpler, in that order, and measure
+    samples to 24 to 32, raise the volume tile size to "16" (only when no face is inside the haze: a bigger tile makes
+    the dot grid worse), make the far things simpler, in that order, and measure
     again. If the haze or the shadows flicker in two frames side by side from the fastest move, make the box smaller
     or raise the volume samples.
   - In the making-of: the final sun, fill, bounce, haze and exposure values, and each one you changed, with why;
