@@ -91,8 +91,9 @@ before. The rules marked (2026-11-26) come from that study.
    gets `watch_check` from the first scan, at 72 hours or later, that reads all three of its numbers. Its `clears`
    is true when on that day (`at`) `stayed_percent` was 50 or more, `retention_percent` 76 or more and
    `kept_mid_percent` 75 or more (the share of the viewers at 3.5 s who are still watching at 9.5 s). The verdict
-   is given once and does not change when the numbers move later. A hit is a video with `clears` true that was
-   published on or after 2026-12-12 (the owner's start: older hits do not count). Each hit gets five follow-ups,
+   is given once and does not change when the numbers move later. A hit is a video with `clears` true whose
+   `published_at` is `2026-12-12T16:00` (UTC) or later, the time of the owner's go: a video that went out before
+   it does not count, whatever its numbers do. Each hit gets five follow-ups,
    and one hit is finished before the next begins: take the oldest hit that has fewer than five. A follow-up
    comes from the hit's family: the same direct effect (the second name above), with another trigger, another
    body part, another place and another kind of ending each time. Say each turn of the story (the step from the

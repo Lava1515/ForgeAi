@@ -72,6 +72,8 @@ export function watchCheck(video, now = Date.now()) {
   const n = [video?.stayed_percent, video?.retention_percent, video?.kept_mid_percent];
   // A zero stay or watch share on a video with views is a number YouTube did not send, not a real zero.
   if (!(age >= 72 * 3600 * 1000) || !n.every(Number.isFinite) || n[0] <= 0 || n[1] <= 0) return null;
+  // Judged on the saved numbers (one decimal), so the verdict always agrees with what the file shows: 74.96 is
+  // saved as 75.0 and counts as 75. Rounding down instead would turn a true 50.0 into 49.9 on a float error.
   const check = { stayed: n[0] >= WATCH_LINES.stayed, watched: n[1] >= WATCH_LINES.watched, kept: n[2] >= WATCH_LINES.kept };
   return { ...check, clears: check.stayed && check.watched && check.kept, at: new Date(now).toISOString().slice(0, 10) };
 }
