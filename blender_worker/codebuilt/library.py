@@ -211,6 +211,14 @@ def model(c, asset_id, loc=(0.0, 0.0, 0.0), height=None, scale=1.0, yaw_deg=0.0,
         for o in objs:                                     # a face made of shape keys (the ForgeIf six): see _face_keys
             if o.type == 'MESH' and o.data.shape_keys and any(k.name in FACES[1:] for k in o.data.shape_keys.key_blocks):
                 o["face_keys"] = 1
+            if o.type == 'MESH':                           # skin, cloth and hair are never metal (2026-12-12): the six's
+                for slot in o.material_slots:              # scan texture drove Metallic up to 0.8 on skin and shirts
+                    m = slot.material
+                    for n in (m.node_tree.nodes if m and m.use_nodes else ()):
+                        if n.type == 'BSDF_PRINCIPLED':
+                            for link in list(n.inputs["Metallic"].links):
+                                m.node_tree.links.remove(link)
+                            n.inputs["Metallic"].default_value = 0.0
         pose_person(root)
         dress_person(root)
     return root

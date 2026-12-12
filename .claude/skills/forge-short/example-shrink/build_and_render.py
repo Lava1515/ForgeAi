@@ -566,7 +566,7 @@ try:
 except Exception:
     pass
 ee = scene.eevee
-for k, v in (("taa_render_samples", int(arg("--samples", "16"))), ("use_raytracing", arg("--rt", "0") == "1"), ("use_shadows", True)):
+for k, v in (("taa_render_samples", int(arg("--samples", "64"))), ("use_raytracing", arg("--rt", "0") == "1"), ("use_shadows", True)):
     try:
         setattr(ee, k, v)
     except Exception:
