@@ -80,6 +80,7 @@ export default function ProductCard({
               {new Date(product.created_at).toLocaleDateString([], { dateStyle: 'medium' })}
             </p>
             {product.visual_check?.approved === false && <Badge tone="error">Visual check failed</Badge>}
+            {product.review_warning && <Badge tone="error">Not reviewed</Badge>}
           </div>
         </div>
 
@@ -91,6 +92,13 @@ export default function ProductCard({
                 <li key={index}>{finding.severity}: {finding.issue}{finding.fix ? ` — ${finding.fix}` : ''}</li>
               ))}
             </ul>
+          </div>
+        )}
+
+        {product.review_warning && (
+          <div className="rounded-lg border border-amber-800 bg-amber-950/30 p-3 text-xs text-amber-200" data-testid="review-warning">
+            <p className="font-semibold">Review skipped</p>
+            <p className="mt-1 text-amber-100">{product.review_warning}</p>
           </div>
         )}
 

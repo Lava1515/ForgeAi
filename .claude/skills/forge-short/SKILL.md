@@ -242,6 +242,46 @@ this folder through `tools/sfx.py` (host python; read its top comment), the way 
    would watch it twice. Write both score rounds down.
 3. Load `codebuilt-look-review` before the final render.
 
+### Beats for the review (2026-12-12)
+
+When a reviewer is set, the pipeline checks your scene itself before each review round
+(`blender_worker/codebuilt/gates.py`, run by the dashboard, not by you). It loads `src/build_and_render.py` with
+rendering switched off and calls your `pose(t)` every 10 frames, so keep the script's `--out`, `--frames` and `--scale`
+arguments and `pose(t)` working, and keep `pose(t)` the only thing that moves the scene. It measures: a mesh
+covering the lens, a body inside a solid thing or another body (deeper than 2 cm for a 1.75 m person), a body under
+the floor, a hand or the hips that miss what they touch, and "goes black" that is not under 5% brightness for 0.3 s.
+Then it cuts strips of three frames around every spoken action for a reviewer who never sees your notes.
+
+Write `beats.json` in the job folder: one entry for every physical action the narration names, every "goes black"
+and every fall.
+```json
+{"beats": [{"word": "pushes", "time": 12.4, "kind": "push", "actor": "you", "bone": "hand_r", "target": "door"}]}
+```
+- `word`: the spoken word, as in `voice/timing.json`. `time`: the second the action peaks on screen, between 0.5 s
+  before that word and 1.5 s after it. A beat whose word is not spoken there is refused.
+- `kind`: `push grab touch hit kick hold lean sit lie` (the touch is measured: `bone` and `target` are required), or
+  `blackout fall react other`. Every spoken push, grab, sit, lie ... word needs a beat: when the word touches nothing
+  ("it can't push blood"), give it `"kind": "other"`. A contact word without a beat is reported as NOT measured.
+- `actor`: the person's root name (what `library.model(..., name=)` returned); may be left out with one person.
+- `bone`: `hand_l hand_r foot_l foot_r pelvis head`, or a bone of the rig. Name the one that acts (a kick is a foot).
+- `target`: the exact object name. An empty counts as all the meshes under it. When only part of the object is the
+  place (the door handle, the seat of a bench), add `"point": "<an empty you put there>"` or
+  `"vertex_group": "<a group on the target>"`. At `time` the skin around that bone must be within 12 cm of it. A beat
+  whose actor, bone or target the scene does not have is not measured and is reported as a beats.json fault.
+- "goes black" is checked from the narration itself, whatever kind you give its beat; your beat only moves its strip.
+
+What counts as what: every visible mesh is solid, except one named with floor, ground, terrain, street, road,
+pavement or sidewalk (a floor: nothing may go under the first floor surface below the person's hips; one above the hips, an upper storey or
+a shelf, never counts as the floor), haze, fog, mist, volume,
+backdrop, sky, smoke, dust, spark, glow, beam, rain, snow, particle or water (ignored), and volume-only materials
+(ignored). Set the custom property `forge_gate` to `"floor"`, `"solid"` or `"ignore"` when the name does not say it,
+and change it in `pose(t)` when it changes with the shot (a floor the person falls through on purpose). A mesh hidden
+from the render never counts, whatever its tag. A blanket or a
+duvet the body really lies under gets `"ignore"` (fs-1212-auto's duvet was flagged in every bed shot without it); a
+mattress, seat or floor never does. A garment or prop that belongs to a person but is not parented under its root gets
+`forge_owner = "<the person's root name>"`; so do POV hands, under a POV person whose head bone sits at the camera. Parked sets need nothing: only what the camera sees is checked. The
+reviewer still decides whether a measured fault is visible or intended (a planned dive into water).
+
 ## 9. Render and encode
 
 - Check the card first: `nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader`. Above about 7 GB

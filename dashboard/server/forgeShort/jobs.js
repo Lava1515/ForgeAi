@@ -12,9 +12,9 @@ import os from 'node:os';
 import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { killTree } from './lookCall.js';
-import { MODELS, ROUTES, TEST_ROUTES, NAMED_ROUTES, LENGTHS, THINKERS, PLAN_TOOLS, PLAN_FILE, TRENDING_FILE, REVIEW_TOOLS, REVIEWERS, REVIEW_FILE, MAX_FIXES, reviewerFor, buildPrompt, buildPlanPrompt, buildReviewPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
-import { buildPolicy } from './guard.js';
-import { join as joinCard, leaveAll as leaveCard } from './card.js';
+import { MODELS, ROUTES, TEST_ROUTES, NAMED_ROUTES, LENGTHS, THINKERS, PLAN_TOOLS, PLAN_FILE, TRENDING_FILE, REVIEW_TOOLS, REVIEWERS, reviewFileFor, gatesDirFor, reviewInputDir, reviewReadable, MAX_FIXES, REVIEW_ROUNDS, reviewerFor, buildPrompt, buildPlanPrompt, buildReviewPrompt, buildSettings, cliCommand, cliEnv, forgeShortArgv, limitFrom, lineOf } from './cli.js';
+import { buildPolicy, listProcesses, descendantsOf } from './guard.js';
+import { join as joinCard, leaveAll as leaveCard, encodeCommand } from './card.js';
 import { craftSkillFiles, skillZonesOf } from './craftSkills.js';
 import { deriveStage, readPublish, servedFile } from './stage.js';
 import { readForgeShort, channelBrief } from './channelDefaults.js';
@@ -71,7 +71,7 @@ export class ForgeShortError extends Error { constructor(status, message) { supe
 
 export function createForgeShort({
   root, jobsDir, draftsDir, now = () => Date.now(), spawnImpl = spawn, commandFor = cliCommand, envFor = cliEnv, killTreeFn = killTree,
-  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, revoiceCommand = null, applyRevoice = null, revoiceMaxMs = REVOICE_MAX_MS, stopRevoiceTake = defaultStopRevoiceTake, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, planAhead = PLAN_AHEAD, twoAtOnce = TWO_AT_ONCE, pollMs = 2000, maxRunMs = MAX_RUN_MS, scanMs = 90 * 1000, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
+  channelIds = () => ['default'], channelNames = () => ({}), channelOf = () => null, trendingFn = null, gateFn = null, gateMs = 3 * 60 * 60 * 1000, revoiceCommand = null, applyRevoice = null, revoiceMaxMs = REVOICE_MAX_MS, stopRevoiceTake = defaultStopRevoiceTake, craftSkillsFn = craftSkillFiles, guardFile = GUARD_FILE, planAhead = PLAN_AHEAD, twoAtOnce = TWO_AT_ONCE, pollMs = 2000, maxRunMs = MAX_RUN_MS, scanMs = 90 * 1000, setT = setTimeout, clearT = clearTimeout, onChange = () => {},
 } = {}) {
   const repo = path.resolve(root).replace(/\\/g, '/');
   const queueDir = path.join(jobsDir, QUEUE_DIRNAME);
@@ -87,7 +87,25 @@ export function createForgeShort({
   // another program after the session ended would hold the queue, so the hold ends at that session's own time limit at the latest, and a
   // dashboard restart clears it. If that ever bites, match the session id in the process's command line instead.
   let strays = []; let strayTimer = null;
-  const held = () => { strays = strays.filter((s) => now() < s.until && pidAlive(s.pid)); return strays.length > 0; };
+  // A review gate that could not be stopped (gateFirst) leaves a stray with every process that outlived the stop, each with its start time:
+  // it holds while any of them still runs as that same process (a number Windows gave again to another program does not count), with no
+  // time limit, and it holds the card's own line too (a front entry, refreshed), so a running video's next Blender command waits as well.
+  let snap = null;
+  const startTimes = () => {
+    if (!snap || now() - snap.at > 5000) { let m = null; try { m = new Map(listProcesses().map((r) => [r[0], r[3] ?? null])); } catch { /* unknown */ } snap = { at: now(), m }; }
+    return snap.m;
+  };
+  const stillRuns = (s) => { const m = startTimes(); return s.pids.some((p) => (m ? m.has(p.pid) && (p.started == null || m.get(p.pid) === p.started) : pidAlive(p.pid))); };
+  const held = () => {
+    strays = strays.filter((s) => {
+      if (!s.pids) return now() < s.until && pidAlive(s.pid);
+      const on = stillRuns(s);
+      try { if (on) joinCard(queueDir, s.hold, { pid: process.pid, front: true }); else leaveCard(queueDir, s.hold); } catch { /* the queue still holds */ }
+      if (!on) { const j = jobs.get(s.job); if (j?.stray === s) { j.stray = undefined; save(j); } }
+      return on;
+    });
+    return strays.length > 0;
+  };
   // A job stopped on the Claude usage limit holds the line (owner, 2026-12-10): the limit is one for the whole account, so the next video would
   // only start and stop on it too. Resume or Cancel on that job lets the line go on. A voice job at the head of the line needs no Claude and runs.
   // A job that is already being made goes on; when it meets the limit too it goes back into the line (see finish), so there is one stopped card.
@@ -136,6 +154,7 @@ export function createForgeShort({
       }
       const s = job.stray;
       if (s && Number.isInteger(s.pid) && s.from > BOOTED_AT && now() < s.until && pidAlive(s.pid)) strays.push(s);
+      else if (Array.isArray(s?.pids)) strays.push(s); // a stuck review gate: held() checks its processes
     }
   }
 
@@ -336,49 +355,144 @@ export function createForgeShort({
 
   // ---- running one session ----------------------------------------------------------------------------------------------------------
   const dirOf = (job) => (job.kind === 'revoice' ? job.source : path.join(jobsDir, job.id));
+  const nextRound = (job) => (job.reviewRound ?? 0) + 1;
+  const hasVideo = (job) => { try { return fs.statSync(path.join(dirOf(job), 'final.mp4')).size > 0; } catch { return false; } };
 
   function writeFence(job, rootPid, craft = []) {
     const jobDir = dirOf(job);
-    const policy = buildPolicy({ jobId: job.id, draftId: job.draftId, jobDir, repoRoot: repo, sessionId: job.sessionId, rootPid, channel: job.options.channel, home: process.env.USERPROFILE || process.env.HOME || '', skillZones: skillZonesOf(craft) });
+    const policy = buildPolicy({ jobId: job.id, draftId: job.draftId, jobDir, repoRoot: repo, sessionId: job.sessionId, rootPid, channel: job.options.channel, home: process.env.USERPROFILE || process.env.HOME || '', skillZones: skillZonesOf(craft), reviewRead: job.phase === 'review' ? [...reviewReadable(nextRound(job)).map((f) => path.join(jobDir, f)), path.join(repo, '.claude/skills/forge-short'), path.join(repo, 'data/trends')] : null, reviewWrite: job.phase === 'review' ? path.join(jobDir, reviewFileFor(nextRound(job))) : null });
     fs.writeFileSync(file(job.id, '.policy.json'), JSON.stringify(policy, null, 1));
     const settings = buildSettings({ guardFile, policyFile: file(job.id, '.policy.json') });
     fs.writeFileSync(file(job.id, '.settings.json'), JSON.stringify(settings, null, 1));
   }
 
-  // Before the planner: what is being watched right now, read from YouTube by the dashboard (the planner itself has no way to see view counts).
-  // It holds its slot (the running one, or the plan-ahead one) while it reads, so no second job starts there; a scan that fails only leaves a warning.
-  function scanFirst(job, next, ahead) {
-    // The scan has its own short clock and can be stopped: `end` runs once, whichever comes first (the answer, the clock, a cancel, the kill switch).
+  // Work the dashboard does itself before a session (the trending scan, the review gates). It holds the job's slot (the running one, or the
+  // plan-ahead one) while it works, so no second job starts there; it has its own clock and can be stopped: `end` runs once, whichever comes
+  // first (the answer, the clock, a cancel, the kill switch). Work that fails only leaves a warning, and the session starts anyway.
+  function holdFirst(job, next, ahead, { ms, timeout, work, extra = {}, waitWork = false }) {
     const abort = new AbortController();
-    const slot = { job, child: null, scanning: true, done: false, ahead };
+    const slot = { job, child: null, scanning: true, done: false, ahead, ...extra };
     if (ahead) aheadSlot = slot; else current = slot;
-    Object.assign(job, { state: 'running', startedAt: job.startedAt ?? now(), runStartedAt: now(), endedAt: undefined, error: undefined, stopped: undefined, trendingTried: true });
+    Object.assign(job, { state: 'running', startedAt: job.startedAt ?? now(), runStartedAt: now(), endedAt: undefined, error: undefined, stopped: undefined });
     save(job);
     const end = (warning) => {
       if (slot.done) return;
       slot.done = true; clearT(slot.timer); abort.abort();
       if (current === slot) current = null;
       if (aheadSlot === slot) aheadSlot = null;
-      if (warning) job.warnings = [...(job.warnings ?? []), warning];
+      if (typeof warning === 'string') job.warnings = [...(job.warnings ?? []), warning];
       job.elapsedMs = (job.elapsedMs ?? 0) + (job.runStartedAt ? now() - job.runStartedAt : 0); job.runStartedAt = undefined;
       if (job.cancelRequested) { job.state = 'cancelled'; job.endedAt = now(); save(job); return pump(); }
-      if (slot.ahead && limitStop()) { job.state = 'queued'; save(job); return pump(); } // the line is held: back to its place; what the scan found stays
+      if (warning?.fail) { Object.assign(job, { state: 'failed', endedAt: now(), error: warning.fail }); save(job); return pump(); }
+      if (slot.ahead && limitStop()) { job.state = 'queued'; save(job); return pump(); } // the line is held: back to its place; what was found stays
       next(slot.ahead); // still ahead, or the current job by now (pump moved it over)
     };
-    slot.end = end;
-    slot.timer = setT(() => end('Trending scan took too long and was stopped; the planner searches the web instead.'), scanMs);
-    Promise.resolve().then(() => (slot.done ? null : trendingFn(job.options.channel, { signal: abort.signal }))).then((found) => {
-      if (slot.done || !found?.videos?.length) return end();
-      fs.mkdirSync(path.join(dirOf(job), 'plan'), { recursive: true });
-      fs.writeFileSync(path.join(dirOf(job), TRENDING_FILE), JSON.stringify(found, null, 1));
-      job.trendingReady = true;
-      end(found.errors?.length ? `Trending scan: part of it failed (${found.errors.join('; ').slice(0, 200)}).` : undefined);
-    }).catch((error) => end(`Trending scan failed (${String(error?.message ?? error).slice(0, 200)}); the planner searches the web instead.`));
+    // waitWork: work that runs a process (the gates) is stopped and waited for before the slot is free, so the card and the folder are never
+    // shared with what comes next; `end` then runs when the work has settled.
+    slot.end = waitWork ? () => abort.abort(new Error('stopped')) : end;
+    slot.timer = setT(() => (waitWork ? abort.abort(new Error(timeout)) : end(timeout)), ms);
+    Promise.resolve().then(() => (slot.done ? undefined : work(abort.signal, () => slot.done))).then((warning) => end(warning)).catch((error) => end(String(error?.message ?? error)));
+    return slot;
+  }
+
+  // Before the planner: what is being watched right now, read from YouTube by the dashboard (the planner itself has no way to see view counts).
+  function scanFirst(job, next, ahead) {
+    job.trendingTried = true;
+    holdFirst(job, next, ahead, {
+      ms: scanMs, timeout: 'Trending scan took too long and was stopped; the planner searches the web instead.',
+      work: (signal, over) => trendingFn(job.options.channel, { signal }).then((found) => {
+        if (over() || !found?.videos?.length) return undefined;
+        fs.mkdirSync(path.join(dirOf(job), 'plan'), { recursive: true });
+        fs.writeFileSync(path.join(dirOf(job), TRENDING_FILE), JSON.stringify(found, null, 1));
+        job.trendingReady = true;
+        return found.errors?.length ? `Trending scan: part of it failed (${found.errors.join('; ').slice(0, 200)}).` : undefined;
+      }, (error) => `Trending scan failed (${String(error?.message ?? error).slice(0, 200)}); the planner searches the web instead.`),
+    });
+  }
+
+  // Before each review round (Phase 1 gates, owner 2026-12-12): the pipeline measures the scene and cuts the strips the reviewer reads
+  // (gateFn, normally runGates below), into gates/r<round>/. From round 2 on it also gets the seconds the last round asked to fix. The round
+  // counts as gated only when gates.py says it is complete and every image is there; the worker's process id is kept on the job (a restart
+  // then waits for it, as for a session). A gate that fails (its setup, its run, or an incomplete input) is tried once more; after that the
+  // round is not reviewed at all, the builder goes on and the job carries a loud warning. A gate that cannot be stopped fails the job and
+  // holds the card while its process lives.
+  function gateFirst(job, next, ahead) {
+    const round = nextRound(job);
+    let stuck = null;
+    const hold = `gate-hold-${job.id}`;
+    const onStop = () => { try { joinCard(queueDir, hold, { pid: process.pid, front: true }); } catch { /* the queue still holds */ } };
+    holdFirst(job, next, ahead, {
+      ms: gateMs, waitWork: true, timeout: `took longer than ${Math.round(gateMs / 60000)} minutes`, extra: { gating: true },
+      // Setting up the round's folder is part of the attempt: an error there is counted like any other, never retried at once.
+      work: (signal) => Promise.resolve()
+        .then(() => {
+          const dir = path.join(dirOf(job), gatesDirFor(round));
+          fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(path.join(dir, 'recheck.json'), JSON.stringify(round > 1 ? (job.review?.fixes ?? []) : []));
+          // Stopped (a timeout or Cancel): the dashboard takes the front of the card line for this gate at once, synchronously, before the
+          // gate's own stop handler (registered later, inside gateFn) kills anything. Killing the wrapper drops the wrapper's place in the line;
+          // this one stays until every process of the gate is gone (below), or becomes the stuck gate's hold (held()). Codex review 4.
+          // holdFirst also aborts the signal when the work has ENDED: the listener is removed before that (below), so only a real stop holds.
+          signal.addEventListener('abort', onStop, { once: true });
+          return gateFn(job, { jobDir: dirOf(job), round, signal, onPid: (pid) => { job.pid = pid; save(job); } });
+        })
+        .then(() => (gatesReady(job, round) ? null : 'it left no complete review input for this round'),
+          (e) => { stuck = Array.isArray(e?.stuckPids) && e.stuckPids.length ? e.stuckPids : null; return String(stuck || !signal.aborted ? e?.message ?? e : signal.reason?.message ?? 'stopped').slice(0, 300); })
+        .then((why) => {
+          job.pid = undefined;
+          signal.removeEventListener('abort', onStop);
+          if (!stuck) leaveCard(queueDir, hold); // nothing of the gate survived: the card is free again
+          if (stuck) { // stopped, but a process of it lives on: the card stays held by it (as for a stray session), and the owner is told
+            job.stray = { pids: stuck, from: now(), job: job.id, hold: `gate-hold-${job.id}` }; strays.push(job.stray); held();
+            return { fail: `The review gate could not be stopped: ${why}. No video starts until that process has ended (end it in Task Manager, or wait); then press Retry.` };
+          }
+          if (!why) { job.gatedRound = round; return undefined; }
+          if (job.cancelRequested) return undefined;
+          const tries = (job.gateTries?.[round] ?? 0) + 1;
+          job.gateTries = { ...job.gateTries, [round]: tries };
+          if (tries < 2) return `Review gates, round ${round}: attempt ${tries} failed (${why}); trying once more.`;
+          job.gatedRound = round; job.gatesFailed = { ...job.gatesFailed, [round]: true };
+          return `REVIEW ROUND ${round} WAS NOT REVIEWED: the review gates failed twice (${why}). Look at this round of the video yourself.`;
+        }),
+    });
+  }
+  // A round is ready only when gates.py says it is complete (every strip it planned: the opening, one per spoken action word, the re-checks,
+  // the measured faults, the loop) and every image it lists is there, inside the reviewer's folder.
+  const gatesReady = (job, round) => {
+    const rv = path.join(dirOf(job), reviewInputDir(round));
+    const g = readJson(path.join(dirOf(job), gatesDirFor(round), 'gates.json'));
+    const within = (f) => typeof f === 'string' && path.resolve(f).toLowerCase().startsWith(`${path.resolve(rv).toLowerCase()}${path.sep}`) && fs.existsSync(f);
+    return Boolean(g && g.round === round && g.complete === true && Array.isArray(g.strips) && g.strips.length && Array.isArray(g.expected)
+      && g.expected.every((n) => g.strips.some((x) => x.name === n)) && g.strips.every((x) => within(x.file) && (x.faces ?? []).every(within))
+      && fs.existsSync(path.join(rv, 'REVIEW-INPUT.md')));
+  };
+  // A video that was not reviewed (a round, or all of it) carries that onto its draft, where the Library and the Publish box show it. Only a
+  // note: nothing is blocked (owner rule 7). A draft already on YouTube is never touched.
+  function markDraft(job) {
+    const notes = (job.warnings ?? []).filter((w) => /not reviewed/i.test(w));
+    const f = path.join(draftsDir, `cb-${job.draftId}`, 'metadata.json');
+    const meta = notes.length ? readJson(f) : null;
+    if (!meta || meta.youtube || meta.upload_attempt) return;
+    const tmp = `${f}.${process.pid}.review.tmp`;
+    try { fs.writeFileSync(tmp, `${JSON.stringify({ ...meta, review_warning: notes.join(' ') }, null, 2)}\n`); fs.renameSync(tmp, f); } catch { try { fs.unlinkSync(tmp); } catch { /* not made */ } }
+  }
+  // From a review round to the builder's finish: after the reviewer's verdict, or straight away when the round could not be reviewed.
+  function toFinish(job, round, review, ahead) {
+    const mode = hasVideo(job) ? 'final' : 'preview';
+    job.review = { by: job.options.reviewer, round, mode, ...review };
+    job.reviews = [...(job.reviews ?? []), job.review];
+    // The preview round is always followed by a look at the finished video; from then on a pass ends the reviews, and so does the last round.
+    job.reviewRound = round; job.reviewDone = mode === 'final' && (!review.fixes.length || round >= REVIEW_ROUNDS);
+    job.phase = 'finish'; job.sessionId = job.buildSessionId; job.freshTried = undefined; job.endedAt = undefined;
+    save(job);
+    return start(job, { resume: Boolean(job.sessionId), continued: false, ahead });
   }
 
   function start(job, { resume, continued, ahead = false }) {
     if (job.kind === 'revoice') return startRevoice(job);
     if (job.phase === 'plan' && trendingFn && !job.trendingTried) return scanFirst(job, (a) => start(job, { resume, continued, ahead: a }), ahead);
+    if (job.phase === 'review' && gateFn && job.gatedRound !== nextRound(job)) return gateFirst(job, (a) => start(job, { resume, continued, ahead: a }), ahead);
+    if (job.phase === 'review' && job.gatesFailed?.[nextRound(job)]) return toFinish(job, nextRound(job), { verdict: 'unreviewed', fixes: [] }, ahead);
     const jobDir = dirOf(job);
     let child;
     try {
@@ -387,11 +501,14 @@ export function createForgeShort({
       const craft = craftSkillsFn();
       writeFence(job, null, craft);
       const planning = job.phase === 'plan'; const reviewing = job.phase === 'review';
+      // Every reviewer attempt (a first start, a resume after the usage limit, the ask-again) starts with no verdict for its round: only
+      // what this attempt writes is read when it ends.
+      if (reviewing) fs.rmSync(path.join(jobDir, reviewFileFor(nextRound(job))), { force: true });
       const argv = forgeShortArgv({ model: planning ? job.options.thinker : reviewing ? job.options.reviewer : job.options.model, sessionId: job.sessionId, resume, settingsFile: file(job.id, '.settings.json'), ...(planning ? { tools: PLAN_TOOLS } : reviewing ? { tools: REVIEW_TOOLS } : {}) });
       const cmd = commandFor(argv);
       try { job.logFrom = fs.statSync(file(job.id, '.log')).size; } catch { job.logFrom = 0; }
       const out = fs.openSync(file(job.id, '.log'), 'a');
-      const prompt = planning ? buildPlanPrompt({ job, root: repo, resume, continued, channel: briefOf(job.options.channel) }) : reviewing ? buildReviewPrompt({ job, root: repo }) : buildPrompt({ job, root: repo, resume, continued, craftSkills: craft, channel: briefOf(job.options.channel) });
+      const prompt = planning ? buildPlanPrompt({ job, root: repo, resume, continued, channel: briefOf(job.options.channel) }) : reviewing ? buildReviewPrompt({ job, root: repo, round: nextRound(job), preview: !hasVideo(job) }) : buildPrompt({ job, root: repo, resume, continued, craftSkills: craft, channel: briefOf(job.options.channel) });
       try {
         child = spawnImpl(cmd.bin, cmd.args, { cwd: jobDir, env: envFor({ jobDir, jobId: job.id, root: repo, sessionId: job.sessionId }), shell: cmd.shell, windowsHide: true, stdio: ['pipe', out, out] });
       } finally { fs.closeSync(out); }
@@ -458,29 +575,51 @@ export function createForgeShort({
       return start(job, { resume: false, continued: false, ahead: slot.ahead });
     }
     else if (result && !result.is_error && code === 0 && job.phase === 'review') {
-      // The reviewer is done: read its verdict (an unreadable one counts as a pass, with a warning) and reopen the builder's own session.
-      const raw = readJson(path.join(dirOf(job), REVIEW_FILE));
+      // The reviewer is done: read its verdict and reopen the builder's own session.
+      const round = nextRound(job);
+      const raw = readJson(path.join(dirOf(job), reviewFileFor(round))); // this round's own file: an earlier verdict is never read again
       const text = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
       const fixes = raw && raw.verdict === 'fix' && Array.isArray(raw.fixes)
         ? raw.fixes.filter((f) => f && typeof f === 'object' && text(f.change, 400)).slice(0, MAX_FIXES).map((f) => ({ second: text(f.second, 40), problem: text(f.problem, 300), change: text(f.change, 400) }))
         : [];
-      if (!raw || !['pass', 'fix'].includes(raw.verdict)) job.warnings = [...(job.warnings ?? []), 'The reviewer ended without a readable verdict; the video goes to the drafts as it is.'];
-      job.review = { by: job.options.reviewer, verdict: fixes.length ? 'fix' : 'pass', fixes, firstSecond: text(raw?.first_second, 300), weakestSecond: text(raw?.weakest_second, 300) };
-      job.reviewDone = true; job.phase = 'finish'; job.sessionId = job.buildSessionId; job.freshTried = undefined; job.endedAt = undefined;
-      save(job);
-      return start(job, { resume: Boolean(job.sessionId), continued: false, ahead: slot.ahead });
+      // A verdict counts only when it is readable and, for a pass, describes every strip the pipeline gave it (a description, not just the
+      // strip's name). Otherwise the reviewer is asked once more in a new session; a second miss leaves the round NOT reviewed, never passed.
+      // A fix is taken as it is: its fixes are real work for the builder, even when some strips went undescribed.
+      const given = (readJson(path.join(dirOf(job), gatesDirFor(round), 'gates.json'))?.strips ?? []).map((x) => x.name);
+      // A description is what the picture shows: the hands, body or face field with 3 words or more (matches_words is a judgement, not a
+      // description; Codex review 4).
+      const described = (x) => x && typeof x === 'object' && ['hands', 'body', 'face'].some((k) => typeof x[k] === 'string' && x[k].trim().split(/\s+/).length >= 3);
+      const seen = new Set((Array.isArray(raw?.strips) ? raw.strips : []).filter(described).map((x) => String(x.strip ?? '').trim()));
+      const undescribed = given.filter((n) => !seen.has(n));
+      const readable = raw && (raw.verdict === 'pass' || (raw.verdict === 'fix' && fixes.length > 0)); // a "fix" with no usable fix is not a verdict
+      const missing = !readable ? 'without a readable verdict' : !fixes.length && undescribed.length ? `without describing strip${undescribed.length === 1 ? '' : 's'} ${undescribed.slice(0, 12).join(', ')}` : null;
+      if (missing && !job.reviewAsked?.[round]) {
+        job.reviewAsked = { ...job.reviewAsked, [round]: true };
+        job.warnings = [...(job.warnings ?? []), `Review round ${round} ended ${missing}; the reviewer was asked again.`];
+        job.sessionId = undefined; job.freshTried = undefined; job.endedAt = undefined; save(job);
+        return start(job, { resume: false, continued: false, ahead: slot.ahead });
+      }
+      if (missing) {
+        job.warnings = [...(job.warnings ?? []), `REVIEW ROUND ${round} WAS NOT REVIEWED: the reviewer ended ${missing} twice. Look at this round of the video yourself.`];
+        return toFinish(job, round, { verdict: 'unreviewed', fixes: [], described: seen.size }, slot.ahead);
+      }
+      if (fixes.length && undescribed.length) job.warnings = [...(job.warnings ?? []), `Review round ${round} asked for fixes without describing strips ${undescribed.slice(0, 12).join(', ')}.`];
+      if (fixes.some((f) => !/\d/.test(f.second))) job.warnings = [...(job.warnings ?? []), `Review round ${round}: a fix names no second, so the next round cannot show it again.`];
+      return toFinish(job, round, { verdict: fixes.length ? 'fix' : 'pass', fixes, firstSecond: text(raw?.first_second, 300), weakestSecond: text(raw?.weakest_second, 300), described: seen.size }, slot.ahead);
     }
     else if (result && !result.is_error && code === 0) {
       const stage = deriveStage({ jobDir: dirOf(job), draftsDir, draftId: job.draftId, length: job.options.length });
-      // With a reviewer the builder stops at the finished video: the reviewer looks at it in a session of its own, then the builder makes the draft.
-      if (job.options.reviewer && !job.reviewDone && job.phase !== 'finish' && ['encoded', 'title'].includes(stage.key)) {
+      // With a reviewer the builder stops before the final render (the preview round) and again after each fix round that is not the last; the
+      // reviewer looks in a session of its own, then the builder goes on in its own session.
+      const reviewNow = job.phase === 'finish' ? ['encoded', 'title'].includes(stage.key) : ['test_sheets', 'rendering', 'encoded', 'title'].includes(stage.key);
+      if (job.options.reviewer && !job.reviewDone && reviewNow) {
         job.phase = 'review'; job.buildSessionId = job.sessionId; job.sessionId = undefined; job.freshTried = undefined; job.endedAt = undefined;
         job.lastMessageBuild = job.lastMessage;
         save(job);
         return start(job, { resume: false, continued: false, ahead: slot.ahead });
       }
       if (stage.key === 'draft' && job.options.reviewer && !job.reviewDone) job.warnings = [...(job.warnings ?? []), 'The builder made the draft before the review; it was not reviewed.'];
-      if (stage.key === 'draft') job.state = 'done';
+      if (stage.key === 'draft') { job.state = 'done'; markDraft(job); }
       else job.error = `The session ended without a finished draft (it got as far as: ${stage.label}). Read its last message below.`;
     } else {
       const failure = result?.is_error ? resultText : raw;
@@ -610,8 +749,8 @@ export function createForgeShort({
       const stage = deriveStage({ jobDir, draftsDir, draftId: job.draftId, length: job.options.length });
       const ahead = running && !twoAtOnce && aheadSlot?.job === job ? 'planning ahead: ' : ''; // with two at once the second job is a whole video, not a plan ahead
       v.stage = job.phase === 'plan' ? { key: 'plan', label: slotOf(job)?.scanning ? `${ahead}reading what is trending on YouTube` : `${ahead || 'planning: '}topic, length and script (${job.options.thinker})` }
-        : job.phase === 'review' ? { key: 'review', label: `review by ${job.options.reviewer}: first second, weakest second, ending` }
-        : job.phase === 'finish' && stage.key !== 'draft' ? { key: 'finish', label: job.review?.fixes?.length ? `fixing ${job.review.fixes.length} thing${job.review.fixes.length === 1 ? '' : 's'} the reviewer named, then drafting` : 'review passed, drafting' } : stage;
+        : job.phase === 'review' ? { key: 'review', label: slotOf(job)?.gating ? `review round ${nextRound(job)}: measuring the scene and cutting strips` : `review round ${nextRound(job)} by ${job.options.reviewer}: ${hasVideo(job) ? 'the finished video' : 'the preview'}` }
+        : job.phase === 'finish' && stage.key !== 'draft' ? { key: 'finish', label: `${job.review?.fixes?.length ? `fixing ${job.review.fixes.length} thing${job.review.fixes.length === 1 ? '' : 's'} the reviewer named` : job.review?.verdict === 'unreviewed' ? 'NOT reviewed' : 'review passed'}, then ${job.reviewDone ? 'drafting' : job.review?.mode === 'preview' ? 'the final render' : 'another look'}` } : stage;
     }
     if (job.state === 'done') v.title = readPublish(jobDir)?.title ?? null; // the list names a finished video by its title
     if (detail) {
@@ -640,4 +779,64 @@ export function createForgeShort({
   }
 
   return { options, create, createMany, revoice, list, get, cancel, resume, stopAll, fileOf, recover: load, pump, isBusy: () => Boolean(current || aheadSlot) || settling > 0, queueDir, _jobs: jobs };
+}
+
+// ---- the review gates (Phase 1, owner 2026-12-12) ----------------------------------------------------------------------------------------
+/** The real gateFn: blender_worker/codebuilt/gates.py on the job folder, inside the graphics card's line (card.js), because it loads the whole
+ *  scene in Blender and, on the preview round, renders frames. A busy card (exit 75) is asked again every minute until the job's gate clock ends. */
+// The process and everything below it, each with its start time (so a number Windows gives again later is not taken for it).
+// ponytail: two known gaps, both needing Blender to survive taskkill /T /F first (not seen so far): (1) a card.js waiter in another process
+// that lists _card in the split second between the gate-hold write and the wrapper's death; (2) a dashboard restart inside the 30 s stop
+// wait, before the survivor's PID is saved in job.stray. Either lets one other video's GPU work overlap a stray Blender (slow or out of
+// memory, no data loss). Upgrade path if it is ever seen: write the gate-hold entry from card.js itself before it runs the command, and
+// save the whole process tree in job.stray as soon as the stop begins (Codex review 5, 2026-12-12).
+const processTree = (pid) => {
+  try { const rows = listProcesses(); const kids = descendantsOf(pid, rows); return rows.filter((r) => r[0] === pid || kids.has(r[0])).map((r) => ({ pid: r[0], started: r[3] ?? null })); } catch { return [{ pid, started: null }]; }
+};
+export function runGates({ root, queueDir, python = 'python', node = process.execPath, cardFile = path.join(HERE, 'card.js'), retryMs = 60_000, stopWaitMs = 30_000, treeOf = processTree, kill = killTree, alive = pidAlive }) {
+  const script = `${path.resolve(root).split(path.sep).join('/')}/blender_worker/codebuilt/gates.py`;
+  return (job, { jobDir, round, signal, onPid = () => {} }) => new Promise((resolve, reject) => {
+    const command = `${python} ${script} ${String(jobDir).split(path.sep).join('/')} --round ${Number(round)}`;
+    let wait = null;
+    const once = () => {
+      if (signal?.aborted) return reject(new Error('stopped'));
+      let out = '';
+      const child = spawn(node, [cardFile, queueDir, job.id, encodeCommand(command)], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      if (Number.isInteger(child.pid)) onPid(child.pid);
+      const keep = (d) => { out = (out + d).slice(-4000); };
+      child.stdout.on('data', keep); child.stderr.on('data', keep);
+      // Stopped: every process of the gate (card.js, python, Blender) is listed first, then killed, then waited for, at most stopWaitMs. The
+      // answer comes only when all are gone; those still alive after that are named (stuckPids) and the card stays held while any of them lives.
+      // The card itself is held by gateFirst from the moment of the stop (its abort listener runs before this one), so killing the wrapper and
+      // with it its place in the card line leaves no gap for another video's GPU work.
+      const stop = () => {
+        const tree = treeOf(child.pid);
+        kill(child);
+        const until = Date.now() + stopWaitMs;
+        const look = () => {
+          const left = tree.filter((p) => alive(p.pid));
+          if (!left.length) return reject(new Error('stopped'));
+          if (Date.now() >= until) return reject(Object.assign(new Error(`process${left.length === 1 ? '' : 'es'} ${left.map((p) => p.pid).join(', ')} of the review gate ${left.length === 1 ? 'was' : 'were'} still running ${Math.round(stopWaitMs / 1000)} s after it was stopped`), { stuckPids: left }));
+          return setTimeout(look, 250);
+        };
+        look();
+      };
+      signal?.addEventListener('abort', stop, { once: true });
+      child.on('error', (e) => { signal?.removeEventListener('abort', stop); if (!signal?.aborted) reject(e); });
+      child.on('close', (code) => {
+        signal?.removeEventListener('abort', stop);
+        if (signal?.aborted) return undefined; // stop() answers
+        if (code === 0) return resolve(out);
+        if (code === 75) { // the other video has the card: try again later. The waiting listener goes away when the retry starts, so a stop
+          // during the retry is answered only by that attempt's own stop() (which reports survivors), never by this stale one (Codex review 5).
+          const giveUp = () => { clearTimeout(wait); reject(new Error('stopped')); };
+          wait = setTimeout(() => { signal?.removeEventListener('abort', giveUp); once(); }, retryMs);
+          signal?.addEventListener('abort', giveUp, { once: true });
+          return undefined;
+        }
+        return reject(new Error(`gates.py exited ${code}: ${out.trim().split(/\r?\n/).slice(-2).join(' | ').slice(0, 300)}`));
+      });
+    };
+    once();
+  });
 }

@@ -11,7 +11,7 @@
 //   GET  /api/forge-short/jobs/:id/sheet    final_sheet.jpg
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createForgeShort, ForgeShortError, ID_RE } from '../forgeShort/jobs.js';
+import { createForgeShort, ForgeShortError, ID_RE, QUEUE_DIRNAME, runGates } from '../forgeShort/jobs.js';
 import { createDailyMaker } from '../forgeShort/dailyMaker.js';
 import { getAllChannels } from './channelsManager.js';
 import { scanAuth } from './channel.js';
@@ -27,9 +27,12 @@ let sharedDaily = null;
 export function defaultForgeShort() {
   if (shared) return shared;
   const root = process.env.FORGEAI_ROOT || path.resolve(HERE, '../../..');
+  const jobsDir = process.env.FORGEAI_AGENT_JOBS_DIR || path.join(root, 'output', 'agent-jobs');
   shared = createForgeShort({
     root,
-    jobsDir: process.env.FORGEAI_AGENT_JOBS_DIR || path.join(root, 'output', 'agent-jobs'),
+    jobsDir,
+    // before each review round: measured checks of the scene and the reviewer's strips (blender_worker/codebuilt/gates.py, Phase 1 gates)
+    gateFn: runGates({ root, queueDir: path.join(jobsDir, QUEUE_DIRNAME) }),
     draftsDir: process.env.FORGEAI_DRAFTS_DIR || path.join(root, 'output', 'drafts'),
     channelIds: () => { try { return [...new Set(['default', ...getAllChannels().map((c) => c.id).filter(Boolean)])]; } catch { return ['default']; } },
     // id -> the channel's name, so the page never has to show an id

@@ -133,6 +133,7 @@ export function scanDrafts() {
       future_upload: Boolean(meta.future_upload_at && !meta.youtube),
       ...(isCodebuiltDraft({ meta }) && { codebuilt_links: safeLinks(draftId, meta.codebuilt.files) }), // KAN-923: editable code/audio/subtitles/contact sheets/report
       ...(generation.visual_check?.approved === false && { visual_check: generation.visual_check }),
+      ...(typeof meta.review_warning === 'string' && meta.review_warning && { review_warning: meta.review_warning.slice(0, 1200) }), // Make a short: a round nobody reviewed
       comfyui_prompt: generation.comfyui_prompt || '',
       negative_prompt: generation.negative_prompt || '',
       has_graphic: hasGraphic,
