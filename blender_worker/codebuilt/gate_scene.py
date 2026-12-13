@@ -102,6 +102,7 @@ def people(scene):
             kids = list(o.children_recursive)
             kids += [m for m in scene.objects if str(m.get("forge_owner", "")) == o.name and m not in kids]
             out.append({"root": o, "name": o.name, "id": o["asset_id"], "meshes": [m for m in kids if m.type == "MESH"],
+                        "own": [m for m in o.children_recursive if m.type == "MESH"],  # without the forge_owner parts: those may be parked far away
                         "rig": next((m for m in kids if m.type == "ARMATURE"), None)})
     return out
 
@@ -241,7 +242,7 @@ def main():
     height = None
     for p in ppl:
         zs = []
-        for m in p["meshes"]:
+        for m in p["own"] or p["meshes"]:  # an owned part parked at z = -30000 made the person 30,001.75 units tall (fs-1213-you-woke-up-and-your-skin-2)
             co = np.empty(len(m.data.vertices) * 3)
             m.data.vertices.foreach_get("co", co)
             mw = np.array(m.matrix_world)
@@ -305,7 +306,8 @@ def main():
         # People in the picture: evaluated meshes once per frame (a person parked out of view is not checked).
         bodies = []
         for p in ppl:
-            verts, tris = meshes_world([m for m in p["meshes"] if not m.hide_render], dg)
+            # an owned part (forge_owner) parked out of the camera's view is not the body in this frame
+            verts, tris = meshes_world([m for m in p["meshes"] if not m.hide_render and (m in p["own"] or not cam or in_view(scene, cam, obj_box(m, dg)))], dg)
             if verts is None:
                 continue
             pbox = box_of(verts)

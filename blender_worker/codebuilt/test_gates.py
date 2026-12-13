@@ -128,6 +128,20 @@ bpy.ops.object.mode_set(mode="OBJECT")
 rig.parent, rig.location = me, (0, -3, 0.9)
 hands = cube("hands", (0.8, 0.05, 0.6), (0, -2.88, 0.9))
 hands["forge_owner"] = "me"
+cast = cube("cast", (0.3, 0.3, 0.3), (0, 0, -30000))      # an owned part parked far below: never the body, never the person's height
+cast["forge_owner"] = "you"
+her = bpy.data.objects.new("her", None)                    # a rigged person in view beside "you": her head stays a normal head
+sc.collection.objects.link(her)
+her["asset_id"] = os.environ.get("GATE_TEST_ASSET", "person_her")
+cube("her_body", (0.3, 0.3, 1.75), (0.5, 0, 0.875), her)
+herrig = bpy.data.objects.new("herrig", bpy.data.armatures.new("herrig"))
+sc.collection.objects.link(herrig)
+bpy.context.view_layer.objects.active = herrig
+bpy.ops.object.mode_set(mode="EDIT")
+hb = herrig.data.edit_bones.new("head")
+hb.head, hb.tail = (0, 0, 1.55), (0, 0, 1.75)
+bpy.ops.object.mode_set(mode="OBJECT")
+herrig.parent, herrig.location = her, (0.5, 0, 0)
 cam_data = bpy.data.cameras.new("cam")
 cam_data.clip_start = 0.01
 cam = bpy.data.objects.new("cam", cam_data)
@@ -174,7 +188,14 @@ def test_gate_a_fails_a_sunk_body_a_body_in_a_prop_a_body_wholly_inside_and_a_co
     job = _job(tmp_path)
     req = {"script": str(job / "src" / "build_and_render.py"), "out": str(tmp_path / "gate_a.json"), "tmp": str(tmp_path / "tmp"), "duration": 4.0,
            "every": 5, "beats": [{"t": 0.2, "kind": "touch", "actor": "you", "bone": "head", "target": "table"}], "head_times": [], "render": None}
-    c = gates.run_gate_a(req, str(tmp_path))["checks"]
+    req["head_times"] = [0.2, 3.7]
+    full = gates.run_gate_a(req, str(tmp_path))
+    c = full["checks"]
+    # The owned cast parked at z = -30000 is neither the body nor the person's height: a normal head stays a normal head (about 20 px
+    # in this 192 px frame), and the head the camera sits inside (the POV person) is not in view.
+    assert abs(full["person_height"] - 1.75) < 0.01
+    seen = [h for h in full["heads"] if h["in_view"]]
+    assert seen and all(10 <= h["size"] <= 40 for h in seen) and len({h["person"] for h in seen}) == 1
     assert {x["t"] for x in c["floor"]["fails"]} and all(0.5 <= x["t"] < 1.0 for x in c["floor"]["fails"])
     inside = {(x["with"], 1.0 <= x["t"] < 1.5 or 2.0 <= x["t"] < 2.5) for x in c["overlap"]["fails"]}
     assert inside == {("table", True), ("crate", True)}                 # the crate: wholly inside, no surface crossing; the table
