@@ -51,11 +51,20 @@ before. The rules marked (2026-11-26) come from that study.
    bones, veins) you build yourself from simple stylized shapes placed inside a semi-transparent or X-ray copy of
    the person; it reads as a cartoon diagram, not anatomy. If you cannot build the inside convincingly, pick a topic
    that shows on the outside (size, speed, glow, surface).
-   **It costs "you" something (2026-11-25).** The change first looks like a gift, then it hurts, traps, breaks or
-   ends you. A video where nothing bad happens ("Nothing breaks. Nothing hurts.", "You just drift, forever") is out.
+   **It costs "you" something (2026-11-25).** The change may first look like a gift (only when it really has one,
+   see "The script"); then it hurts, traps, breaks or ends you. A video where nothing bad happens ("Nothing breaks.
+   Nothing hurts.", "You just drift, forever") is out.
    Say the cost plainly in words, show it with stylized pictures; still no blood or wounds on screen.
+   **The cost reaches the whole person (2026-12-13).** By the last line "you" as a whole are trapped, stopped,
+   overwhelmed or ended. A cost that stays on one hand, a nuisance that passes, or a joke with no cost is not
+   enough. Why (one reviewer's reading of the nineteen `man-young` videos of 40 s or less that have numbers; a
+   hint, not a test): eight of the nine watched 76% or more end with the whole person caught (a puddle, a statue,
+   worn by the hair, crushed by the air), and three of the ten others do. The others stop at one hand ("Your Hand
+   Is Now A Machine", 52.5% watched), at a few blind days a month ("What If You Shed Your Skin Like a Snake?",
+   53%) or at a joke ("The tea is still warm.", 71.4%). Never wave a consequence away to keep a joke ("Ignore the
+   air." in that last video): what really follows from the change is the story.
 1. "You" (or the human body) is the subject, on screen in every shot.
-2. One impossible change, said in one line, like the three example topics in "The script" below (those three are
+2. One impossible change, said in one line, like the example topics in "The script" below (all of them are
    already made: pick a new one).
    **Prefer a change that keeps going (2026-12-09).** The change has a step that repeats and gets worse: every
    breath, every touch, every five seconds, a metre every minute. Why (ForgeIf Analytics, 28 videos, a small sample):
@@ -97,9 +106,8 @@ before. The rules marked (2026-11-26) come from that study.
    and one hit is finished before the next begins: take the oldest hit that has fewer than five. A follow-up
    comes from the hit's family: the same direct effect (the second name above), with another trigger, another
    body part, another place and another kind of ending each time. Say each turn of the story (the step from the
-   gift to the cost, the step to the worse cost) in words that none of the last four drafts used: the lines the
-   shapes below give for those steps, such as "And there's a worse problem.", are examples of the step, not
-   fixed wording. For a follow-up nothing in "Not the same kind of change twice running" above applies: not the
+   gift to the cost, the step to the worse cost) in words that none of the last four drafts used ("The turns in
+   your own words" in "The script" asks this of every video). For a follow-up nothing in "Not the same kind of change twice running" above applies: not the
    preference for an idea that differs from each of the last two (the owner's words), and so not the one against
    a rising amount when three of the last four have one either (a hit whose change is a rising amount could have
    no follow-ups otherwise). "No template" still does: the same family is not the same script. Write
@@ -113,11 +121,12 @@ before. The rules marked (2026-11-26) come from that study.
    followed the bones video of 2026-12-01 passed 5,000 views (every touch, every breath, the hair).
 3. A counter only where one fits (2026-11-25): when the idea has a quantity that climbs (your weight, the metal on you,
    your height), show it; otherwise leave it out. Never pick or bend an idea just to have a counter.
-4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start. It never
+4. Every beat is worse, stranger or more dangerous than the one before, after the hopeful beat at the start (when
+   the idea has one). It never
    goes back down until the loop. (The one everyday comparison of "The script" is no step down and no step up: it
    says the cost just named in another way.)
-   **One change, and nothing new in the middle (2026-12-09).** Name the one impossible change at the start: in the
-   first sentence, or by the second in the "You wake up" shape. For a change that repeats, name what sets it off
+   **One change, and nothing new in the middle (2026-12-09).** Name the one impossible change at the start, in the
+   first sentence (2026-12-13: also in the "You wake up" shape, see "The script"). For a change that repeats, name what sets it off
    and how it grows each time ("every breath", "ten degrees every minute", "twice as high as the last jump").
    Later lines may explain how it works, give a starting value, or show an ordinary consequence. If a beat needs
    a new trigger, a new power, an immunity, or a wider effect than the opening allows, set it up in the opening
@@ -162,7 +171,8 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   3. A cutaway (item 7 of "Close on the body and the reaction" below) is welcome here when it moves and reads at
      a glance: the skeleton fading on an X-ray, nerves lighting up along an arm, stone filling a cross-section.
      Out: a flat abstract graphic, a cloudy or see-through overlay standing in for a mechanism, a number over an
-     empty table ("40 KG"), and lines about the counting itself ("Let's run the numbers.").
+     empty table ("40 KG"), lines about the counting itself ("Let's run the numbers."), and a list of what is
+     missing ("No traffic. No snoring. No alarm."): nothing happens in it and there is nothing to show.
   Before the final encode put the frames at 3, 4.5, 6, 7.5 and 9 s side by side and check them against these three. The
   reviewer gets the same seconds (strips W01 to W05) and sends back a named thing that is missing, two in a row with
   nothing new, an abstract shape, a person standing still or an empty room.
@@ -337,11 +347,11 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - **Sound:** as SKILL.md section 7 says: a real music bed and recorded effects from the kit, a hit on every cut.
 
 ## The script (2026-11-25; replaces SKILL.md section 3 for this route)
-Write it in one of three shapes. Pick the one that fits the idea, and vary the shape across a day's videos.
+Write it in one of four shapes. Pick the one that fits the idea, and vary the shape across a day's videos.
 
 1. **Twist chain.** "If <the change to you>, you'd think <the gift>." → the gift in one picture → "But <why it goes
-   wrong, with one number you can picture>, so <what that does to you>." → the everyday comparison → "And there's a
-   worse problem." → the worse cost → the payoff line. Example: "If your skeleton was swapped for solid steel, you'd
+   wrong, with one number you can picture>, so <what that does to you>." → the everyday comparison → the turn to
+   something worse, in this script's own words → the worse cost → the payoff line. Example: "If your skeleton was swapped for solid steel, you'd
    think nothing could ever break you. [...] But steel is about four times heavier than bone, so you'd suddenly carry
    at least thirty extra kilos on the inside. It's like carrying a packed suitcase on your back, every hour of the
    day. [...] Your bones would survive anything. You wouldn't."
@@ -350,10 +360,20 @@ Write it in one of three shapes. Pick the one that fits the idea, and vary the s
    short, concrete examples → the payoff line. Example: "Put a working eye in the middle of each palm. [...] Now you
    can look around corners [...]. But your hands could never rest. Lean on a table, and that eye goes dark. [...] And every
    high five would feel like a punch in the eye."
-3. **You wake up.** Present tense, second person: "You wake up, and <the first small strange thing>." → name the
-   change → one fun beat ("It's kind of amazing.") → "Then <it reaches the world around you>" → it gets out of control
-   → the payoff line. Example: "You wake up, and every fork in the kitchen is stuck to your arm. Your skin has turned
-   into a magnet. [...] You're the middle of a ball of scrap metal."
+3. **You wake up.** Present tense, second person: "You wake up, and <the change, already done to you>." → the
+   change at work in one picture (the fun of it, when it has one) → "Then <it reaches the world around you>" → it
+   gets out of control → the payoff line. Example: "You wake up, and all two hundred and six of your bones are
+   gone. Your arm pours off the bed like a wet noodle. [...] Now you're a puddle with perfect teeth."
+   **The first sentence is the change itself, not a first sign of it (2026-12-13).** That bones video kept 50.5%
+   of its viewers past the start. The two that opened on a sign and named the change in sentence two kept 38.9%
+   ("You wake up, and every fork in the kitchen is stuck to your arm. Your skin has turned into a magnet.") and
+   41.7% ("You wake up, and the rain outside is hanging in midair."). Three videos: a hint, not proof.
+4. **Ladder (2026-12-13).** The change with its step, in one short sentence ("Every second, you shrink by half.")
+   → the steps in order, each a short picture one size worse than the last ("Two seconds in, your coffee mug is a
+   tower. Now crumbs are boulders.") → the step where it turns against "you" → the last step → the payoff line.
+   It needs no gift: the climb holds the viewer. A counter fits this shape (idea rule 3). Three of the nine
+   best-watched `man-young` videos are ladders: half the size every second (84% watched), a sense lost every five
+   seconds (78%), time racing past you (76%).
 
 In every shape the everyday comparison (its rule is below) comes right after the first concrete cost: the first
 sentence that says something bad that happens to "you" and that a picture can show. The turn word can come a
@@ -361,12 +381,29 @@ sentence earlier: "But your hands could never rest." only says that trouble is c
 eye goes dark." is the cost. In shape 1 the cost is the "But ..., so ..." sentence. In shape 2 it is the first
 daily-life example, and the comparison takes the place of one of the two or three examples. In shape 3 it is the
 first thing that goes wrong for "you" once the change reaches the world around you, which can be later than "Then".
+In shape 4 it is the first step that hurts "you".
 
 Rules for every shape:
 - The first spoken words are the premise ("If your...", "Put a...", "You wake up..."). The voice does not say "What
   if": it saves those two seconds for the change itself.
 - The first sentence names the change and is said within about 5 s (the hair video's first sentence, change and
-  gift together, ends at 5.0 s); the hopeful promise (the gift) follows by about 8 s, before the turn to the cost.
+  gift together, ends at 5.0 s); when the change has a gift, it follows by about 8 s, before the turn to the cost.
+  **A gift only when the idea really has one (2026-12-13).** Do not invent a hope nobody would have ("If the air
+  around your body vanished, you'd think you'd finally found perfect silence"; that video was watched 60.5%).
+  Without an honest gift, open on the first thing that happens, as the ladder does. Seven of our ten best-watched
+  videos have a gift, so a true one stays welcome; 20 of the 28 Zack D. Films scripts we read (2026-12-13) have
+  none and open on the action.
+- **The turns in your own words (2026-12-13).** The step from the gift to the cost and the step to something
+  worse are said in words that fit this script. Read the `script` of the four newest drafts of this channel (the
+  same four as in "Not the same kind of change twice running") and use none of their turning lines. "And there's
+  a worse problem." is in 11 of our 52 scripts, and "At first ..." or "kind of amazing" in 8. They do not lose
+  viewers (three of the nine best-watched have the first), but one line across many videos is what YouTube's
+  rule against videos made from one template looks at. Often the turn needs no line of its own: the next
+  consequence, said with its cause, is the turn.
+- **A beat may be "you" trying to fix it (2026-12-13).** The fix fails, or its side effect is the next, worse
+  problem ("But scissors can't keep up: cut one side, and the other side has already hit the floor." in the hair
+  video). It uses ordinary things and adds no new rule (idea rule 4). An option for variety, not a quota: 14 of
+  the 28 Zack D. Films scripts we read move forward this way, and ours almost never do.
 - The middle is a chain of consequences joined by "but", "so", "meaning", "because", "now"; each consequence is
   something the picture can show. **The cause of each turn is said or shown (2026-12-09).** Where a viewer could
   not work out why a beat happens, put the cause and its effect in one sentence, in words that fit that script
@@ -424,8 +461,8 @@ Rules for every shape:
 - 80 to 95 words when 30 s is asked; `man-young` speaks about 3 words a second with the default pause (2.8 to
   3.5 in sixteen takes measured on 2026-12-09), so time the take.
 - The last line is the payoff, as "The ending answers the question" says.
-- **Check the words before the voice is recorded (2026-12-09).** Answer the five script questions of the judge
-  round (the one change, the causes, the comparison, the numbers, the payoff) for the final script. The builder
+- **Check the words before the voice is recorded (2026-12-09).** Answer the six script questions of the judge
+  round (the one change, the causes, the turns, the comparison, the numbers, the payoff) for the final script. The builder
   may mend words, but never drops or weakens the comparison or the answering payoff: both are settled here, on
   the words and on the planned pictures, because nobody can change them after the render. Where it breaks one, change
   the fewest lines that mend it, update the sums and the shot times, and say each change in MAKING-OF.md. After
@@ -435,7 +472,7 @@ Rules for every shape:
   thing a viewer should feel at the last line: "no way" (shock), "wow" (scale), or "that would be me" (dread or a
   laugh). Then cut every sentence that does not build to it. A small payoff (a picture that answers "and then?")
   lands every 5 to 8 s, not only at the end.
-- Write your own idea and lines. The three examples show the shapes only: do not reuse their topics or lines.
+- Write your own idea and lines. The examples show the shapes only: do not reuse their topics or lines.
 - The question may be one that already worked on other channels (2026-11-26, owner approved): nobody owns a
   question. Choose it fresh from what is being watched now, as SKILL.md section 1 says (owner, 2026-12-01: no fixed
   list; `proven-questions.md` is only a fallback). Never take another channel's title wording, script lines, shots,
@@ -603,12 +640,15 @@ Rules for every shape:
   small, sentence case and about 72% down the frame?
 - Is the voice `man-young` (or the voice the task named) with no `pause_s` in the request? For 30 s: how many
   sentences (8 to 12), and is any over 20 words?
-- The one change: quote sentence one (two in the "You wake up" shape). What is the impossible change, and what
+- The one change: quote sentence one. Does it name the impossible change itself (not a first sign of it), and what
   sets it off? Quote any later beat that needs a new trigger, power, immunity or a wider effect: does the
   opening set it up?
 - The causes: for each turn of the story, quote the cause and the effect, or name the frame that shows the link.
   Do two beats repeat the same thing? Quote both and say what the later one adds. (Leave the comparison out of
   this: it has its own question.)
+- The turns: quote the sentence that turns to the cost and the one that turns to something worse (or say that the
+  next consequence does it). Is either one a turning line of the four newest drafts? Is the gift, if there is
+  one, a hope a person would really have?
 - The comparison (the words from `voice/timing.json`, the picture from the frames): is there exactly one? Quote
   it and the first concrete cost before it. Does it come right after that cost, and does it make that cost easier
   to feel? Is it 10 to 16 words, from daily life, with no new change, rule or number? Does the story get worse
@@ -643,12 +683,13 @@ Rules for every shape:
 - Which reaction did the making-of name, and does the last line cause it? Which sentences do not build to it?
 - Are the first three tags `what if`, the subject, one wide word, with no title, `shorts` or `blender` among them?
 - Is the extreme thing visible in frame 0 (with the counter already moving, if there is one)?
-- Which of the three shapes is the script? Which sentence turns the gift into a cost, whatever word starts it?
+- Which of the four shapes is the script? Which sentence turns to the cost (from the gift, when there is one),
+  whatever word starts it?
 - Does the voice start on the premise, not on "What if"? Are the sentences joined by reasons, not scene captions?
-- Does it cost "you" something, said plainly by the last line?
+- Does it cost "you" something, said plainly by the last line, and does the cost have the whole person by then
+  (not one hand, not a nuisance that passes, not a joke)? Is any consequence waved away ("Ignore the air.")?
 - Would a viewer who saw only seconds 0 to 3 know what is happening to "you"?
-- After the hopeful start, is every beat worse, stranger or more dangerous than the one before (the comparison
-  aside)?
+- After the start, is every beat worse, stranger or more dangerous than the one before (the comparison aside)?
 - Does the last spoken line say what finally happens? Would a viewer feel the question was answered?
 - The builder lists in MAKING-OF.md the exact frame numbers to check: the loop pair (frame 0 and the last frame),
   the frame of each spoken action, the start, middle and end frame of each contact, each effect, and both sides of

@@ -121,7 +121,8 @@ The skill files are in `.claude/skills/forge-short/` (`SKILL.md`, `unreal.md`, `
 ## 2. Script (what the voice says)
 
 ### What we do now
-- One of three shapes: a twist chain, "how it would work", or a second-person "you wake up" story. The script says
+- One of four shapes: a twist chain, "how it would work", a second-person "you wake up" story, or a ladder of
+  steps (2026-12-13). The script says
   its premise in the first words and does not say "What if" aloud. (2026-12-09: there is no hook text on screen
   any more; 8 to 12 sentences for 30 s.)
 - Sentences carry reasons ("but", "so", "because"); about 80 to 95 words for 30 s. A running counter is optional.
