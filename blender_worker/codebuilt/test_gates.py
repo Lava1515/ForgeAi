@@ -130,7 +130,8 @@ hands = cube("hands", (0.8, 0.05, 0.6), (0, -2.88, 0.9))
 hands["forge_owner"] = "me"
 cast = cube("cast", (0.3, 0.3, 0.3), (0, 0, -30000))      # an owned part parked far below: never the body, never the person's height
 cast["forge_owner"] = "you"
-her = bpy.data.objects.new("her", None)                    # a rigged person in view beside "you": her head stays a normal head
+cube("vault", (2, 2, 2), (0, 0, -40))                      # a solid thing where the cast parks at 4-4.5 s: only a body that wrongly holds the cast is inside it
+her =bpy.data.objects.new("her", None)                    # a rigged person in view beside "you": her head stays a normal head
 sc.collection.objects.link(her)
 her["asset_id"] = os.environ.get("GATE_TEST_ASSET", "person_her")
 cube("her_body", (0.3, 0.3, 1.75), (0.5, 0, 0.875), her)
@@ -155,7 +156,10 @@ sc.collection.objects.link(light)
 def pose(t):
     # 0-0.5 s clean; 0.5-1 s sunk 0.3 m under the floor; 1-1.5 s inside the table; 1.5-2 s a board covers the lens;
     # 2-2.5 s wholly inside a big crate (no surface crosses another); 2.5-3 s inside the table again, which this shot marks "ignore";
-    # 3-3.5 s on the lower storey of a two-storey floor; 3.5-4 s the POV hands cover the lens.
+    # 3-3.5 s on the lower storey of a two-storey floor; 3.5-4 s the POV hands cover the lens;
+    # 4-4.5 s the body itself is hidden from the render and only the coat shows: the cast, parked 40 below, is still not the body.
+    body.hide_render = 4.0 <= t < 4.5
+    cast.location = (0, 0, -40) if 4.0 <= t < 4.5 else (0, 0, -30000)
     root.location = ((0, 0, -0.3) if 0.5 <= t < 1.0 else (0, 1.5, 0.05) if 1.0 <= t < 1.5 or 2.5 <= t < 3.0 else (0, 6, 0.5) if 2.0 <= t < 2.5
                      else (0, 3.5, 0) if 3.0 <= t < 3.5 else (0, 0, 0))
     coat.location = root.location + Vector((0, 0, 1.2))
@@ -186,7 +190,7 @@ def _job(tmp_path):
 @pytest.mark.skipif(not HAVE_BLENDER, reason="Blender is not installed here")
 def test_gate_a_fails_a_sunk_body_a_body_in_a_prop_a_body_wholly_inside_and_a_covered_lens_and_passes_a_clean_frame(tmp_path):
     job = _job(tmp_path)
-    req = {"script": str(job / "src" / "build_and_render.py"), "out": str(tmp_path / "gate_a.json"), "tmp": str(tmp_path / "tmp"), "duration": 4.0,
+    req = {"script": str(job / "src" / "build_and_render.py"), "out": str(tmp_path / "gate_a.json"), "tmp": str(tmp_path / "tmp"), "duration": 4.5,
            "every": 5, "beats": [{"t": 0.2, "kind": "touch", "actor": "you", "bone": "head", "target": "table"}], "head_times": [], "render": None}
     req["head_times"] = [0.2, 3.7]
     full = gates.run_gate_a(req, str(tmp_path))

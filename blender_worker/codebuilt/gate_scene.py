@@ -307,10 +307,10 @@ def main():
         bodies = []
         for p in ppl:
             live = [m for m in p["meshes"] if not m.hide_render]
-            own = [m for m in live if m in p["own"]]
-            if own:  # an owned part (forge_owner) parked away from the body (two body heights or more) is not the body in this frame
-                near = box_of([c for m in own for c in obj_box(m, dg)])
-                live = [m for m in live if m in own or meet(obj_box(m, dg), near, pad=2 * H)]
+            ref = [m for m in live if m in p["own"]] or p["own"]  # where the body is: its own meshes, also when all are hidden from the render in this frame
+            if ref:  # an owned part (forge_owner) parked away from the body (two body heights or more) is not the body in this frame
+                near = box_of([c for m in ref for c in obj_box(m, dg)])
+                live = [m for m in live if m in p["own"] or meet(obj_box(m, dg), near, pad=2 * H)]
             verts, tris = meshes_world(live, dg)
             if verts is None:
                 continue
