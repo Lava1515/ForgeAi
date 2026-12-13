@@ -156,16 +156,21 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   room. No title card (only the small title line below), no fade-in. The voice starts within 0.15 s. Keep a bigger beat for the end: frame 0 is strange,
   the last beat is stranger.
   **Big at frame 0 (2026-12-13).** A change that grows step by step (the ladder shape, any "every <x>, you <y>")
-  opens on a step where it is already big, not on its first small one. The test: a stranger names what is
-  strange from the still frame alone, without the line (the reviewer's opening check asks exactly that). As a
-  guide: a part that changes size is at least twice, or at most half, its normal size; a change that spreads
-  covers about a third of the body or more; a gap under the feet is knee-high or more. The words start there too: the small early steps go into the opening sentence or are skipped ("Every
-  second, you shrink by half. Two seconds in, your coffee mug is a tower."), and the first step the voice counts
-  is the one the picture opens on or the next one. The video still grows from there to the end, and the loop
-  returns to this frame. Why: `fs-1213-your-feet-doubled-in-size` opened on step one with two sneakers of normal
-  size, and the reviewer answered "nothing" to what is strange in the opening in all three rounds;
-  `fs-1212-auto-6` ("Talking Makes You Disappear") opened with only the feet gone, at floor level, and failed the
-  same check three times. Two videos: a hint, and the fault is the same in both.
+  opens on the first step that reads, which may be step one when step one already reads big. The test: a
+  stranger names the change, or its visible effect on "your" body, from the opening picture alone, without the
+  line (the reviewer's opening check asks the same question of the opening strip). Examples, not cut-offs: a
+  part twice or half its normal size, a change that covers a third of the body, a knee-high gap under the feet.
+  Judge by whether it reads against a familiar thing in the frame (the shoe beside a door, the head under the
+  ceiling): a foot one and a half times its size with nothing beside it reads as a foot nearer the lens. When
+  the first steps cannot read, the story opens later and the voice counts from there ("Every second, you shrink
+  by half. Two seconds in, your coffee mug is a tower."). Sentence one keeps the trigger and the amount of each
+  step. Every numbered step the voice names matches the picture and the counter at the moment it is said. If
+  sentence one states the first concrete cost, the comparison comes next, as in every shape. The video still
+  grows from there to the end, and the loop returns to this frame. Why: `fs-1213-your-feet-doubled-in-size`
+  planned the front foot at 1.5 times at frame 0, and in all three rounds the reviewer answered "nothing" to
+  what is strange in the opening: two ordinary sneakers, the nearer one bigger by perspective.
+  `fs-1212-auto-6` ("Talking Makes You Disappear") opened with the feet and lower shins missing near the floor,
+  and all three rounds asked for a clearer opening. Two videos: a hint.
 - **Seconds 3 to 12 keep the promise (owner, 2026-12-12).** Why (ForgeIf Analytics, 29 videos of about 30 s): the
   ten watched 76% or more and the nineteen others are 0.06 apart at 3.5 s and 0.24 apart at 12.5 s (share of
   viewers still watching), and the gap never closes; among the `man-young` videos alone it opens the same way. In
@@ -395,8 +400,8 @@ only among the shapes that fit it.
    more dangerous than the last (idea rule 4) and reads with the sound off (idea rule 5) ("Two seconds in, your
    coffee mug is a tower. Now crumbs are boulders.") → the first step that costs "you" something → the everyday
    comparison → the steps go on → the last step → the payoff line, which answers the opening like every payoff.
-   The first step shown is already a big one ("Big at frame 0" in "What changes against SKILL.md"): the example
-   skips to "Two seconds in".
+   The first step shown is one that already reads ("Big at frame 0" in "What changes against SKILL.md"): in the
+   example, "Two seconds in" is where the story opens.
    It needs no gift: the climb holds the viewer. A counter only as idea rule 3 says: when a quantity moves with
    each step; it may fall (your height) or count what is gone (the senses you have lost). Three of the nine
    best-watched `man-young` videos of 40 s or less are ladders: half the size every second (84% watched), a
@@ -515,34 +520,47 @@ Rules for every shape:
   the words and on the planned pictures, because nobody can change them after the render. Where it breaks one, change
   the fewest lines that mend it, update the sums and the shot times, and say each change in MAKING-OF.md. After
   the render the reviewer can ask for new pictures, not for new words.
-- **The pictures the script leans on (2026-12-13).** At the same moment, before the voice is recorded, the
-  planner writes into PLAN.md, for every sentence, the one thing the picture must show for the sentence to be
-  true, and what shows it (two more columns in the shot list are enough). Frame 0, the proof at 6 to 8 s and
-  the payoff are marked.
-  "What shows it" is one of three:
-  1. A library asset, by its id. Search `blender_worker/codebuilt/assets/catalog.json` for the word (on
-     2026-12-13: about 90 small props such as furniture, plants, rocks, a street lamp, one car; 37 skies; the
-     people).
-  2. A helper of this file: a pose, a face, the point-of-view hands, a counter, a cutaway.
-  3. A thing the builder makes from simple shapes that still reads as that thing at phone size: a room, a wall,
-     a door, furniture, a box, flat ground, a glow, a growing or shrinking part of the body.
-  When none of the three shows it, change the beat now, not the idea: say the same step through "you" and a thing
-  the builder has. What came out as plain shapes when made by hand (the three test videos of 2026-12-13):
-  - birds and other animals (the catalogue has a rat and a few statues, no bird): flat wings with ball heads;
-  - a town seen from far above: boxes by day, and at night dots that read as a floor of lights or as stars;
-  - water going into or onto a body (a shower, rain, a squeezed arm): bars, discs and a flat cut-out;
-  - a body that gets heavier or fuller while nothing on its outline changes.
+- **The pictures the script leans on (2026-12-13).** At the same moment, before the voice is recorded, write
+  down for every sentence what the viewer must see: each action, change or consequence the sentence asks the
+  viewer to see, and for each the shot and what shows it (more columns in the shot list are enough). For the
+  everyday comparison, write the likeness that "The comparison picture" in "How to build it" asks for. Mark
+  frame 0, the proof shot (see "Seconds 3 to 12 keep the promise") and the payoff. The planner writes this in
+  `plan/PLAN.md`; when there is no plan, the builder writes it in MAKING-OF.md; a builder who changes a line
+  updates its entry before the voice is recorded.
+  "What shows it" is one of three, each named with what it does in the shot:
+  1. A library asset, by its id. Search `blender_worker/codebuilt/assets/catalog.json` for the word and for
+     other words for the same thing, and read the entry (id, kind, name) before you count on it: "car" also
+     finds `cardboard_box_01`, and the one car is `covered_car`, under a cover. On 2026-12-13 it holds 90 props
+     (furniture, plants, rocks, a street lamp), 37 skies and surroundings, and 15 people.
+  2. A helper of this file that can do it: a pose or a face from the lists in "Close on the body and the
+     reaction", the point-of-view hands, a counter. Its limits count: `grab` does not close the fingers of the
+     six.
+  3. A shape or a cutaway the builder makes: name the visible cue that makes the action read at phone size (the
+     gap and the shadow under the feet; the top of the head stopping on the ceiling line).
+  When nothing shows it, change the beat now, not the idea: say the same step through "you" and a thing the
+  builder has, and keep the trigger, the extent and the ending of the one change (idea rule 4). A search word
+  that finds nothing is no reason to drop a beat that a shape with a clear cue can show.
+  What did not read when made by hand (the three test videos of 2026-12-13, from their reviews):
+  - the birds (the catalogue has no bird that flies: a rat, a rubber duck, a few statues): crossed capsules,
+    then flat wings with ball heads, then grey slivers;
+  - a town seen from far above: plain boxes at dusk, a lit floor at night;
+  - water going into or onto a body: bars for the shower, a flat cut-out for the squeezed arm, rain streaks
+    that pass through the body;
+  - weight: some beats said "heavier" and nothing swelled; the scale with a strained face did read.
   So "By dinner, birds fly below your feet." becomes a step the builder can show (your own roof and the street
-  lamp below your feet), and "you come out forty kilos heavier" gets an outline that changes (arms that hang
-  thick and dark, a scale that reads it) or another step.
+  lamp below your feet), and a "heavier" beat gets its cue (the scale, arms that hang thick and dark) or
+  becomes another step.
   Read "How to build it" and "Close on the body and the reaction" before you write the script, not after: the
   six have open hands, arms below the shoulder, and one material for skin, clothes and hair. A script that
   says "your skin turns into <a material>" is seen on added parts (hands, forearms) or tints the clothes and
   the hair too: write the opening line for what will be seen ("your hands", "your arms"), or pick a change the
-  whole body can show. The builder checks these rows against its test frames, and a row whose picture does not
-  read is a fault to fix before the review, not after.
-  Why: in the last review round of those three videos, 12 of the 16 faults left were a sentence the picture
-  did not show (6 of 7, 3 of 3, 3 of 6), and none of the three passed a round. One day's count: a hint.
+  whole body can show. If the opening narrows the change to the hands, every later effect follows from those
+  hands. The builder checks these entries against its test frames, and one whose picture does not read is a
+  fault to fix before the review, not after.
+  Why: in the last review round of those three videos most fixes asked for a spoken action, change or
+  consequence to read more clearly (12 or 13 of 16, by how one fix is counted), and no round of the three
+  passed. Two of the plans had already named such a picture (the foot at 1.5 times, the water disappearing
+  into the skin): naming the cue does not replace the builder's look at its own frames. One day's count: a hint.
 - **One reaction, named before you write (2026-11-26).** People share and like a feeling, not information; on
   ForgeIf likes were about 1% of views and no video had a comment. Before the script, write in the making-of the one
   thing a viewer should feel at the last line: "no way" (shock), "wow" (scale), or "that would be me" (dread or a
@@ -712,7 +730,7 @@ Rules for every shape:
   not parented under the person gets `forge_owner`. `pov_hands` are the person's own rig and need nothing.
 
 ## Judge round, extra questions
-- Does frame 0 show the change on "your" body, big enough that a stranger names it from the still frame alone ("Big at frame 0")? Is there no hook text and no big title on screen (only the small title until 2 s), and are the captions
+- Does frame 0 show the change, or its visible effect, on "your" body, so that a stranger names it from the opening picture alone ("Big at frame 0")? Is there no hook text and no big title on screen (only the small title until 2 s), and are the captions
   small, sentence case and about 72% down the frame?
 - Is the voice `man-young` (or the voice the task named) with no `pause_s` in the request? For 30 s: how many
   sentences (8 to 12), and is any over 20 words?
