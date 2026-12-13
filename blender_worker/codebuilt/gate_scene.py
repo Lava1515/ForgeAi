@@ -306,8 +306,12 @@ def main():
         # People in the picture: evaluated meshes once per frame (a person parked out of view is not checked).
         bodies = []
         for p in ppl:
-            # an owned part (forge_owner) parked out of the camera's view is not the body in this frame
-            verts, tris = meshes_world([m for m in p["meshes"] if not m.hide_render and (m in p["own"] or not cam or in_view(scene, cam, obj_box(m, dg)))], dg)
+            live = [m for m in p["meshes"] if not m.hide_render]
+            own = [m for m in live if m in p["own"]]
+            if own:  # an owned part (forge_owner) parked away from the body (two body heights or more) is not the body in this frame
+                near = box_of([c for m in own for c in obj_box(m, dg)])
+                live = [m for m in live if m in own or meet(obj_box(m, dg), near, pad=2 * H)]
+            verts, tris = meshes_world(live, dg)
             if verts is None:
                 continue
             pbox = box_of(verts)
