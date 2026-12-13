@@ -56,9 +56,9 @@ before. The rules marked (2026-11-26) come from that study.
    Nothing hurts.", "You just drift, forever") is out.
    Say the cost plainly in words, show it with stylized pictures; still no blood or wounds on screen.
    **A cost "you" cannot get away from (2026-12-13).** By the last line the cost has the whole person (trapped,
-   stopped, overwhelmed or ended), or it comes back with everything "you" do ("And every high five would feel
-   like a punch in the eye."). Not enough: a cost that stays on one hand while the other still works, a nuisance
-   that passes, a joke with no cost. Why (one reviewer's reading of the nineteen `man-young` videos of 40 s or
+   stopped, overwhelmed or ended), or it keeps getting in the way of ordinary things "you" can no longer do as
+   before (the eyes in the palms: "And every high five would feel like a punch in the eye."). Not enough: a cost
+   "you" can work around (one hand, while the other still works), a nuisance that passes, a joke with no cost. Why (one reviewer's reading of the nineteen `man-young` videos of 40 s or
    less that have numbers; a hint, not a test): in eight of the nine watched 76% or more the story escalates to
    a trap that has the whole person (a puddle, a statue, worn by the hair, crushed by the air; the ninth is the
    eyes in the palms), and in three of the ten others. Examples from those others: one hand ("Your Hand Is Now A
@@ -390,11 +390,12 @@ Write it in one of four shapes. Pick the one that fits the idea, and vary the sh
 In every shape the everyday comparison (its rule is below) comes right after the first concrete cost: the first
 sentence that says something bad that happens to "you" and that a picture can show. The turn word can come a
 sentence earlier: "But your hands could never rest." only says that trouble is coming; "Lean on a table, and that
-eye goes dark." is the cost. In shape 1 the cost is the "But ..., so ..." sentence. In shape 2 it is the first
-daily-life example, and the comparison takes the place of one of the two or three examples. In shape 3 it is the
-first thing that goes wrong for "you", on the body or in the world around you, wherever it comes. In shape 4 it
-is the first step that takes something from "you" (a loss counts: the first sense gone), not the first step that
-hurts.
+eye goes dark." is the cost. The sentence that really is the first concrete cost decides the place, in every
+shape, also when it is the opening sentence (a twist chain without a gift can name its cost in sentence one: the
+comparison then comes second). Where it usually is: in shape 1 the "But ..., so ..." sentence. In shape 2 the
+first daily-life example, and the comparison takes the place of one of the two or three examples. In shape 3 the
+first thing that goes wrong for "you", on the body or in the world around you. In shape 4 the first step that
+costs "you" something: a hurt, or a loss such as the first sense gone.
 
 Rules for every shape:
 - The first spoken words are the premise ("If your...", "Put a...", "You wake up...", "Every second..."). The voice does not say "What
@@ -428,9 +429,10 @@ Rules for every shape:
   happens and that the picture can show ("Seconds 3 to 12 keep the promise" above has the picture rules). Out:
   a line about the counting itself ("Let's run the numbers."), a number before anything acts it out (the machine
   hand's forty kilos and four tonnes are said from 6 s to 11 s, and nothing breaks until 19 s), and a list of what is missing
-  ("No traffic. No snoring. No alarm."). A loss is said through an action that proves it ("A sour lemon? Just a
-  yellow ball.", "Your hand sinks right through the table."), not by naming what is gone. Check this on the words
-  before the voice is recorded: after the render nobody can change them.
+  ("No traffic. No snoring. No alarm."). A loss is said through an action that proves it and that the builder
+  can show ("You lean over the fresh bread and smell nothing."), not by naming what is gone. The one everyday
+  comparison is exempt when it falls in these seconds: it brings no new event, by its own rule. Check this on
+  the words before the voice is recorded: after the render nobody can change them.
 - The middle is a chain of consequences joined by "but", "so", "meaning", "because", "now"; each consequence is
   something the picture can show. **The cause of each turn is said or shown (2026-12-09).** Where a viewer could
   not work out why a beat happens, put the cause and its effect in one sentence, in words that fit that script
@@ -679,8 +681,8 @@ Rules for every shape:
   (The comparison with the newest drafts is the planner's and the builder's, before the voice is recorded; the
   dashboard reviewer cannot read other drafts and answers for this script only.)
 - Seconds 3 to 12 in words: quote each sentence spoken between about 3 s and 12 s. Is each a thing that happens
-  and that the picture can show? Is any a line about counting, a number nothing acts out yet, or a list of what
-  is missing?
+  and that the picture can show (the comparison aside: it has its own question)? Is any a line about counting, a
+  number nothing acts out yet, or a list of what is missing?
 - The comparison (the words from `voice/timing.json`, the picture from the frames): is there exactly one? Quote
   it and the first concrete cost before it. Does it come right after that cost, and does it make that cost easier
   to feel? Is it 10 to 16 words, from daily life, with no new change, rule or number? Does the story get worse
@@ -694,8 +696,10 @@ Rules for every shape:
   Does the line hold when taken literally? Quote the opening next to it: which thing, word or picture of the
   opening does the payoff turn into the cost, and does the shot before the loop return show it with the sound
   off? (That shot is the "last picture" of the review, not the one-second loop return after it.) Is the cost by
-  then one "you" cannot get away from (the whole person, or everything "you" do; not one hand, not a nuisance
-  that passes, not a joke with no cost)? Is any consequence waved away ("Ignore the air.")?
+  then one "you" cannot get away from: does it have the whole person, or keep getting in the way of ordinary
+  things "you" can no longer do as before? (Not enough: a cost "you" can work around, such as one hand while the
+  other still works; a nuisance that passes; a joke with no cost.) Is any consequence waved away ("Ignore the
+  air.")?
 - Does the change keep going with a step that repeats (preferred, not required)?
 - Count on the contact sheet: how many shots are waist-up or tighter? At least 60%?
 - How many full-body shots have the person under 30% of the frame height? At most one, as a scale reveal?
