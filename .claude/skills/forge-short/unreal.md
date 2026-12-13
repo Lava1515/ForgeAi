@@ -168,7 +168,9 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
   2. Between 6 s and 8 s one big, plain proof of the change is on screen: the gift at full size (the boneless
      body sliding under a door, the palm's own view around a corner) or the first trouble (scissors losing to the
      hair). A gift nobody can see ("your stomach never growls", "nobody talks over you") is not a proof. In the
-     "You wake up" shape the fun beat can be this proof, when the picture shows the gift at work.
+     "You wake up" shape the fun beat can be this proof, when the picture shows the gift at work. When the
+     everyday comparison's picture falls in these two seconds (a script whose cost comes early), the proof is
+     the shot right before it.
   3. A cutaway (item 7 of "Close on the body and the reaction" below) is welcome here when it moves and reads at
      a glance: the skeleton fading on an X-ray, nerves lighting up along an arm, stone filling a cross-section.
      Out: a flat abstract graphic, a cloudy or see-through overlay standing in for a mechanism, a number over an
@@ -349,7 +351,9 @@ Still forbidden: gore, weapons as the subject, politics, real living people, bra
 - **Sound:** as SKILL.md section 7 says: a real music bed and recorded effects from the kit, a hit on every cut.
 
 ## The script (2026-11-25; replaces SKILL.md section 3 for this route)
-Write it in one of four shapes. Pick the one that fits the idea, and vary the shape across a day's videos.
+Write it in one of four shapes. Pick the one that fits the idea, and vary the shape across a day's videos. The
+idea comes first: "Not the same kind of change twice running" (idea rule 2) chooses it, and the shape is varied
+only among the shapes that fit it.
 
 1. **Twist chain.** "If <the change to you>, you'd think <the gift>." → the gift in one picture → "But <why it goes
    wrong, with one number you can picture>, so <what that does to you>." → the everyday comparison → the turn to
@@ -388,7 +392,9 @@ Write it in one of four shapes. Pick the one that fits the idea, and vary the sh
    ("No coffee, no rain, no fresh bread."), which "Seconds 3 to 12 in words" below now rules out.
 
 In every shape the everyday comparison (its rule is below) comes right after the first concrete cost: the first
-sentence that says something bad that happens to "you" and that a picture can show. The turn word can come a
+sentence that says something bad that happens to "you" and that a picture can show. That is the one test in
+every shape: bad for "you" (grass lying flat under a heavy shadow is not it; the shadow dragging at "your" heels
+is). The turn word can come a
 sentence earlier: "But your hands could never rest." only says that trouble is coming; "Lean on a table, and that
 eye goes dark." is the cost. The sentence that really is the first concrete cost decides the place, in every
 shape, also when it is the opening sentence (a twist chain without a gift can name its cost in sentence one: the
@@ -426,8 +432,8 @@ Rules for every shape:
   rule. An option for variety, not a quota: 14 of the 28 Zack D. Films scripts we read move forward through an
   attempt to solve or build the thing.
 - **Seconds 3 to 12 in words (2026-12-13).** Every sentence spoken between about 3 s and 12 s is a thing that
-  happens and that the picture can show ("Seconds 3 to 12 keep the promise" above has the picture rules). Out:
-  a line about the counting itself ("Let's run the numbers."), a number before anything acts it out (the machine
+  happens (in a twist chain: that would happen) and that the picture can show ("Seconds 3 to 12 keep the
+  promise" above has the picture rules). Out: a line about the counting itself ("Let's run the numbers."), a number before anything acts it out (the machine
   hand's forty kilos and four tonnes are said from 6 s to 11 s, and nothing breaks until 19 s), and a list of what is missing
   ("No traffic. No snoring. No alarm."). A loss is said through an action that proves it and that the builder
   can show ("You lean over the fresh bread and smell nothing."), not by naming what is gone. The one everyday
