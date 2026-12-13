@@ -129,6 +129,10 @@ The skill files are in `.claude/skills/forge-short/` (`SKILL.md`, `unreal.md`, `
 - The last line is the payoff: what finally happens to you, grim or funny, 3 to 10 words. Never an unfinished line,
   never a question.
 - Our own idea each time. The examples in `unreal.md` show shapes only.
+- Before the voice is recorded the planner names, for every sentence, what the picture must show and what in the
+  library or the builder's hands shows it; a beat nothing can show is changed then. A change that grows step by
+  step opens on a step where it is already big (2026-12-13, after three test videos whose scripts were good and
+  whose pictures did not show what the voice said).
 
 ### Steps, in date order
 1. 2026-11-23: first unreal rule set: short lines, one picture each, no "because", a mandatory counter.
