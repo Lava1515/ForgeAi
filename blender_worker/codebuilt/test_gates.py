@@ -225,3 +225,17 @@ def test_a_round_whose_scene_could_not_be_measured_is_not_complete_even_with_eve
     assert gates.main([str(job), "--round", "1"]) == 2                   # ffmpeg made every strip, but Gate A did not run: a failed gate
     g = json.loads((job / "gates" / "r1" / "gates.json").read_text(encoding="utf-8"))
     assert g["complete"] is False and [s["name"] for s in g["strips"]] == g["expected"] and g["gate_a"] is None
+
+
+def test_a_head_the_camera_sits_inside_makes_no_face_tile_and_does_not_end_the_round(tmp_path):
+    """fs-1213-you-woke-up-and-your-skin-2, review round 3: a point-of-view shot gave a head of 43,225,186 px "in view";
+    the face-tile crop raised PIL's DecompressionBombError twice and the finished video was never reviewed."""
+    from PIL import Image
+    frame = tmp_path / "x_0001.jpg"
+    Image.new("RGB", (540, 960), (90, 90, 90)).save(frame)
+    strip = {"name": "S01", "peak": 4.5, "label": "react", "times": [4.25, 4.5, 4.75], "beat": {"kind": "react"}}
+    heads = [{"t": 4.5, "frame": 135, "person": 1, "x": 648, "y": 1508, "size": 43225186, "in_view": True},
+             {"t": 4.5, "frame": 135, "person": 2, "x": 540, "y": 600, "size": 300, "in_view": True}]
+    path, tiles = gates.compose(strip, {0: str(frame)}, lambda t: 0, heads, "You gasp.", str(tmp_path))
+    assert os.path.isfile(path)
+    assert [os.path.basename(t) for t in tiles] == ["S01_face2.jpg"]

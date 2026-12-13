@@ -440,7 +440,7 @@ def main():
             up = cam.matrix_world.to_3x3() @ Vector((0, 1, 0))
             a, b2 = world_to_camera_view(scene, cam, c), world_to_camera_view(scene, cam, c + up * 0.13 * H)
             heads.append({"t": tt, "frame": f, "person": i, "x": round(a.x * W), "y": round((1 - a.y) * Hpx),
-                          "size": round(abs(b2.y - a.y) * Hpx), "in_view": bool(a.z > 0 and 0 <= a.x <= 1 and 0 <= a.y <= 1)})
+                          "size": round(abs(b2.y - a.y) * Hpx), "in_view": bool(a.z > 0.13 * H and 0 <= a.x <= 1 and 0 <= a.y <= 1)})  # a.z: the camera inside the head (a point-of-view shot) is not a head in view; its size blows up
 
     # Preview frames (Gate B on a fast preview): EEVEE, few samples, half size.
     rendered = []

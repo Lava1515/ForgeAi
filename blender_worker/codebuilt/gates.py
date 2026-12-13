@@ -328,6 +328,8 @@ def compose(strip, frame_path, fof, heads, sentence, out_dir):
     for hd in heads:
         if not hd["in_view"] or abs(hd["t"] - strip["peak"]) > 0.02 or not (hd["size"] >= 0.06 * 1920 or emotional):
             continue
+        if hd["size"] > 1920:  # taller than the frame: no face to judge, and the crop would be huge (fs-1213-you-woke-up-and-your-skin-2: 43,225,186 px ended review round 3)
+            continue
         side = max(3 * hd["size"], 220) * sx
         cx, cy = hd["x"] * sx, hd["y"] * sx
         tile = peak.crop([int(cx - side / 2), int(cy - side / 2), int(cx + side / 2), int(cy + side / 2)]).resize((512, 512))
