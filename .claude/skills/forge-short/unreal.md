@@ -559,8 +559,9 @@ Rules for every shape:
   fault to fix before the review, not after.
   Why: in the last review round of those three videos most fixes asked for a spoken action, change or
   consequence to read more clearly (12 or 13 of 16, by how one fix is counted), and no round of the three
-  passed. Two of the plans had already named such a picture (the foot at 1.5 times, the water disappearing
-  into the skin): naming the cue does not replace the builder's look at its own frames. One day's count: a hint.
+  passed. All three plans had already named such pictures (the gap above the mattress, the foot at 1.5
+  times, the water disappearing into the skin): naming the cue does not replace the builder's look at its own
+  frames. One day's count: a hint.
 - **One reaction, named before you write (2026-11-26).** People share and like a feeling, not information; on
   ForgeIf likes were about 1% of views and no video had a comment. Before the script, write in the making-of the one
   thing a viewer should feel at the last line: "no way" (shock), "wow" (scale), or "that would be me" (dread or a
