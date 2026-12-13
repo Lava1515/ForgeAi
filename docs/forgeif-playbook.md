@@ -128,7 +128,7 @@ The skill files are in `.claude/skills/forge-short/` (`SKILL.md`, `unreal.md`, `
 - Sentences carry reasons ("but", "so", "because"); about 80 to 95 words for 30 s. A running counter is optional.
 - The last line is the payoff: what finally happens to you, grim or funny, 3 to 10 words. Never an unfinished line,
   never a question.
-- Our own idea each time. The three examples in `unreal.md` show shapes only.
+- Our own idea each time. The examples in `unreal.md` show shapes only.
 
 ### Steps, in date order
 1. 2026-11-23: first unreal rule set: short lines, one picture each, no "because", a mandatory counter.
