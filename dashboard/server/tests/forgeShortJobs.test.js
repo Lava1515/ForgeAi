@@ -137,6 +137,11 @@ test('the Claude limit stops the job with the reset time; Resume continues the S
   const nodraft = fsx.create({ sentence: 'nodraft please' });
   await until(() => state(fsx, nodraft.id) === 'failed');
   assert.match(fsx.get(nodraft.id).error, /without a finished draft/);
+  // a builder that could not tell its fact truthfully left NO-DRAFT.md (route strange): nothing of that job starts again, also not on Retry
+  fs.writeFileSync(path.join(jobsDir, nodraft.id, 'NO-DRAFT.md'), 'No source supports the last line.\nmore\n');
+  fsx.resume(nodraft.id);
+  assert.match(fsx.get(nodraft.id).error, /made no draft: No source supports the last line\.$/);
+  assert.deepEqual([state(fsx, nodraft.id), calls(nodraft.id).length], ['failed', 1]);
   assert.throws(() => fsx.resume(limited.id), /Only a stopped or failed/);
 });
 
@@ -221,6 +226,8 @@ test('the channel defaults fill Auto route and voice and a missing length, never
   assert.deepEqual([a.options.route, a.options.length, a.options.voice], ['unreal', 60, 'woman']);
   const b = fsx.create({ channel: 'ch2', route: 'teardown', length: 30 });
   assert.deepEqual([b.options.route, b.options.length], ['teardown', 30]);
+  assert.deepEqual([fsx.create({ channel: 'ch2', route: 'strange' }).options.length, fsx.options().routes.includes('strange')], [30, true]); // a test route: named, 30 s only (the channel's 60 becomes 30)
+  assert.throws(() => fsx.create({ channel: 'ch2', route: 'strange', length: 60 }), /30 second/);
   ch = { ...CH2, forge_short: { voice: 'deleted-long-ago' } };
   assert.equal(fsx.create({ channel: 'ch2' }).options.voice, 'auto'); // no error: the folder is gone
   assert.equal(fsx.create({ channel: 'default' }).options.route, 'auto'); // a channel without the field: today's behaviour

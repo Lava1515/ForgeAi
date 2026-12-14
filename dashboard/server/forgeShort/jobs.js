@@ -489,6 +489,10 @@ export function createForgeShort({
   }
 
   function start(job, { resume, continued, ahead = false }) {
+    // A builder that cannot tell its fact truthfully leaves NO-DRAFT.md in its job folder (route strange, strange.md sections 1 and 5). Nothing
+    // of that job starts again, in any phase or session: no review, no finish, no draft. The owner removes the file to try it again.
+    const refused = job.kind === 'revoice' ? null : (() => { try { return fs.readFileSync(path.join(dirOf(job), 'NO-DRAFT.md'), 'utf8'); } catch { return null; } })();
+    if (refused !== null) { leaveCard(queueDir, job.id); return fail(job, `The builder made no draft: ${refused.trim().split(/\r?\n/)[0].slice(0, 300) || 'it gave no reason'}`); }
     if (job.kind === 'revoice') return startRevoice(job);
     if (job.phase === 'plan' && trendingFn && !job.trendingTried) return scanFirst(job, (a) => start(job, { resume, continued, ahead: a }), ahead);
     if (job.phase === 'review' && gateFn && job.gatedRound !== nextRound(job)) return gateFirst(job, (a) => start(job, { resume, continued, ahead: a }), ahead);
@@ -563,11 +567,12 @@ export function createForgeShort({
     else if (result && !result.is_error && code === 0 && job.phase === 'plan') {
       // The planner is done: take its route and length when they are valid, then start the builder in a session of its own.
       const plan = readJson(path.join(dirOf(job), PLAN_FILE));
-      if (plan && typeof plan === 'object') {
+      const named = job.options.route === 'auto' && NAMED_ROUTES.includes(plan?.route); // an Auto planner may not hand over a named-only route: its plan (and its length) is not used
+      if (plan && typeof plan === 'object' && !named) {
         if (job.options.lengthAuto && LENGTHS.includes(plan.length)) job.options.length = TEST_ROUTES.includes(job.options.route) ? 30 : plan.length;
         if (job.options.route === 'auto' && typeof plan.route === 'string' && ROUTES.includes(plan.route) && plan.route !== 'auto' && !NAMED_ROUTES.includes(plan.route)) job.options.route = plan.route; // chain, kids and math are named-only routes: only a job that names one uses it
         job.planDone = true; job.planSummary = resultText.slice(0, 1500);
-      } else job.warnings = [...(job.warnings ?? []), 'The planner ended without a readable plan; the builder chooses the topic itself.'];
+      } else job.warnings = [...(job.warnings ?? []), named ? `The planner chose the route "${plan.route}", which only a job that names it may use; its plan is not used and the builder chooses the topic itself.` : 'The planner ended without a readable plan; the builder chooses the topic itself.'];
       job.phase = 'build'; job.sessionId = undefined; job.freshTried = undefined; job.endedAt = undefined;
       // Planned ahead, with plan-ahead alone: back to the queue in its old place; when its turn comes pump starts its builder exactly as below.
       if (slot.ahead && !twoAtOnce) { job.state = 'queued'; save(job); return pump(); }
