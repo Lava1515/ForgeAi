@@ -44,10 +44,13 @@ which in the making-of.
 The fact must pass all of these:
 1. **True, claim by claim.** Every claim the words or the pictures make has its own line in the fact table: each
    step of the chain and the "because" between two steps, each year, place, name and number (also one shown on
-   screen), and the ending. Each line names a source you opened that supports that claim itself. For the fact as
-   a whole there are at least two sources that do not rest on each other, and at least one is a paper, a
-   university, museum or agency page, a standard, an encyclopedia entry with its own references, or a news
-   report of record. Two pages that repeat one anecdote count as one source. A viral post, a list article or
+   screen), and the ending. Each line names what you opened that supports that claim itself: either the record
+   itself (the paper, the university, museum or agency page, the standard, the court or archive document), or
+   two sources that do not rest on each other. Two pages that repeat one anecdote, or two reports of one press
+   release, count as one source. A step, a number, a name or a detail that only one second-hand account carries
+   is left out of the words and out of the pictures, however good it sounds. For the fact as a whole there are
+   at least two sources that do not rest on each other, and at least one of them is the record itself, an
+   encyclopedia entry with its own references, or a news report of record. A viral post, a list article or
    another channel's video is not a source.
 2. **A retelling is told as a retelling, or not at all.** Many famous odd facts are stories that grew in the
    telling. When good sources disagree, or one calls it a myth, tell the version the record supports. The popular
@@ -58,7 +61,7 @@ The fact must pass all of these:
 4. **It is one chain you can watch.** It can be told as three to six steps, each caused by the one before, and
    each a thing a viewer can SEE (a part moves, a thing grows, a signal runs, a person does something). A
    statistic, a list, a record or a definition has no chain.
-5. **The pictures exist.** Fill the picture table of section 3 before the script is final. The catalogue has no
+5. **The pictures exist.** Fill the picture table of section 4 before the script is final. The catalogue has no
    living animal (statues, a rat, a rubber duck): an animal fact is out, unless the animal is a clean simple
    shape seen as a mechanism (a cell, a virus, an insect's mouth parts).
 6. **Suitable for everyone, and fair to people.** These hold for the script, every scene, the title, the tags
@@ -87,15 +90,16 @@ The fact must pass all of these:
   PLAN.md (or the making-of) and in your last message what you changed against the sentence and why. Do not
   swap it for another fact.
 - No version of the named fact can be supported, or it breaks rule 6: make no video. The planner writes
-  `plan/PLAN.md` with the first line `NO VIDEO: ` and the reason, and writes no `plan.json`. The builder, on
-  reading that line or on finding the same itself, stops before the voice, makes no video and no draft, and
-  says the reason in its last message. A job that ends like this is right.
+  `plan/PLAN.md` with the first line `NO VIDEO: ` and the reason, and writes no `plan.json`. Every builder on
+  this route opens `plan/PLAN.md` first when the file exists, also when its brief names no plan. On reading
+  that line, or on finding the same itself, it stops before the voice, makes no video and no draft, and says
+  the reason in its last message. A job that ends like this is right.
 - The sentence names no fact: pick another fact until one passes.
 
 ## 2. Facts first (replaces SKILL.md section 2 for this route)
 
 - **With a planner:** the planner writes three things in `plan/PLAN.md`: the fact table (rule 1: claim, source
-  link you opened, the words in the source that support it, hedge if any), the picture table (section 3), and the
+  link you opened, the words in the source that support it, hedge if any), the picture table (section 4), and the
   three first lines with the one kept. The builder reads them, opens the source of every claim it will say or
   show, corrects what does not hold, and copies both tables into MAKING-OF.md before any frame.
 - **Without a planner** the builder writes all of it in MAKING-OF.md.
@@ -201,7 +205,8 @@ drafts, and it does not hear.
    wording the table supports. If no true wording exists, say so in the fix.
 6. The last sentence is the result, not only a name. When the video does not loop, do not ask for the opening
    picture at the end.
-7. Title and tags: 3 to 7 words, no "What if", the cause held back, nothing that breaks rule 6.
+7. The title: 3 to 7 words, no "What if", the cause held back. The title and the tags: nothing that breaks
+   rule 6.
 
 **The builder counts these on the contact sheet and writes them in the making-of:**
 1. The kind, and the fact in ten words or fewer.
@@ -214,8 +219,12 @@ drafts, and it does not hear.
 7. Length, loudness (LUFS and true peak), the bed against the voice (dB), the number of effects, and the sounds
    of the last second.
 
-When a review fix says a claim is not supported and you cannot say it truthfully in other words: do not run
-`to_draft.py`. Say in your last message that the video has no draft and why.
+**A fix that says the words must change** (a claim the table does not support, or a breach of rule 6) is made
+in the words, in a preview round too. It is the one case on this route where the voice is recorded again:
+rewrite that sentence to what the fact table supports, record it, and bring `voice/timing.json`, `beats.json`,
+the shots of those seconds and `plan/FACTS.md` up to date. When you cannot say it truthfully in other words: do
+not run `to_draft.py`, in that round or any later one, whatever the finish text of the round says. Say in your
+last message that the video has no draft and why.
 
 ## 6. Text, sound, title
 

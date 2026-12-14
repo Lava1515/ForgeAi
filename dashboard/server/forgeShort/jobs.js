@@ -563,11 +563,12 @@ export function createForgeShort({
     else if (result && !result.is_error && code === 0 && job.phase === 'plan') {
       // The planner is done: take its route and length when they are valid, then start the builder in a session of its own.
       const plan = readJson(path.join(dirOf(job), PLAN_FILE));
-      if (plan && typeof plan === 'object') {
+      const named = job.options.route === 'auto' && NAMED_ROUTES.includes(plan?.route); // an Auto planner may not hand over a named-only route: its plan (and its length) is not used
+      if (plan && typeof plan === 'object' && !named) {
         if (job.options.lengthAuto && LENGTHS.includes(plan.length)) job.options.length = TEST_ROUTES.includes(job.options.route) ? 30 : plan.length;
         if (job.options.route === 'auto' && typeof plan.route === 'string' && ROUTES.includes(plan.route) && plan.route !== 'auto' && !NAMED_ROUTES.includes(plan.route)) job.options.route = plan.route; // chain, kids and math are named-only routes: only a job that names one uses it
         job.planDone = true; job.planSummary = resultText.slice(0, 1500);
-      } else job.warnings = [...(job.warnings ?? []), 'The planner ended without a readable plan; the builder chooses the topic itself.'];
+      } else job.warnings = [...(job.warnings ?? []), named ? `The planner chose the route "${plan.route}", which only a job that names it may use; its plan is not used and the builder chooses the topic itself.` : 'The planner ended without a readable plan; the builder chooses the topic itself.'];
       job.phase = 'build'; job.sessionId = undefined; job.freshTried = undefined; job.endedAt = undefined;
       // Planned ahead, with plan-ahead alone: back to the queue in its old place; when its turn comes pump starts its builder exactly as below.
       if (slot.ahead && !twoAtOnce) { job.state = 'queued'; save(job); return pump(); }
