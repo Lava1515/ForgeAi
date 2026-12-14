@@ -102,6 +102,7 @@ def people(scene):
             kids = list(o.children_recursive)
             kids += [m for m in scene.objects if str(m.get("forge_owner", "")) == o.name and m not in kids]
             out.append({"root": o, "name": o.name, "id": o["asset_id"], "meshes": [m for m in kids if m.type == "MESH"],
+                        "own": [m for m in o.children_recursive if m.type == "MESH"],  # without the forge_owner parts: those may be parked far away
                         "rig": next((m for m in kids if m.type == "ARMATURE"), None)})
     return out
 
@@ -241,7 +242,7 @@ def main():
     height = None
     for p in ppl:
         zs = []
-        for m in p["meshes"]:
+        for m in p["own"] or p["meshes"]:  # an owned part parked at z = -30000 made the person 30,001.75 units tall (fs-1213-you-woke-up-and-your-skin-2)
             co = np.empty(len(m.data.vertices) * 3)
             m.data.vertices.foreach_get("co", co)
             mw = np.array(m.matrix_world)
@@ -305,7 +306,12 @@ def main():
         # People in the picture: evaluated meshes once per frame (a person parked out of view is not checked).
         bodies = []
         for p in ppl:
-            verts, tris = meshes_world([m for m in p["meshes"] if not m.hide_render], dg)
+            live = [m for m in p["meshes"] if not m.hide_render]
+            ref = [m for m in live if m in p["own"]] or p["own"]  # where the body is: its own meshes, also when all are hidden from the render in this frame
+            if ref:  # an owned part (forge_owner) parked away from the body (two body heights or more) is not the body in this frame
+                near = box_of([c for m in ref for c in obj_box(m, dg)])
+                live = [m for m in live if m in p["own"] or meet(obj_box(m, dg), near, pad=2 * H)]
+            verts, tris = meshes_world(live, dg)
             if verts is None:
                 continue
             pbox = box_of(verts)
@@ -440,7 +446,7 @@ def main():
             up = cam.matrix_world.to_3x3() @ Vector((0, 1, 0))
             a, b2 = world_to_camera_view(scene, cam, c), world_to_camera_view(scene, cam, c + up * 0.13 * H)
             heads.append({"t": tt, "frame": f, "person": i, "x": round(a.x * W), "y": round((1 - a.y) * Hpx),
-                          "size": round(abs(b2.y - a.y) * Hpx), "in_view": bool(a.z > 0 and 0 <= a.x <= 1 and 0 <= a.y <= 1)})
+                          "size": round(abs(b2.y - a.y) * Hpx), "in_view": bool(a.z > 0.13 * H and 0 <= a.x <= 1 and 0 <= a.y <= 1)})  # a.z: the camera inside the head (a point-of-view shot) is not a head in view; its size blows up
 
     # Preview frames (Gate B on a fast preview): EEVEE, few samples, half size.
     rendered = []

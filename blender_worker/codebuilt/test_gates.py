@@ -128,6 +128,21 @@ bpy.ops.object.mode_set(mode="OBJECT")
 rig.parent, rig.location = me, (0, -3, 0.9)
 hands = cube("hands", (0.8, 0.05, 0.6), (0, -2.88, 0.9))
 hands["forge_owner"] = "me"
+cast = cube("cast", (0.3, 0.3, 0.3), (0, 0, -30000))      # an owned part parked far below: never the body, never the person's height
+cast["forge_owner"] = "you"
+cube("vault", (2, 2, 2), (0, 0, -40))                      # a solid thing where the cast parks at 4-4.5 s: only a body that wrongly holds the cast is inside it
+her =bpy.data.objects.new("her", None)                    # a rigged person in view beside "you": her head stays a normal head
+sc.collection.objects.link(her)
+her["asset_id"] = os.environ.get("GATE_TEST_ASSET", "person_her")
+cube("her_body", (0.3, 0.3, 1.75), (0.5, 0, 0.875), her)
+herrig = bpy.data.objects.new("herrig", bpy.data.armatures.new("herrig"))
+sc.collection.objects.link(herrig)
+bpy.context.view_layer.objects.active = herrig
+bpy.ops.object.mode_set(mode="EDIT")
+hb = herrig.data.edit_bones.new("head")
+hb.head, hb.tail = (0, 0, 1.55), (0, 0, 1.75)
+bpy.ops.object.mode_set(mode="OBJECT")
+herrig.parent, herrig.location = her, (0.5, 0, 0)
 cam_data = bpy.data.cameras.new("cam")
 cam_data.clip_start = 0.01
 cam = bpy.data.objects.new("cam", cam_data)
@@ -141,7 +156,10 @@ sc.collection.objects.link(light)
 def pose(t):
     # 0-0.5 s clean; 0.5-1 s sunk 0.3 m under the floor; 1-1.5 s inside the table; 1.5-2 s a board covers the lens;
     # 2-2.5 s wholly inside a big crate (no surface crosses another); 2.5-3 s inside the table again, which this shot marks "ignore";
-    # 3-3.5 s on the lower storey of a two-storey floor; 3.5-4 s the POV hands cover the lens.
+    # 3-3.5 s on the lower storey of a two-storey floor; 3.5-4 s the POV hands cover the lens;
+    # 4-4.5 s the body itself is hidden from the render and only the coat shows: the cast, parked 40 below, is still not the body.
+    body.hide_render = 4.0 <= t < 4.5
+    cast.location = (0, 0, -40) if 4.0 <= t < 4.5 else (0, 0, -30000)
     root.location = ((0, 0, -0.3) if 0.5 <= t < 1.0 else (0, 1.5, 0.05) if 1.0 <= t < 1.5 or 2.5 <= t < 3.0 else (0, 6, 0.5) if 2.0 <= t < 2.5
                      else (0, 3.5, 0) if 3.0 <= t < 3.5 else (0, 0, 0))
     coat.location = root.location + Vector((0, 0, 1.2))
@@ -172,9 +190,16 @@ def _job(tmp_path):
 @pytest.mark.skipif(not HAVE_BLENDER, reason="Blender is not installed here")
 def test_gate_a_fails_a_sunk_body_a_body_in_a_prop_a_body_wholly_inside_and_a_covered_lens_and_passes_a_clean_frame(tmp_path):
     job = _job(tmp_path)
-    req = {"script": str(job / "src" / "build_and_render.py"), "out": str(tmp_path / "gate_a.json"), "tmp": str(tmp_path / "tmp"), "duration": 4.0,
+    req = {"script": str(job / "src" / "build_and_render.py"), "out": str(tmp_path / "gate_a.json"), "tmp": str(tmp_path / "tmp"), "duration": 4.5,
            "every": 5, "beats": [{"t": 0.2, "kind": "touch", "actor": "you", "bone": "head", "target": "table"}], "head_times": [], "render": None}
-    c = gates.run_gate_a(req, str(tmp_path))["checks"]
+    req["head_times"] = [0.2, 3.7]
+    full = gates.run_gate_a(req, str(tmp_path))
+    c = full["checks"]
+    # The owned cast parked at z = -30000 is neither the body nor the person's height: a normal head stays a normal head (about 20 px
+    # in this 192 px frame), and the head the camera sits inside (the POV person) is not in view.
+    assert abs(full["person_height"] - 1.75) < 0.01
+    seen = [h for h in full["heads"] if h["in_view"]]
+    assert seen and all(10 <= h["size"] <= 40 for h in seen) and len({h["person"] for h in seen}) == 1
     assert {x["t"] for x in c["floor"]["fails"]} and all(0.5 <= x["t"] < 1.0 for x in c["floor"]["fails"])
     inside = {(x["with"], 1.0 <= x["t"] < 1.5 or 2.0 <= x["t"] < 2.5) for x in c["overlap"]["fails"]}
     assert inside == {("table", True), ("crate", True)}                 # the crate: wholly inside, no surface crossing; the table
@@ -225,3 +250,17 @@ def test_a_round_whose_scene_could_not_be_measured_is_not_complete_even_with_eve
     assert gates.main([str(job), "--round", "1"]) == 2                   # ffmpeg made every strip, but Gate A did not run: a failed gate
     g = json.loads((job / "gates" / "r1" / "gates.json").read_text(encoding="utf-8"))
     assert g["complete"] is False and [s["name"] for s in g["strips"]] == g["expected"] and g["gate_a"] is None
+
+
+def test_a_head_the_camera_sits_inside_makes_no_face_tile_and_does_not_end_the_round(tmp_path):
+    """fs-1213-you-woke-up-and-your-skin-2, review round 3: a point-of-view shot gave a head of 43,225,186 px "in view";
+    the face-tile crop raised PIL's DecompressionBombError twice and the finished video was never reviewed."""
+    from PIL import Image
+    frame = tmp_path / "x_0001.jpg"
+    Image.new("RGB", (540, 960), (90, 90, 90)).save(frame)
+    strip = {"name": "S01", "peak": 4.5, "label": "react", "times": [4.25, 4.5, 4.75], "beat": {"kind": "react"}}
+    heads = [{"t": 4.5, "frame": 135, "person": 1, "x": 648, "y": 1508, "size": 43225186, "in_view": True},
+             {"t": 4.5, "frame": 135, "person": 2, "x": 540, "y": 600, "size": 300, "in_view": True}]
+    path, tiles = gates.compose(strip, {0: str(frame)}, lambda t: 0, heads, "You gasp.", str(tmp_path))
+    assert os.path.isfile(path)
+    assert [os.path.basename(t) for t in tiles] == ["S01_face2.jpg"]
