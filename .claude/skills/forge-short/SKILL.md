@@ -46,7 +46,7 @@ and the draft `cb-hm-<MMDD>-<slug>` in the library. Your last message says where
 | kids | One small game or one small count for children of 2 to 5: one question with two answers, or things counted one by one (a test, owner 2026-12-04) | every thing is one a small child knows and every answer is true | read `.claude/skills/forge-short/kids.md` first; it overrides parts of sections 1, 2, 3, 4, 5, 6, 7, 8, 9 and 10; unreal.md and chain.md do not apply |
 | math | A silly everyday question worked out with real numbers and played straight: a ladder of numbers, a chain of bigger and bigger consequences, a dry joke every five seconds, a punchline ending (a test, owner 2026-12-04) | everybody does the thing, the sums are real and the chain gives five steps | read `.claude/skills/forge-short/math.md` first; it overrides parts of sections 1, 2, 3, 5, 6, 7, 8 and 10; unreal.md and chain.md do not apply |
 | unreal | An imagined what-if about "you": one impossible change, it costs you (often after looking like a gift), it only gets worse, it loops | the change fits one line and each beat can be worse than the last | read `.claude/skills/forge-short/unreal.md` first; it overrides parts of sections 1, 2, 3 and 5 |
-| strange | One true thing that sounds made up: something real in the body, an odd finding or a true story, told as one chain of physical steps with the cause shown as an inside view (a test, owner 2026-12-14) | the fact is checked twice, it sounds invented in one line, and every step can be seen | read `.claude/skills/forge-short/strange.md` first; it overrides parts of sections 1, 3, 5, 6, 7, 9 and 10 |
+| strange | One true thing that sounds made up: something real in the body, an odd finding or a true story, told as one chain of physical steps with the cause shown as an inside view (a test, owner 2026-12-14) | the fact is checked twice, it sounds invented in one line, and every step can be seen | read `.claude/skills/forge-short/strange.md` first; it overrides parts of sections 1, 2, 3, 5, 6, 7, 9 and 10; 30 s only |
 
 Route "unreal" (owner, 2026-11-23): when your task names the route unreal, read
 `.claude/skills/forge-short/unreal.md` before anything else. When the route is Auto and the sentence is an impossible
@@ -65,8 +65,9 @@ Route "chain" (owner, 2026-12-03, a test): only when your task names the route c
 `.claude/skills/forge-short/chain.md` before anything else; unreal.md does not apply to it. Auto never chooses chain.
 
 Route "strange" (owner, 2026-12-14, a test): only when your task names the route strange. Read
-`.claude/skills/forge-short/strange.md` before anything else. It uses the text rules of `chain.md` section 5, and of
-`unreal.md` only the two sections it names (how to build and move the library people). Auto never chooses strange.
+`.claude/skills/forge-short/strange.md` before anything else; unreal.md does not apply to it, and of `chain.md` only
+section 5 (text on screen). It makes 30 s videos only. A planner on Auto never chooses strange; a channel whose own
+default route is strange makes strange.
 
 Routes "teardown", "history" and "maps" (rewritten 2026-12-04 from a study of what gets views): when your task
 names one of them, or Auto chooses it, read its file before anything else. All three use the text and sound rules of `chain.md`

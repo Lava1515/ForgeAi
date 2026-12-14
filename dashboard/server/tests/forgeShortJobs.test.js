@@ -221,6 +221,8 @@ test('the channel defaults fill Auto route and voice and a missing length, never
   assert.deepEqual([a.options.route, a.options.length, a.options.voice], ['unreal', 60, 'woman']);
   const b = fsx.create({ channel: 'ch2', route: 'teardown', length: 30 });
   assert.deepEqual([b.options.route, b.options.length], ['teardown', 30]);
+  assert.deepEqual([fsx.create({ channel: 'ch2', route: 'strange' }).options.length, fsx.options().routes.includes('strange')], [30, true]); // a test route: named, 30 s only (the channel's 60 becomes 30)
+  assert.throws(() => fsx.create({ channel: 'ch2', route: 'strange', length: 60 }), /30 second/);
   ch = { ...CH2, forge_short: { voice: 'deleted-long-ago' } };
   assert.equal(fsx.create({ channel: 'ch2' }).options.voice, 'auto'); // no error: the folder is gone
   assert.equal(fsx.create({ channel: 'default' }).options.route, 'auto'); // a channel without the field: today's behaviour

@@ -11,11 +11,11 @@ export const ROUTES = Object.freeze(['auto', 'unreal', 'what-if', 'teardown', 'j
 export const LENGTHS = Object.freeze([30, 60]);
 // Routes with their own guide file in the skill folder: the session reads it before anything else (teardown, history and maps since 2026-12-04).
 export const ROUTE_FILES = Object.freeze({ unreal: 'unreal.md', chain: 'chain.md', teardown: 'teardown.md', history: 'history.md', maps: 'maps.md', kids: 'kids.md', math: 'math.md', strange: 'strange.md' });
-// Test routes: made only when a job names them, always 30 s, never picked by Auto (chain: owner 2026-12-03; kids: owner 2026-12-04).
-export const TEST_ROUTES = Object.freeze(['chain', 'kids']);
-// Routes made only when a job names them and never picked by Auto: the test routes, math (owner 2026-12-04; 30 or 60 s, math.md) and
-// strange (owner 2026-12-14: true odd facts and true stories, a test against the what-if videos; strange.md).
-export const NAMED_ROUTES = Object.freeze([...TEST_ROUTES, 'math', 'strange']);
+// Test routes: made only when a job names them, always 30 s, never picked by Auto (chain: owner 2026-12-03; kids: owner 2026-12-04;
+// strange: owner 2026-12-14, true odd facts and true stories, a test against the what-if videos, strange.md).
+export const TEST_ROUTES = Object.freeze(['chain', 'kids', 'strange']);
+// Routes made only when a job names them and never picked by Auto: the test routes, and math (owner 2026-12-04; 30 or 60 s, math.md).
+export const NAMED_ROUTES = Object.freeze([...TEST_ROUTES, 'math']);
 // Routes whose guide puts no title and no hook text on screen: the planner writes none and the reviewer does not ask for one. (unreal: owner 2026-12-09.)
 export const NO_HOOK_ROUTES = Object.freeze(['unreal', 'chain', 'teardown', 'history', 'maps', 'kids', 'strange']);
 const noHook = (route) => NO_HOOK_ROUTES.includes(route);
@@ -199,7 +199,7 @@ First load the skill "forge-short" with the Skill tool and read it to the end, s
 Request
 - Sentence: ${sentence ? JSON.stringify(sentence) : 'none. You pick the topic.'}
 - Route: ${word(o.route) ?? 'Auto: you choose the route that fits the channel and the topic'}
-- Length: ${o.route === 'kids' ? '30 seconds (the kids route makes 25 to 35 s; 60 is not allowed on it)' : o.route === 'chain' ? '30 seconds (the chain route makes 30 to 40 s; 60 is not allowed on it)' : o.route === 'math' && o.lengthAuto ? 'Auto: you choose 30 or 60 seconds by math.md section 3 (60 when the chain has five or more steps, 30 when it has three or four).' : o.lengthAuto ? 'Auto: you choose 30 or 60 seconds. 30 is the standard. Choose 60 only when the skill and its route file allow it for this video (for the unreal route: at most one long video a week, check R/output/drafts) and the story truly needs it.' : `${o.length} seconds`}
+- Length: ${o.route === 'kids' ? '30 seconds (the kids route makes 25 to 35 s; 60 is not allowed on it)' : o.route === 'chain' ? '30 seconds (the chain route makes 30 to 40 s; 60 is not allowed on it)' : o.route === 'strange' ? '30 seconds (the strange route makes 28 to 40 s; 60 is not allowed on it)' : o.route === 'math' && o.lengthAuto ? 'Auto: you choose 30 or 60 seconds by math.md section 3 (60 when the chain has five or more steps, 30 when it has three or four).' : o.lengthAuto ? 'Auto: you choose 30 or 60 seconds. 30 is the standard. Choose 60 only when the skill and its route file allow it for this video (for the unreal route: at most one long video a week, check R/output/drafts) and the story truly needs it.' : `${o.length} seconds`}
 - Voice: ${word(o.voice) ?? 'Auto: you choose from the voices folder, as the skill says'}
 - Channel: ${o.channel}${about}
 
@@ -241,7 +241,7 @@ What to read (read-only; R = ${R})
 - The rules the video was built by: ${R}/.claude/skills/forge-short/SKILL.md${o.route === 'unreal' ? ` and ${R}/.claude/skills/forge-short/unreal.md (its section "Judge round, extra questions" is part of your checklist)` : o.route === 'chain' ? ` and ${R}/.claude/skills/forge-short/chain.md (its section 8 is part of your checklist; unreal.md does not apply)` : o.route === 'math' ? ` and ${R}/.claude/skills/forge-short/math.md (its section 8 is part of your checklist and its section 4 is how the jokes must work; unreal.md and chain.md do not apply)` : ROUTE_FILES[o.route] ? ` and ${R}/.claude/skills/forge-short/${ROUTE_FILES[o.route]} (its section ${o.route === 'kids' ? '9 is part of your checklist: check hardest for a wrong answer or count, anything a small child could copy and get hurt, flashing, and text that must be read' : '5 is part of your checklist'}; unreal.md does not apply)` : o.route === 'auto' ? ` and, when ${dir}/publish.json or ${dir}/plan/plan.json names the route unreal, chain, teardown, history or maps, that route's file in ${R}/.claude/skills/forge-short/` : ''}.
 - VERY FIRST, before anything else: open ${dir}/${reviewInputDir(round)}/S00.jpg, the opening (0, 0.5 and 1 s), and write down for yourself what in it is strange, unusual or not like everyday life, from the picture alone${preview ? '' : ' (ignore any caption or title text burned into it)'}. You will put that in "opening_strange". If you can name nothing, write "nothing": a viewer who cannot see what is odd in the first second swipes away, so that is a fault.
 - THEN ${dir}/${input}: made by the pipeline, not by the builder. It holds the measured checks of the scene (Gate A) and the list of strips. Then open EVERY image it lists, in its order, with the Read tool. A strip is three frames 0.25 s apart around one spoken action (or around one measured fault), labelled with its name (S01, G01, R01 ...), the second and the narration line; a face tile is a 512 px crop of a person's face at that second.
-- What it says: ${dir}/voice/timing.json (the narration with its times)${preview ? '' : `, ${dir}/publish.json (${o.route === 'kids' ? 'title, tags' : 'title, tags, first comment'})`}${job.planDone ? `, ${dir}/plan/PLAN.md (the plan it was given)` : ''}.
+- What it says: ${dir}/voice/timing.json (the narration with its times)${preview ? '' : `, ${dir}/publish.json (${o.route === 'kids' ? 'title, tags' : 'title, tags, first comment'})`}${job.planDone ? `, ${dir}/plan/PLAN.md (the plan it was given)` : ''}${o.route === 'strange' ? `, ${dir}/plan/FACTS.md (the fact table the words were recorded from: one line per claim with its source; strange.md section 5 says how to use it)` : ''}.
 - Nothing else in the job folder: the builder's notes, scripts, sheets and frame lists are its own claims about its work, and this review stands on the pipeline's evidence alone (the fence refuses them).
 ${o.route === 'kids' ? `- This is a video for children of 2 to 5: judge it by kids.md, not by how other kinds of video hold viewers.` : `- How this channel's earlier videos did: ${R}/data/trends/channel_${o.channel}.json when it exists (stayed_percent is the share of viewers who did not swipe away at the start).`}
 
