@@ -489,6 +489,10 @@ export function createForgeShort({
   }
 
   function start(job, { resume, continued, ahead = false }) {
+    // A builder that cannot tell its fact truthfully leaves NO-DRAFT.md in its job folder (route strange, strange.md sections 1 and 5). Nothing
+    // of that job starts again, in any phase or session: no review, no finish, no draft. The owner removes the file to try it again.
+    const refused = job.kind === 'revoice' ? null : (() => { try { return fs.readFileSync(path.join(dirOf(job), 'NO-DRAFT.md'), 'utf8'); } catch { return null; } })();
+    if (refused !== null) { leaveCard(queueDir, job.id); return fail(job, `The builder made no draft: ${refused.trim().split(/\r?\n/)[0].slice(0, 300) || 'it gave no reason'}`); }
     if (job.kind === 'revoice') return startRevoice(job);
     if (job.phase === 'plan' && trendingFn && !job.trendingTried) return scanFirst(job, (a) => start(job, { resume, continued, ahead: a }), ahead);
     if (job.phase === 'review' && gateFn && job.gatedRound !== nextRound(job)) return gateFirst(job, (a) => start(job, { resume, continued, ahead: a }), ahead);

@@ -137,6 +137,11 @@ test('the Claude limit stops the job with the reset time; Resume continues the S
   const nodraft = fsx.create({ sentence: 'nodraft please' });
   await until(() => state(fsx, nodraft.id) === 'failed');
   assert.match(fsx.get(nodraft.id).error, /without a finished draft/);
+  // a builder that could not tell its fact truthfully left NO-DRAFT.md (route strange): nothing of that job starts again, also not on Retry
+  fs.writeFileSync(path.join(jobsDir, nodraft.id, 'NO-DRAFT.md'), 'No source supports the last line.\nmore\n');
+  fsx.resume(nodraft.id);
+  assert.match(fsx.get(nodraft.id).error, /made no draft: No source supports the last line\.$/);
+  assert.deepEqual([state(fsx, nodraft.id), calls(nodraft.id).length], ['failed', 1]);
   assert.throws(() => fsx.resume(limited.id), /Only a stopped or failed/);
 });
 

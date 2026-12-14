@@ -92,8 +92,9 @@ The fact must pass all of these:
 - No version of the named fact can be supported, or it breaks rule 6: make no video. The planner writes
   `plan/PLAN.md` with the first line `NO VIDEO: ` and the reason, and writes no `plan.json`. Every builder on
   this route opens `plan/PLAN.md` first when the file exists, also when its brief names no plan. On reading
-  that line, or on finding the same itself, it stops before the voice, makes no video and no draft, and says
-  the reason in its last message. A job that ends like this is right.
+  that line, or on finding the same itself, it stops before the voice, makes no video and no draft, writes the
+  reason as the first line of `NO-DRAFT.md` in its job folder (the pipeline then ends the job and starts nothing
+  of it again) and says the reason in its last message. A job that ends like this is right.
 - The sentence names no fact: pick another fact until one passes.
 
 ## 2. Facts first (replaces SKILL.md section 2 for this route)
@@ -223,8 +224,9 @@ drafts, and it does not hear.
 in the words, in a preview round too. It is the one case on this route where the voice is recorded again:
 rewrite that sentence to what the fact table supports, record it, and bring `voice/timing.json`, `beats.json`,
 the shots of those seconds and `plan/FACTS.md` up to date. When you cannot say it truthfully in other words: do
-not run `to_draft.py`, in that round or any later one, whatever the finish text of the round says. Say in your
-last message that the video has no draft and why.
+not run `to_draft.py`, in that round or any later one, whatever the finish text of the round says. Write the
+reason as the first line of `NO-DRAFT.md` in your job folder: the pipeline then ends the job, with no further
+review and no draft. Say in your last message that the video has no draft and why.
 
 ## 6. Text, sound, title
 
